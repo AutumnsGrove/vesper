@@ -117,20 +117,28 @@ func abbreviation(s string, i int) (string, int, bool) {
 	// with a capital, so "on Main St. Then he left" would say "Saint", and "900 ft. Tall" would say
 	// "Fort". The preceding token is the stronger evidence: a number ("42nd St.", "900 ft.") means the
 	// street or the measure, and a sentence that opens with "St." means the saint.
+	//
+	// A word before "St." is usually the article or preposition in front of a saint's name ("The St.
+	// Louis arch", "On St. Mark's Place") and only sometimes a street name ("Main St.", "Elm St.").
+	// Capitalisation cannot tell those apart, because both are capitalised; the word itself can. A
+	// number is a street for the same reason it is a measure in "900 ft.".
+	titleLike := false
 	switch key {
 	case "st.":
-		prev, sentenceStart := precedingWord(s, i)
-		if looksNumeric(prev) || (!sentenceStart && isCapitalised(prev)) {
+		prev := precedingWord(s, i)
+		if looksNumeric(prev) || (isCapitalised(prev) && !isLeadingWord(prev)) {
 			expansion = "Street"
 		} else {
 			expansion = "Saint"
+			titleLike = true
 		}
 	case "ft.":
-		prev, _ := precedingWord(s, i)
+		prev := precedingWord(s, i)
 		if looksNumeric(prev) || !isCapitalised(nextWord(s, end)) {
 			expansion = "Feet"
 		} else {
 			expansion = "Fort"
+			titleLike = true
 		}
 	case "no.":
 		word := nextWord(s, end)
@@ -140,6 +148,10 @@ func abbreviation(s string, i int) (string, int, bool) {
 			return "", 0, false
 		}
 		expansion = "Number"
+	case "mt.", "capt.", "gen.", "prof.", "rev.":
+		// Titles and ranks are followed by a name by construction: "Capt. Smith" is one noun phrase, not
+		// a sentence that ends at "Captain".
+		titleLike = true
 	}
 
 	if r, _ := utf8.DecodeRuneInString(s[i:]); unicode.IsLower(r) {
@@ -150,16 +162,15 @@ func abbreviation(s string, i int) (string, int, bool) {
 	//
 	// The signal is the start of another sentence, not a line ending: Normalise keeps single newlines
 	// inside a paragraph (a hard-wrapped source is full of them), so `Acme Co.\nfor a year` is one
-	// sentence and must not grow a stop. End of the text and a paragraph break are ends; otherwise a
-	// capitalised next word is, and quotation marks in between are skipped because the spoken form
-	// deletes them.
+	// sentence and must not grow a stop. End of the text and a paragraph break are always ends; a
+	// capitalised next word is an end unless the abbreviation is one that opens a name, where the capital
+	// is the name continuing rather than a new sentence. `titleLike` is decided above, before the case of
+	// the expansion is matched to the abbreviation, so a lowercase "ft." in front of a place name still
+	// counts.
 	//
-	// An abbreviation that opens a name is the exception: "St. Swithin's" and "Ft. Worth" are names, not
-	// sentences, so the capital after them is the name continuing.
-	titleLike := (key == "st." && expansion == "Saint") ||
-		(key == "ft." && expansion == "Fort") || key == "mt."
-	if word, paragraph, atEnd := following(s, end); !titleLike && (atEnd || paragraph ||
-		(word != "" && unicode.IsUpper(firstRune(word)))) {
+	// A title at the end of a sentence still gets its stop: "They climbed Mt." is not a name continuing.
+	if word, paragraph, atEnd := following(s, end); atEnd || paragraph ||
+		(!titleLike && isCapitalised(word)) {
 		expansion += "."
 	}
 	return expansion, end - i, true
@@ -188,15 +199,11 @@ func following(s string, from int) (word string, paragraph, atEnd bool) {
 	return "", false, true
 }
 
-// precedingWord returns the word before i and whether i begins a sentence (or a paragraph, or the text).
-func precedingWord(s string, i int) (string, bool) {
+// precedingWord returns the word before i, for the context rules.
+func precedingWord(s string, i int) string {
 	j := i
-	newlines := 0
 	for j > 0 {
 		r, size := utf8.DecodeLastRuneInString(s[:j])
-		if r == '\n' {
-			newlines++
-		}
 		if isWordRune(r) {
 			break
 		}
@@ -210,14 +217,25 @@ func precedingWord(s string, i int) (string, bool) {
 		}
 		j -= size
 	}
-	word := s[j:end]
-	if word == "" {
-		return "", true
-	}
-	// Between the word and i: a sentence-ending mark means this is a new sentence, and two newlines
-	// mean a new paragraph.
-	between := s[end:i]
-	return word, newlines >= 2 || strings.ContainsAny(between, ".!?")
+	return s[j:end]
+}
+
+// leadingWords introduce a name rather than being one. "The St. Louis arch" and "See St. Mark's" say the
+// saint; "Main St." and "Elm St." name a street. The list is deliberately short: an unbounded rule here
+// would guess, and the failures are one word in the audio rather than a lost position.
+var leadingWords = map[string]bool{
+	"the": true, "a": true, "an": true, "this": true, "that": true, "these": true, "those": true,
+	"on": true, "at": true, "in": true, "of": true, "to": true, "from": true, "by": true,
+	"near": true, "see": true, "visit": true, "and": true, "or": true, "but": true, "for": true,
+	"with": true, "via": true, "past": true, "along": true, "around": true, "across": true,
+	"behind": true, "beyond": true, "under": true, "over": true, "off": true, "up": true,
+	"down": true, "toward": true, "towards": true, "through": true, "between": true,
+	"into": true, "onto": true,
+}
+
+// isLeadingWord reports whether a word introduces a name, so "St." after it is the saint.
+func isLeadingWord(word string) bool {
+	return leadingWords[strings.ToLower(word)]
 }
 
 // isCapitalised reports whether a word starts with an upper-case letter.

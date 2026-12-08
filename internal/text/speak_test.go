@@ -119,6 +119,13 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		// A capitalised next word is a new sentence for an address, and part of a name for a title.
 		{"He lives on Main St. Then he left.", "He lives on Main Street. Then he left."},
 		{"They reached Ft. Worth by noon.", "They reached Fort Worth by noon."},
+		// The commonest saint form, after an article, a preposition or a verb.
+		{"The St. Louis arch is old.", "The Saint Louis arch is old."},
+		{"On St. Mark's Place, he waited.", "On Saint Mark's Place, he waited."},
+		{"A St. Bernard barked.", "A Saint Bernard barked."},
+		{"See St. Mark's Ave. Then turn.", "See Saint Mark's Avenue. Then turn."},
+		// A street name at the start of a sentence is still a street.
+		{"He waited. Main St. was closed.", "He waited. Main Street was closed."},
 		{"Main St. is closed.", "Main Street is closed."},
 		{"It stands 900 ft. tall.", "It stands 900 feet tall."},
 	}
@@ -136,6 +143,16 @@ func TestSpeakKeepsTheStopOnlyWhereASentenceEnds(t *testing.T) {
 		{"past 42nd St.\nHe waited... and then", "past 42nd Street.\nHe waited, and then"},
 		// A paragraph break is an end.
 		{"Acme Co.\n\nIt grew fast.", "Acme Company.\n\nIt grew fast."},
+		// Ranks and titles are followed by a name by construction: no stop in the middle of it.
+		{"They met Capt. Smith at dawn.", "They met Captain Smith at dawn."},
+		{"Gen. Lee surrendered.", "General Lee surrendered."},
+		{"Prof. Smith lectured.", "Professor Smith lectured."},
+		{"She read Rev. Jones.", "She read Reverend Jones."},
+		{"It lies below Mt. Everest.", "It lies below Mount Everest."},
+		// A title at the end of a sentence still ends it.
+		{"They climbed Mt.", "They climbed Mount."},
+		// The exemption follows the sense, not the case of the abbreviation.
+		{"The ft. Lauderdale trip was long.", "The fort Lauderdale trip was long."},
 	}
 	for _, c := range cases {
 		speak(t, c.canonical, c.want)
