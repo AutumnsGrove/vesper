@@ -82,7 +82,10 @@ start_job() {
 # voice box: killing whatever else happens to be on 8880 would be a much worse bug than a port conflict.
 stop_hand_started() {
 	local pids pid command
-	pids="$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)"
+	# Scoped to loopback on purpose. tailscaled holds its own listener on the tailnet IP at the same port
+	# once `tailscale serve` is configured, and that is not a conflict: the service binds 127.0.0.1 and
+	# tailscaled proxies to it. Asking about every address would turn a healthy setup into a refusal.
+	pids="$(lsof -tiTCP@"127.0.0.1:$PORT" -sTCP:LISTEN 2>/dev/null || true)"
 	[ -n "$pids" ] || return 0
 	for pid in $pids; do
 		command="$(ps -p "$pid" -o command= 2>/dev/null || true)"
@@ -97,7 +100,7 @@ stop_hand_started() {
 		esac
 	done
 	for _ in $(seq 1 20); do
-		[ -z "$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)" ] && return 0
+		[ -z "$(lsof -tiTCP@"127.0.0.1:$PORT" -sTCP:LISTEN 2>/dev/null || true)" ] && return 0
 		sleep 0.25
 	done
 	die "port $PORT is still held after asking the old process to stop"
@@ -196,7 +199,9 @@ install() {
 status() {
 	if job_loaded; then
 		echo "$LABEL: loaded"
-		launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E "^\s+(state|pid|last exit code)" || true
+		# POSIX bracket class, not `\s`: this runs under BSD grep on macOS, and the portable spelling is
+		# one character longer and never in question.
+		launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E "^[[:space:]]+(state|pid|last exit code)" || true
 	else
 		echo "$LABEL: not loaded"
 	fi
