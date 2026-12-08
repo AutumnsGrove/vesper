@@ -576,6 +576,28 @@ X1 paragraph was rendered in and judged good by ear. The voice is part of a segm
 it later renders new segments rather than replacing old ones; pinning it now avoids a vault split
 between two voices nothing distinguishes.
 
+**D17 — Kokoro narrates everything; OpenRouter is a fallback and nothing else.** Settled 2026-12-08,
+from the shootout in `docs/spikes/2026-12-08-voice-shootout.md`. Thirteen other models were rendered
+through OpenRouter and only six returned word timings at all: Kokoro, the three ElevenLabs, and two
+Fish. The other eight (Seed, MiniMax, Orpheus, Deepgram, Voxtral, Qwen3-TTS, MAI Voice) fail the
+request outright with `404 No endpoints found that support timestamp_granularities word`, which
+rules them out before price is even mentioned. Of the six that qualify, Kokoro is $0.054 an
+audio-hour against Fish's $0.55 to $1.42 and ElevenLabs' far more, it runs on hardware we own with
+no router in the path, and it won by ear against drama-3. So the catalogue keeps one row per Mac
+that matters, and OpenRouter stays for the case where both Macs are asleep. This is not a limit on
+the driver: the interface still takes any OpenAI-shaped provider, and a better model later becomes
+a catalogue row. It is a statement about what v1 actually uses.
+
+**D18 — Direction is a sidecar, never text.** Settled 2026-12-08. An optional pass may add delivery
+direction so narration is not uniform, and drama-3 showed both channels working: its `instructions`
+field changes the performance without touching the text, and inline `[laughing]` / `[whispering]`
+are performed and stripped from the word list. Parentheses, angle brackets and `laughing:` are read
+aloud instead, and `[emphasis]` did nothing audible. The rule that follows: the canonical text is
+never edited to carry direction, because a tag changes both `sha256(text + spec)` and every
+character offset in the document. Direction lives beside the text as a per-sentence annotation that
+a capable driver may use and an incapable one may ignore, exactly like the timings capability. Not
+built, and not in v1.
+
 ---
 
 ## Known unknowns

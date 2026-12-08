@@ -1,0 +1,593 @@
+[
+  {
+    "label": "A \u00b7 plain",
+    "file": "drama3-a-plain.mp3",
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house.",
+    "instructions": null,
+    "seconds": 16.457,
+    "latency_ms": 2873,
+    "words": [
+      {
+        "text": "The",
+        "start": 0.08,
+        "end": 0.16
+      },
+      {
+        "text": "Mole",
+        "start": 0.16,
+        "end": 0.48
+      },
+      {
+        "text": "had",
+        "start": 0.48,
+        "end": 0.72
+      },
+      {
+        "text": "been",
+        "start": 0.72,
+        "end": 0.96
+      },
+      {
+        "text": "working",
+        "start": 0.96,
+        "end": 1.44
+      },
+      {
+        "text": "very",
+        "start": 1.44,
+        "end": 1.76
+      },
+      {
+        "text": "hard",
+        "start": 1.76,
+        "end": 2.24
+      },
+      {
+        "text": "all",
+        "start": 2.4,
+        "end": 2.72
+      },
+      {
+        "text": "the",
+        "start": 2.72,
+        "end": 2.8
+      },
+      {
+        "text": "morning",
+        "start": 2.8,
+        "end": 3.28
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 3.92,
+        "end": 4.96
+      },
+      {
+        "text": "his",
+        "start": 4.96,
+        "end": 5.12
+      },
+      {
+        "text": "little",
+        "start": 5.2,
+        "end": 5.52
+      },
+      {
+        "text": "home",
+        "start": 5.52,
+        "end": 5.92
+      },
+      {
+        "text": "It",
+        "start": 6.88,
+        "end": 6.96
+      },
+      {
+        "text": "was",
+        "start": 6.96,
+        "end": 7.12
+      },
+      {
+        "text": "small",
+        "start": 7.12,
+        "end": 7.6
+      },
+      {
+        "text": "wonder",
+        "start": 7.6,
+        "end": 8.08
+      },
+      {
+        "text": "then",
+        "start": 8.24,
+        "end": 8.56
+      },
+      {
+        "text": "that",
+        "start": 9.2,
+        "end": 9.28
+      },
+      {
+        "text": "he",
+        "start": 9.28,
+        "end": 9.44
+      },
+      {
+        "text": "suddenly",
+        "start": 9.44,
+        "end": 10
+      },
+      {
+        "text": "flung",
+        "start": 10,
+        "end": 10.56
+      },
+      {
+        "text": "down",
+        "start": 10.56,
+        "end": 10.88
+      },
+      {
+        "text": "his",
+        "start": 10.88,
+        "end": 11.04
+      },
+      {
+        "text": "brush",
+        "start": 11.12,
+        "end": 11.52
+      },
+      {
+        "text": "on",
+        "start": 11.52,
+        "end": 11.6
+      },
+      {
+        "text": "the",
+        "start": 11.6,
+        "end": 11.68
+      },
+      {
+        "text": "floor",
+        "start": 11.68,
+        "end": 12.16
+      },
+      {
+        "text": "said",
+        "start": 12.56,
+        "end": 12.96
+      },
+      {
+        "text": "Bother",
+        "start": 13.28,
+        "end": 13.76
+      },
+      {
+        "text": "and",
+        "start": 14.32,
+        "end": 14.48
+      },
+      {
+        "text": "bolted",
+        "start": 14.64,
+        "end": 15.04
+      },
+      {
+        "text": "out",
+        "start": 15.2,
+        "end": 15.36
+      },
+      {
+        "text": "of",
+        "start": 15.36,
+        "end": 15.44
+      },
+      {
+        "text": "the",
+        "start": 15.44,
+        "end": 15.52
+      },
+      {
+        "text": "house",
+        "start": 15.52,
+        "end": 16.08
+      }
+    ],
+    "spoken": "The Mole had been working very hard all the morning spring-cleaning his little home It was small wonder then that he suddenly flung down his brush on the floor said Bother and bolted out of the house",
+    "kbps": 128
+  },
+  {
+    "label": "B \u00b7 inline tags",
+    "file": "drama3-b-tagged.mp3",
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. [emphasis]It was small wonder, then, that he suddenly flung down his brush on the floor, [whispering]said \"Bother!\" [shouting]and bolted out of the house.",
+    "instructions": null,
+    "seconds": 16.457,
+    "latency_ms": 3723,
+    "words": [
+      {
+        "text": "The",
+        "start": 0.08,
+        "end": 0.16
+      },
+      {
+        "text": "Mole",
+        "start": 0.16,
+        "end": 0.56
+      },
+      {
+        "text": "had",
+        "start": 0.56,
+        "end": 0.8
+      },
+      {
+        "text": "been",
+        "start": 0.8,
+        "end": 0.96
+      },
+      {
+        "text": "working",
+        "start": 0.96,
+        "end": 1.44
+      },
+      {
+        "text": "very",
+        "start": 1.44,
+        "end": 1.68
+      },
+      {
+        "text": "hard",
+        "start": 1.68,
+        "end": 2.16
+      },
+      {
+        "text": "all",
+        "start": 2.24,
+        "end": 2.56
+      },
+      {
+        "text": "the",
+        "start": 2.56,
+        "end": 2.64
+      },
+      {
+        "text": "morning",
+        "start": 2.64,
+        "end": 3.12
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 3.6,
+        "end": 4.56
+      },
+      {
+        "text": "his",
+        "start": 4.56,
+        "end": 4.8
+      },
+      {
+        "text": "little",
+        "start": 4.8,
+        "end": 5.04
+      },
+      {
+        "text": "home",
+        "start": 5.04,
+        "end": 5.44
+      },
+      {
+        "text": "It",
+        "start": 6.32,
+        "end": 6.4
+      },
+      {
+        "text": "was",
+        "start": 6.4,
+        "end": 6.56
+      },
+      {
+        "text": "small",
+        "start": 6.56,
+        "end": 7.12
+      },
+      {
+        "text": "wonder",
+        "start": 7.12,
+        "end": 7.6
+      },
+      {
+        "text": "then",
+        "start": 7.76,
+        "end": 8.08
+      },
+      {
+        "text": "that",
+        "start": 8.64,
+        "end": 8.8
+      },
+      {
+        "text": "he",
+        "start": 8.8,
+        "end": 8.96
+      },
+      {
+        "text": "suddenly",
+        "start": 8.96,
+        "end": 9.52
+      },
+      {
+        "text": "flung",
+        "start": 9.52,
+        "end": 10
+      },
+      {
+        "text": "down",
+        "start": 10,
+        "end": 10.24
+      },
+      {
+        "text": "his",
+        "start": 10.24,
+        "end": 10.4
+      },
+      {
+        "text": "brush",
+        "start": 10.4,
+        "end": 10.88
+      },
+      {
+        "text": "on",
+        "start": 10.88,
+        "end": 11.04
+      },
+      {
+        "text": "the",
+        "start": 11.04,
+        "end": 11.12
+      },
+      {
+        "text": "floor",
+        "start": 11.12,
+        "end": 11.44
+      },
+      {
+        "text": "said",
+        "start": 12.16,
+        "end": 12.56
+      },
+      {
+        "text": "Bother",
+        "start": 13.12,
+        "end": 13.52
+      },
+      {
+        "text": "and",
+        "start": 14.4,
+        "end": 14.56
+      },
+      {
+        "text": "bolted",
+        "start": 14.72,
+        "end": 15.2
+      },
+      {
+        "text": "out",
+        "start": 15.2,
+        "end": 15.44
+      },
+      {
+        "text": "of",
+        "start": 15.44,
+        "end": 15.52
+      },
+      {
+        "text": "the",
+        "start": 15.52,
+        "end": 15.6
+      },
+      {
+        "text": "house",
+        "start": 15.6,
+        "end": 16.16
+      }
+    ],
+    "spoken": "The Mole had been working very hard all the morning spring-cleaning his little home It was small wonder then that he suddenly flung down his brush on the floor said Bother and bolted out of the house",
+    "kbps": 128
+  },
+  {
+    "label": "C \u00b7 instructions",
+    "file": "drama3-c-instructions.mp3",
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house.",
+    "instructions": "Narrate as a warm but slightly weary storyteller. Dry humour, unhurried. Give the quoted word a small lift, as if he is genuinely scandalised.",
+    "seconds": 14.968,
+    "latency_ms": 2629,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "Mole",
+        "start": 0.16,
+        "end": 0.48
+      },
+      {
+        "text": "had",
+        "start": 0.48,
+        "end": 0.72
+      },
+      {
+        "text": "been",
+        "start": 0.72,
+        "end": 0.88
+      },
+      {
+        "text": "working",
+        "start": 0.88,
+        "end": 1.36
+      },
+      {
+        "text": "very",
+        "start": 1.36,
+        "end": 1.6
+      },
+      {
+        "text": "hard",
+        "start": 1.6,
+        "end": 2.08
+      },
+      {
+        "text": "all",
+        "start": 2.24,
+        "end": 2.4
+      },
+      {
+        "text": "the",
+        "start": 2.4,
+        "end": 2.56
+      },
+      {
+        "text": "morning",
+        "start": 2.56,
+        "end": 3.04
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 3.52,
+        "end": 4.48
+      },
+      {
+        "text": "his",
+        "start": 4.48,
+        "end": 4.64
+      },
+      {
+        "text": "little",
+        "start": 4.72,
+        "end": 4.96
+      },
+      {
+        "text": "home",
+        "start": 4.96,
+        "end": 5.36
+      },
+      {
+        "text": "It",
+        "start": 6.32,
+        "end": 6.4
+      },
+      {
+        "text": "was",
+        "start": 6.4,
+        "end": 6.56
+      },
+      {
+        "text": "small",
+        "start": 6.56,
+        "end": 6.96
+      },
+      {
+        "text": "wonder",
+        "start": 6.96,
+        "end": 7.28
+      },
+      {
+        "text": "then",
+        "start": 7.28,
+        "end": 7.6
+      },
+      {
+        "text": "that",
+        "start": 8,
+        "end": 8.16
+      },
+      {
+        "text": "he",
+        "start": 8.16,
+        "end": 8.24
+      },
+      {
+        "text": "suddenly",
+        "start": 8.24,
+        "end": 8.8
+      },
+      {
+        "text": "flung",
+        "start": 8.8,
+        "end": 9.28
+      },
+      {
+        "text": "down",
+        "start": 9.28,
+        "end": 9.52
+      },
+      {
+        "text": "his",
+        "start": 9.52,
+        "end": 9.68
+      },
+      {
+        "text": "brush",
+        "start": 9.76,
+        "end": 10.08
+      },
+      {
+        "text": "on",
+        "start": 10.08,
+        "end": 10.24
+      },
+      {
+        "text": "the",
+        "start": 10.24,
+        "end": 10.32
+      },
+      {
+        "text": "floor",
+        "start": 10.32,
+        "end": 10.8
+      },
+      {
+        "text": "said",
+        "start": 11.2,
+        "end": 11.6
+      },
+      {
+        "text": "Bother",
+        "start": 12.08,
+        "end": 12.56
+      },
+      {
+        "text": "and",
+        "start": 13.12,
+        "end": 13.28
+      },
+      {
+        "text": "bolted",
+        "start": 13.36,
+        "end": 13.76
+      },
+      {
+        "text": "out",
+        "start": 13.84,
+        "end": 14
+      },
+      {
+        "text": "of",
+        "start": 14,
+        "end": 14.08
+      },
+      {
+        "text": "the",
+        "start": 14.08,
+        "end": 14.16
+      },
+      {
+        "text": "house",
+        "start": 14.16,
+        "end": 14.72
+      }
+    ],
+    "spoken": "The Mole had been working very hard all the morning spring-cleaning his little home It was small wonder then that he suddenly flung down his brush on the floor said Bother and bolted out of the house",
+    "kbps": 128
+  }
+]
