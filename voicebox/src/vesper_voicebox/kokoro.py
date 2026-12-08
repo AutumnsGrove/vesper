@@ -83,6 +83,16 @@ class VoiceBox:
 
     @property
     def voices(self) -> list[str]:
+        """Cached voice ids, re-read each time.
+
+        A voice is a 500 KB file that a warming script drops into the cache, so
+        the list has to reflect the directory rather than whatever existed at
+        startup. The glob is one directory deep, which is why it is safe to do
+        per request when it used to take a minute.
+        """
+        current = _cached_voices(self.repo_id)
+        if current:
+            self._voices = current
         return list(self._voices)
 
     def synthesize(self, text: str, voice: str) -> Synthesis:
@@ -101,14 +111,21 @@ class VoiceBox:
         chunks = []
         words: list[Word] = []
         cursor = 0
+        elapsed = 0.0
         for result in results:
             if result.audio is None:
                 continue
             audio = result.audio
             if hasattr(audio, "numpy"):  # torch tensors, mlx arrays
                 audio = audio.numpy()
-            chunks.append(np.asarray(audio, dtype=np.float32).reshape(-1))
-            cursor = _collect_words(result.tokens or [], text, cursor, words)
+            chunk = np.asarray(audio, dtype=np.float32).reshape(-1)
+            # Token timestamps restart at zero for every chunk the pipeline
+            # emits, so they have to be shifted by the audio already spoken.
+            # Without this a long text yields a timeline covering only its first
+            # chunk, which is exactly what a chapter-sized input does.
+            cursor = _collect_words(result.tokens or [], text, cursor, words, elapsed)
+            chunks.append(chunk)
+            elapsed += len(chunk) / SAMPLE_RATE
 
         if not chunks:
             raise ValueError("the pipeline produced no audio")
@@ -121,12 +138,16 @@ class VoiceBox:
         )
 
 
-def _collect_words(tokens, text: str, cursor: int, out: list[Word]) -> int:
+def _collect_words(
+    tokens, text: str, cursor: int, out: list[Word], offset: float = 0.0
+) -> int:
     """Turn pipeline tokens into words with exact character offsets.
 
     Punctuation is a token of its own (and an ellipsis is three tokens), so it
     advances the cursor without becoming a word: highlighting a full stop for
     50 ms is noise, and the player already shows the sentence.
+
+    `offset` is the seconds of audio already spoken before this chunk.
     """
     for token in tokens:
         raw = token.text
@@ -148,8 +169,8 @@ def _collect_words(tokens, text: str, cursor: int, out: list[Word]) -> int:
                 text=raw,
                 start=start,
                 end=end,
-                t_start=round(float(token.start_ts), 4),
-                t_end=round(float(token.end_ts), 4),
+                t_start=round(offset + float(token.start_ts), 4),
+                t_end=round(offset + float(token.end_ts), 4),
             )
         )
     return cursor

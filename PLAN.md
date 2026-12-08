@@ -570,6 +570,13 @@ acceptable because this path only happens when both Macs are asleep, it returns 
 anyway, and it costs about $0.054 per audio-hour. Everything the local box renders stays
 sentence-granular and deduplicated.
 
+Two ceilings on that path, both measured: Kokoro through OpenRouter has a context of roughly 4.1k
+tokens, about three thousand words, so a long chapter does not fit in one request; and the response is
+VBR, so two parts of one chapter cannot be appended either. A chapter that overflows therefore has to
+be stored as shipped parts the player walks through, not as one file. The local box has no such limit:
+it splits internally, and a 1,224-word chapter came back with every offset exact and a timeline ending
+0.3 s before the audio did, at RTF 0.198.
+
 **D16 — The default voice is `af_heart`.** Settled 2026-12-08. It is the only voice Kokoro grades **A**
 (`af_bella` is A−, and the model has no A+), it was already cached on the Air, and it is the voice the
 X1 paragraph was rendered in and judged good by ear. The voice is part of a segment's spec, so changing

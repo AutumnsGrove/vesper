@@ -1,0 +1,3 @@
+# Sample audio and the pages that reference it are generated, never committed.
+*.mp3
+__pycache__/

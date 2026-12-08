@@ -1,0 +1,2682 @@
+[
+  {
+    "voice": "af_heart",
+    "label": "af_heart \u00b7 the default, grade A",
+    "file": "voice-af_heart.mp3",
+    "seconds": 12.048,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.275,
+        "t_end": 0.3875
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.3875,
+        "t_end": 0.775
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.775,
+        "t_end": 0.8875
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.8875,
+        "t_end": 1.025
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.025,
+        "t_end": 1.3875
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.3875,
+        "t_end": 1.7125
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.7125,
+        "t_end": 2.0125
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.0125,
+        "t_end": 2.1625
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.1625,
+        "t_end": 2.25
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.25,
+        "t_end": 2.825
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 2.9375,
+        "t_end": 3.7
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.7,
+        "t_end": 3.875
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.875,
+        "t_end": 4.1
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.1,
+        "t_end": 4.875
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.0,
+        "t_end": 5.1375
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.1375,
+        "t_end": 5.2625
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.2625,
+        "t_end": 5.65
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.65,
+        "t_end": 6.0
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.05,
+        "t_end": 6.5
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.575,
+        "t_end": 6.7125
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.7125,
+        "t_end": 6.8375
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 6.8375,
+        "t_end": 7.275
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 7.275,
+        "t_end": 7.6
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.6,
+        "t_end": 7.8125
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 7.8125,
+        "t_end": 7.975
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 7.975,
+        "t_end": 8.2875
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 8.2875,
+        "t_end": 8.3875
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 8.3875,
+        "t_end": 8.4875
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.4875,
+        "t_end": 8.975
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 9.075,
+        "t_end": 9.3
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 9.35,
+        "t_end": 10.05
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 10.2375,
+        "t_end": 10.4125
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 10.4125,
+        "t_end": 10.825
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 10.825,
+        "t_end": 10.9625
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 10.9625,
+        "t_end": 11.0375
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 11.0375,
+        "t_end": 11.125
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 11.125,
+        "t_end": 11.75
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "af_bella",
+    "label": "af_bella \u00b7 grade A-",
+    "file": "voice-af_bella.mp3",
+    "seconds": 12.72,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.375,
+        "t_end": 0.4875
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.4875,
+        "t_end": 0.875
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.875,
+        "t_end": 0.9875
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.9875,
+        "t_end": 1.125
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.125,
+        "t_end": 1.4875
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.4875,
+        "t_end": 1.8125
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.8125,
+        "t_end": 2.1125
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.1125,
+        "t_end": 2.2625
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.2625,
+        "t_end": 2.35
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.35,
+        "t_end": 2.925
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 3.0375,
+        "t_end": 3.825
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.825,
+        "t_end": 4.0
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 4.0,
+        "t_end": 4.25
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.25,
+        "t_end": 5.05
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.175,
+        "t_end": 5.3125
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.3125,
+        "t_end": 5.4375
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.4375,
+        "t_end": 5.8375
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.8375,
+        "t_end": 6.2
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.25,
+        "t_end": 6.725
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.8,
+        "t_end": 6.9125
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.9125,
+        "t_end": 7.0375
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 7.0375,
+        "t_end": 7.45
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 7.45,
+        "t_end": 7.8
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.8,
+        "t_end": 8.0375
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 8.0375,
+        "t_end": 8.2125
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 8.2125,
+        "t_end": 8.5625
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 8.5625,
+        "t_end": 8.6625
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 8.6625,
+        "t_end": 8.775
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.775,
+        "t_end": 9.4
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 9.5125,
+        "t_end": 9.75
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 9.825,
+        "t_end": 10.575
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 10.7875,
+        "t_end": 10.9625
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 10.9625,
+        "t_end": 11.375
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 11.375,
+        "t_end": 11.5125
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 11.5125,
+        "t_end": 11.5875
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 11.5875,
+        "t_end": 11.675
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 11.675,
+        "t_end": 12.375
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "af_nicole",
+    "label": "af_nicole \u00b7 soft, often used for narration",
+    "file": "voice-af_nicole.mp3",
+    "seconds": 18.6,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.25,
+        "t_end": 0.3625
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.3625,
+        "t_end": 0.85
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.85,
+        "t_end": 1.025
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 1.025,
+        "t_end": 1.225
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.225,
+        "t_end": 1.7
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.7,
+        "t_end": 2.0875
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 2.0875,
+        "t_end": 2.5875
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.5875,
+        "t_end": 2.8
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.8,
+        "t_end": 2.9
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.9,
+        "t_end": 3.9
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 4.15,
+        "t_end": 5.15
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 5.15,
+        "t_end": 5.325
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 5.325,
+        "t_end": 5.6375
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 5.6375,
+        "t_end": 7.125
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 7.6,
+        "t_end": 7.775
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 7.775,
+        "t_end": 7.9875
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 7.9875,
+        "t_end": 8.5375
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 8.5375,
+        "t_end": 8.925
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 8.975,
+        "t_end": 10.0
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 10.2125,
+        "t_end": 10.375
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 10.375,
+        "t_end": 10.525
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 10.525,
+        "t_end": 11.125
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 11.125,
+        "t_end": 11.6125
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 11.6125,
+        "t_end": 11.8625
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 11.8625,
+        "t_end": 12.0375
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 12.0375,
+        "t_end": 12.55
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 12.55,
+        "t_end": 12.6875
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 12.6875,
+        "t_end": 12.8125
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 12.8125,
+        "t_end": 13.7
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 13.8875,
+        "t_end": 14.15
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 14.2,
+        "t_end": 15.4
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 16.05,
+        "t_end": 16.2625
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 16.2625,
+        "t_end": 16.9
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 16.9,
+        "t_end": 17.1125
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 17.1125,
+        "t_end": 17.2
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 17.2,
+        "t_end": 17.3
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 17.3,
+        "t_end": 18.3
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "af_sarah",
+    "label": "af_sarah \u00b7 steady",
+    "file": "voice-af_sarah.mp3",
+    "seconds": 12.144,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.425,
+        "t_end": 0.525
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.525,
+        "t_end": 0.875
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.875,
+        "t_end": 0.9875
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.9875,
+        "t_end": 1.125
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.125,
+        "t_end": 1.4625
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.4625,
+        "t_end": 1.75
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.75,
+        "t_end": 2.075
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.075,
+        "t_end": 2.2375
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.2375,
+        "t_end": 2.325
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.325,
+        "t_end": 2.875
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 2.9875,
+        "t_end": 3.65
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.65,
+        "t_end": 3.825
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.825,
+        "t_end": 4.05
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.05,
+        "t_end": 4.875
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.0,
+        "t_end": 5.1375
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.1375,
+        "t_end": 5.2625
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.2625,
+        "t_end": 5.65
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.65,
+        "t_end": 5.975
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.025,
+        "t_end": 6.475
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.55,
+        "t_end": 6.6875
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.6875,
+        "t_end": 6.8125
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 6.8125,
+        "t_end": 7.2125
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 7.2125,
+        "t_end": 7.5
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.5,
+        "t_end": 7.7125
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 7.7125,
+        "t_end": 7.875
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 7.875,
+        "t_end": 8.1875
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 8.1875,
+        "t_end": 8.2875
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 8.2875,
+        "t_end": 8.3875
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.3875,
+        "t_end": 8.825
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 8.9,
+        "t_end": 9.1125
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 9.15,
+        "t_end": 9.95
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 10.1375,
+        "t_end": 10.275
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 10.275,
+        "t_end": 10.625
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 10.625,
+        "t_end": 10.7625
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 10.7625,
+        "t_end": 10.8375
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 10.8375,
+        "t_end": 10.925
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 10.925,
+        "t_end": 11.8
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "af_sky",
+    "label": "af_sky \u00b7 brighter",
+    "file": "voice-af_sky.mp3",
+    "seconds": 11.376,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.375,
+        "t_end": 0.475
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.475,
+        "t_end": 0.8
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.8,
+        "t_end": 0.9125
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.9125,
+        "t_end": 1.05
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.05,
+        "t_end": 1.4125
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.4125,
+        "t_end": 1.7
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.7,
+        "t_end": 1.9625
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 1.9625,
+        "t_end": 2.1125
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.1125,
+        "t_end": 2.2
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.2,
+        "t_end": 2.75
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 2.8875,
+        "t_end": 3.5375
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.5375,
+        "t_end": 3.7
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.7,
+        "t_end": 3.95
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 3.95,
+        "t_end": 4.675
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 4.8,
+        "t_end": 4.9375
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 4.9375,
+        "t_end": 5.0625
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.0625,
+        "t_end": 5.45
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.45,
+        "t_end": 5.775
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 5.825,
+        "t_end": 6.225
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.3,
+        "t_end": 6.4375
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.4375,
+        "t_end": 6.5625
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 6.5625,
+        "t_end": 6.9375
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 6.9375,
+        "t_end": 7.225
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.225,
+        "t_end": 7.3875
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 7.3875,
+        "t_end": 7.55
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 7.55,
+        "t_end": 7.8625
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 7.8625,
+        "t_end": 7.9625
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 7.9625,
+        "t_end": 8.0625
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.0625,
+        "t_end": 8.45
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 8.525,
+        "t_end": 8.75
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 8.8,
+        "t_end": 9.45
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 9.625,
+        "t_end": 9.75
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 9.75,
+        "t_end": 10.1125
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 10.1125,
+        "t_end": 10.2375
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 10.2375,
+        "t_end": 10.3125
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 10.3125,
+        "t_end": 10.4
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 10.4,
+        "t_end": 11.075
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "am_michael",
+    "label": "am_michael \u00b7 male, warm",
+    "file": "voice-am_michael.mp3",
+    "seconds": 13.344,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.375,
+        "t_end": 0.4875
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.4875,
+        "t_end": 0.9
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.9,
+        "t_end": 1.025
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 1.025,
+        "t_end": 1.2
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.2,
+        "t_end": 1.5625
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.5625,
+        "t_end": 1.9125
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.9125,
+        "t_end": 2.325
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.325,
+        "t_end": 2.5125
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.5125,
+        "t_end": 2.6
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.6,
+        "t_end": 3.175
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 3.2875,
+        "t_end": 4.1375
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 4.1375,
+        "t_end": 4.3
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 4.3,
+        "t_end": 4.5875
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.5875,
+        "t_end": 5.45
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.575,
+        "t_end": 5.7125
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.7125,
+        "t_end": 5.85
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.85,
+        "t_end": 6.3375
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 6.3375,
+        "t_end": 6.725
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.775,
+        "t_end": 7.275
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 7.35,
+        "t_end": 7.4875
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 7.4875,
+        "t_end": 7.65
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 7.65,
+        "t_end": 8.1125
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 8.1125,
+        "t_end": 8.5
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 8.5,
+        "t_end": 8.7375
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 8.7375,
+        "t_end": 8.9125
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 8.9125,
+        "t_end": 9.2625
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 9.2625,
+        "t_end": 9.3875
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 9.3875,
+        "t_end": 9.5
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 9.5,
+        "t_end": 10.0
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 10.075,
+        "t_end": 10.325
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 10.4,
+        "t_end": 11.15
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 11.325,
+        "t_end": 11.4625
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 11.4625,
+        "t_end": 11.875
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 11.875,
+        "t_end": 12.0375
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 12.0375,
+        "t_end": 12.1125
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 12.1125,
+        "t_end": 12.2
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 12.2,
+        "t_end": 13.0
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "am_onyx",
+    "label": "am_onyx \u00b7 male, deep",
+    "file": "voice-am_onyx.mp3",
+    "seconds": 10.968,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.225,
+        "t_end": 0.325
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.325,
+        "t_end": 0.6375
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.6375,
+        "t_end": 0.7375
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.7375,
+        "t_end": 0.875
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 0.875,
+        "t_end": 1.2
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.2,
+        "t_end": 1.475
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.475,
+        "t_end": 1.7375
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 1.7375,
+        "t_end": 1.8875
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 1.8875,
+        "t_end": 1.975
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 1.975,
+        "t_end": 2.4
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 2.475,
+        "t_end": 3.1125
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.1125,
+        "t_end": 3.275
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.275,
+        "t_end": 3.55
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 3.55,
+        "t_end": 4.225
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 4.35,
+        "t_end": 4.4625
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 4.4625,
+        "t_end": 4.5875
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 4.5875,
+        "t_end": 4.975
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 4.975,
+        "t_end": 5.325
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 5.3625,
+        "t_end": 5.625
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 5.6625,
+        "t_end": 5.7625
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 5.7625,
+        "t_end": 5.8875
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 5.8875,
+        "t_end": 6.2625
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 6.2625,
+        "t_end": 6.55
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 6.55,
+        "t_end": 6.7625
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 6.7625,
+        "t_end": 6.925
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 6.925,
+        "t_end": 7.2125
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 7.2125,
+        "t_end": 7.3125
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 7.3125,
+        "t_end": 7.4125
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 7.4125,
+        "t_end": 7.85
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 7.925,
+        "t_end": 8.15
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 8.225,
+        "t_end": 8.725
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 8.85,
+        "t_end": 8.975
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 8.975,
+        "t_end": 9.3375
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 9.3375,
+        "t_end": 9.4875
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 9.4875,
+        "t_end": 9.5625
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 9.5625,
+        "t_end": 9.65
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 9.65,
+        "t_end": 10.6
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "am_fenrir",
+    "label": "am_fenrir \u00b7 male, gravel",
+    "file": "voice-am_fenrir.mp3",
+    "seconds": 12.144,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.25,
+        "t_end": 0.3625
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.3625,
+        "t_end": 0.75
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.75,
+        "t_end": 0.9
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.9,
+        "t_end": 1.1
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.1,
+        "t_end": 1.4625
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.4625,
+        "t_end": 1.8125
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.8125,
+        "t_end": 2.175
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.175,
+        "t_end": 2.375
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.375,
+        "t_end": 2.5
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.5,
+        "t_end": 2.95
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 3.0375,
+        "t_end": 3.875
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.875,
+        "t_end": 4.05
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 4.05,
+        "t_end": 4.325
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.325,
+        "t_end": 4.975
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.075,
+        "t_end": 5.2125
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.2125,
+        "t_end": 5.3375
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.3375,
+        "t_end": 5.7375
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.7375,
+        "t_end": 6.1
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.15,
+        "t_end": 6.4
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.45,
+        "t_end": 6.6
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.6,
+        "t_end": 6.775
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 6.775,
+        "t_end": 7.225
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 7.225,
+        "t_end": 7.575
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.575,
+        "t_end": 7.8125
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 7.8125,
+        "t_end": 7.9875
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 7.9875,
+        "t_end": 8.325
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 8.325,
+        "t_end": 8.4625
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 8.4625,
+        "t_end": 8.575
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.575,
+        "t_end": 9.025
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 9.075,
+        "t_end": 9.325
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 9.4,
+        "t_end": 9.95
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 10.075,
+        "t_end": 10.2125
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 10.2125,
+        "t_end": 10.625
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 10.625,
+        "t_end": 10.7875
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 10.7875,
+        "t_end": 10.8625
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 10.8625,
+        "t_end": 10.95
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 10.95,
+        "t_end": 11.825
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "bf_emma",
+    "label": "bf_emma \u00b7 British female",
+    "file": "voice-bf_emma.mp3",
+    "seconds": 11.232,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.25,
+        "t_end": 0.35
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.35,
+        "t_end": 0.6875
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.6875,
+        "t_end": 0.7875
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.7875,
+        "t_end": 0.925
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 0.925,
+        "t_end": 1.275
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.275,
+        "t_end": 1.55
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.55,
+        "t_end": 1.8125
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 1.8125,
+        "t_end": 1.9125
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 1.9125,
+        "t_end": 2.0
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.0,
+        "t_end": 2.5
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 2.6,
+        "t_end": 3.2125
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.2125,
+        "t_end": 3.35
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.35,
+        "t_end": 3.625
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 3.625,
+        "t_end": 4.525
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 4.625,
+        "t_end": 4.7625
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 4.7625,
+        "t_end": 4.875
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 4.875,
+        "t_end": 5.2
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.2,
+        "t_end": 5.55
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 5.5875,
+        "t_end": 5.9
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 5.975,
+        "t_end": 6.0875
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.0875,
+        "t_end": 6.2
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 6.2,
+        "t_end": 6.5625
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 6.5625,
+        "t_end": 6.85
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 6.85,
+        "t_end": 7.0625
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 7.0625,
+        "t_end": 7.225
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 7.225,
+        "t_end": 7.5375
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 7.5375,
+        "t_end": 7.6375
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 7.6375,
+        "t_end": 7.7375
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 7.7375,
+        "t_end": 8.125
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 8.175,
+        "t_end": 8.3875
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 8.425,
+        "t_end": 9.075
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 9.2,
+        "t_end": 9.325
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 9.325,
+        "t_end": 9.725
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 9.725,
+        "t_end": 9.8875
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 9.8875,
+        "t_end": 9.9625
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 9.9625,
+        "t_end": 10.05
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 10.05,
+        "t_end": 10.875
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  },
+  {
+    "voice": "bm_george",
+    "label": "bm_george \u00b7 British male",
+    "file": "voice-bm_george.mp3",
+    "seconds": 12.816,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.225,
+        "t_end": 0.325
+      },
+      {
+        "text": "Mole",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.325,
+        "t_end": 0.7
+      },
+      {
+        "text": "had",
+        "start": 9,
+        "end": 12,
+        "t_start": 0.7,
+        "t_end": 0.825
+      },
+      {
+        "text": "been",
+        "start": 13,
+        "end": 17,
+        "t_start": 0.825,
+        "t_end": 1.025
+      },
+      {
+        "text": "working",
+        "start": 18,
+        "end": 25,
+        "t_start": 1.025,
+        "t_end": 1.3875
+      },
+      {
+        "text": "very",
+        "start": 26,
+        "end": 30,
+        "t_start": 1.3875,
+        "t_end": 1.7
+      },
+      {
+        "text": "hard",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.7,
+        "t_end": 2.05
+      },
+      {
+        "text": "all",
+        "start": 36,
+        "end": 39,
+        "t_start": 2.05,
+        "t_end": 2.2125
+      },
+      {
+        "text": "the",
+        "start": 40,
+        "end": 43,
+        "t_start": 2.2125,
+        "t_end": 2.3
+      },
+      {
+        "text": "morning",
+        "start": 44,
+        "end": 51,
+        "t_start": 2.3,
+        "t_end": 2.9
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 53,
+        "end": 68,
+        "t_start": 3.0125,
+        "t_end": 3.775
+      },
+      {
+        "text": "his",
+        "start": 69,
+        "end": 72,
+        "t_start": 3.775,
+        "t_end": 3.95
+      },
+      {
+        "text": "little",
+        "start": 73,
+        "end": 79,
+        "t_start": 3.95,
+        "t_end": 4.25
+      },
+      {
+        "text": "home",
+        "start": 80,
+        "end": 84,
+        "t_start": 4.25,
+        "t_end": 5.05
+      },
+      {
+        "text": "It",
+        "start": 86,
+        "end": 88,
+        "t_start": 5.15,
+        "t_end": 5.2875
+      },
+      {
+        "text": "was",
+        "start": 89,
+        "end": 92,
+        "t_start": 5.2875,
+        "t_end": 5.4125
+      },
+      {
+        "text": "small",
+        "start": 93,
+        "end": 98,
+        "t_start": 5.4125,
+        "t_end": 5.8125
+      },
+      {
+        "text": "wonder",
+        "start": 99,
+        "end": 105,
+        "t_start": 5.8125,
+        "t_end": 6.175
+      },
+      {
+        "text": "then",
+        "start": 107,
+        "end": 111,
+        "t_start": 6.225,
+        "t_end": 6.725
+      },
+      {
+        "text": "that",
+        "start": 113,
+        "end": 117,
+        "t_start": 6.825,
+        "t_end": 6.9625
+      },
+      {
+        "text": "he",
+        "start": 118,
+        "end": 120,
+        "t_start": 6.9625,
+        "t_end": 7.0875
+      },
+      {
+        "text": "suddenly",
+        "start": 121,
+        "end": 129,
+        "t_start": 7.0875,
+        "t_end": 7.525
+      },
+      {
+        "text": "flung",
+        "start": 130,
+        "end": 135,
+        "t_start": 7.525,
+        "t_end": 7.875
+      },
+      {
+        "text": "down",
+        "start": 136,
+        "end": 140,
+        "t_start": 7.875,
+        "t_end": 8.1125
+      },
+      {
+        "text": "his",
+        "start": 141,
+        "end": 144,
+        "t_start": 8.1125,
+        "t_end": 8.2875
+      },
+      {
+        "text": "brush",
+        "start": 145,
+        "end": 150,
+        "t_start": 8.2875,
+        "t_end": 8.725
+      },
+      {
+        "text": "on",
+        "start": 151,
+        "end": 153,
+        "t_start": 8.725,
+        "t_end": 8.8625
+      },
+      {
+        "text": "the",
+        "start": 154,
+        "end": 157,
+        "t_start": 8.8625,
+        "t_end": 8.975
+      },
+      {
+        "text": "floor",
+        "start": 158,
+        "end": 163,
+        "t_start": 8.975,
+        "t_end": 9.5
+      },
+      {
+        "text": "said",
+        "start": 165,
+        "end": 169,
+        "t_start": 9.6125,
+        "t_end": 9.875
+      },
+      {
+        "text": "Bother",
+        "start": 171,
+        "end": 177,
+        "t_start": 9.95,
+        "t_end": 10.675
+      },
+      {
+        "text": "and",
+        "start": 180,
+        "end": 183,
+        "t_start": 10.8,
+        "t_end": 10.9625
+      },
+      {
+        "text": "bolted",
+        "start": 184,
+        "end": 190,
+        "t_start": 10.9625,
+        "t_end": 11.4
+      },
+      {
+        "text": "out",
+        "start": 191,
+        "end": 194,
+        "t_start": 11.4,
+        "t_end": 11.5875
+      },
+      {
+        "text": "of",
+        "start": 195,
+        "end": 197,
+        "t_start": 11.5875,
+        "t_end": 11.6625
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 11.6625,
+        "t_end": 11.75
+      },
+      {
+        "text": "house",
+        "start": 202,
+        "end": 207,
+        "t_start": 11.75,
+        "t_end": 12.45
+      }
+    ],
+    "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said \"Bother!\" and bolted out of the house."
+  }
+]
