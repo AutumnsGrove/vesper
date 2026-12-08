@@ -6,10 +6,11 @@ disagree, `PLAN.md` wins and this file gets corrected in the same commit.
 
 ## Read order
 
-1. `PLAN.md`: the intake sheet, the canonical text model, the voice chain, the decisions log D1–D8
+1. `PLAN.md`: the intake sheet, the canonical text model, the voice chain, the decisions log D1–D18
 2. This file
 3. `homelab/docs/project-start.md` in the homelab repo, for the house shape
-4. `docs/STANDARDS.md`, `docs/TESTING.md`, `docs/CI.md` once they exist
+4. `docs/BUILD.md` (the tree and the toolchain), then `docs/STANDARDS.md`, `docs/TESTING.md`,
+   `docs/CI.md` and `docs/INSTALL.md`
 
 ## The invariants
 
@@ -51,21 +52,29 @@ every other screen is in service of it.
 
 ## Commands
 
-Fill these in at stage 0, when the `Makefile` exists. The intention:
-
 ```bash
-make check          # fmt, vet, lint, test -race, web check  (the only command to remember)
-make check --fast   # the pre-commit subset
-make build          # binary with the frontend embedded
-make docker         # local multi-arch image, not for the box
+make check          # everything CI requires: fmt, vet, lint, test -race, nocgo, scripts, web check
+make check-fast     # the pre-commit subset: fmt, vet, the Go tests
+make build          # the binary with the frontend embedded, into bin/vesper
+make run            # run from source on 127.0.0.1:8900
+make web            # the frontend alone, into web/build
+make clean          # remove build output, keeping web/build/.gitkeep
 ```
+
+`make docker` arrives with stage 1, when there is a Dockerfile to build. The detail is in
+`docs/BUILD.md`.
 
 ## Traps already paid for
 
 - A tab in Docker's log output made `result` invalid JSON once. Strip control characters before
   writing JSON in the update watcher.
 - `web/build/.gitkeep` must stay committed so `go:embed` compiles before the first web build, and the
-  built output must never be committed.
+  built output must never be committed. CI checks both halves of that. `adapter-static` empties the
+  directory, so the build script touches the placeholder back and `make clean` recreates it.
+- `http.FileServer` answers a directory with no `index.html` with a listing, and redirects
+  `/index.html` to `./`. Both bit the fallback handler once: serving a listing of the embed looks like a
+  working page, and asking the file server for the index by name is a redirect loop. The fallback
+  refuses to serve anything without a built index, and asks for the root rather than the file.
 - One SQLite writer. A second concurrent writer under WAL is how "database is locked" becomes a
   support ticket.
 - MP3 frame concatenation is only valid at a constant bitrate and sample rate. Pin `output_format`
