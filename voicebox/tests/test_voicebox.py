@@ -176,6 +176,39 @@ def test_real_synthesis_timings_cover_the_audio():
     os.environ.get("VESPER_VOICEBOX_SLOW") != "1",
     reason="loads Kokoro; set VESPER_VOICEBOX_SLOW=1",
 )
+def test_multi_chunk_timeline_spans_the_whole_audio():
+    """A long input makes the pipeline emit several chunks.
+
+    Each chunk's token timestamps restart at zero, so a timeline that is not
+    shifted by the audio already spoken covers only the first chunk of a
+    chapter. This is the regression that found it.
+    """
+    from vesper_voicebox.kokoro import VoiceBox
+
+    box = VoiceBox()
+    paragraph = (
+        "The Mole had been working very hard all the morning, spring-cleaning his little home. "
+        "It was small wonder, then, that he suddenly flung down his brush on the floor."
+    )
+    # Enough paragraphs to force more than one internal chunk.
+    text = "\n\n".join([paragraph] * 6)
+    out = box.synthesize(text, box.voices[0])
+    duration = len(out.pcm) / out.sample_rate
+
+    assert len(out.words) == len(text.split())
+    assert all(text[w.start : w.end] == w.text for w in out.words)
+    assert all(
+        a.t_end <= b.t_start + 1e-6 for a, b in zip(out.words, out.words[1:])
+    ), "timings must be monotonic across chunk boundaries"
+    assert out.words[-1].t_end > duration * 0.7, (
+        f"timeline stops at {out.words[-1].t_end:.2f}s of {duration:.2f}s"
+    )
+
+
+@pytest.mark.skipif(
+    os.environ.get("VESPER_VOICEBOX_SLOW") != "1",
+    reason="loads Kokoro; set VESPER_VOICEBOX_SLOW=1",
+)
 def test_synthesis_is_stable_but_not_byte_identical():
     """The property the vault depends on, pinned as a test.
 
