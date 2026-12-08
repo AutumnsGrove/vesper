@@ -111,20 +111,26 @@ func abbreviation(s string, i int) (string, int, bool) {
 	}
 	expansion := expansions[key]
 
-	// The three that depend on what follows them.
+	// The three that depend on their neighbours.
+	//
+	// "St." and "ft." are not decided by whether the next word is capitalised: most sentences start
+	// with a capital, so "on Main St. Then he left" would say "Saint", and "900 ft. Tall" would say
+	// "Fort". The preceding token is the stronger evidence: a number ("42nd St.", "900 ft.") means the
+	// street or the measure, and a sentence that opens with "St." means the saint.
 	switch key {
-	case "st.", "ft.":
-		word := nextWord(s, end)
-		capitalised := word != "" && unicode.IsUpper(firstRune(word))
-		switch {
-		case key == "st." && capitalised:
-			expansion = "Saint"
-		case key == "st.":
+	case "st.":
+		prev, sentenceStart := precedingWord(s, i)
+		if looksNumeric(prev) || (!sentenceStart && isCapitalised(prev)) {
 			expansion = "Street"
-		case capitalised:
-			expansion = "Fort"
-		default:
+		} else {
+			expansion = "Saint"
+		}
+	case "ft.":
+		prev, _ := precedingWord(s, i)
+		if looksNumeric(prev) || !isCapitalised(nextWord(s, end)) {
 			expansion = "Feet"
+		} else {
+			expansion = "Fort"
 		}
 	case "no.":
 		word := nextWord(s, end)
@@ -140,17 +146,104 @@ func abbreviation(s string, i int) (string, int, bool) {
 		expansion = lowerFirst(expansion)
 	}
 	// "She lives on 42nd St." ends a sentence with the abbreviation's own period. Give the spoken form
-	// the stop it lost, so the engine pauses there instead of running the next sentence on.
+	// the stop it lost.
 	//
-	// Only at a real end of sentence: end of the text, end of a line, or immediately before a quotation
-	// mark, which is deleted from the spoken form and would otherwise swallow the stop. A capitalised
-	// name after "St." mid-sentence ("St. Swithin's") is a name, not a new sentence.
-	if end == len(s) {
-		expansion += "."
-	} else if next, _ := utf8.DecodeRuneInString(s[end:]); next == '\n' || isQuote(next) {
+	// The signal is the start of another sentence, not a line ending: Normalise keeps single newlines
+	// inside a paragraph (a hard-wrapped source is full of them), so `Acme Co.\nfor a year` is one
+	// sentence and must not grow a stop. End of the text and a paragraph break are ends; otherwise a
+	// capitalised next word is, and quotation marks in between are skipped because the spoken form
+	// deletes them.
+	//
+	// An abbreviation that opens a name is the exception: "St. Swithin's" and "Ft. Worth" are names, not
+	// sentences, so the capital after them is the name continuing.
+	titleLike := (key == "st." && expansion == "Saint") ||
+		(key == "ft." && expansion == "Fort") || key == "mt."
+	if word, paragraph, atEnd := following(s, end); !titleLike && (atEnd || paragraph ||
+		(word != "" && unicode.IsUpper(firstRune(word)))) {
 		expansion += "."
 	}
 	return expansion, end - i, true
+}
+
+// following looks at what comes after an abbreviation: the next word, whether a paragraph break comes
+// first, and whether the text ends there. Quotation marks and spaces are skipped; one newline is just
+// whitespace, two are a boundary.
+func following(s string, from int) (word string, paragraph, atEnd bool) {
+	newlines := 0
+	for from < len(s) {
+		r, size := utf8.DecodeRuneInString(s[from:])
+		switch {
+		case r == '\n':
+			newlines++
+			if newlines >= 2 {
+				return "", true, false
+			}
+			from += size
+		case r == ' ' || r == '\t' || isQuote(r):
+			from += size
+		default:
+			return nextWord(s, from), false, false
+		}
+	}
+	return "", false, true
+}
+
+// precedingWord returns the word before i and whether i begins a sentence (or a paragraph, or the text).
+func precedingWord(s string, i int) (string, bool) {
+	j := i
+	newlines := 0
+	for j > 0 {
+		r, size := utf8.DecodeLastRuneInString(s[:j])
+		if r == '\n' {
+			newlines++
+		}
+		if isWordRune(r) {
+			break
+		}
+		j -= size
+	}
+	end := j
+	for j > 0 {
+		r, size := utf8.DecodeLastRuneInString(s[:j])
+		if !isWordRune(r) && r != '\'' && r != '’' {
+			break
+		}
+		j -= size
+	}
+	word := s[j:end]
+	if word == "" {
+		return "", true
+	}
+	// Between the word and i: a sentence-ending mark means this is a new sentence, and two newlines
+	// mean a new paragraph.
+	between := s[end:i]
+	return word, newlines >= 2 || strings.ContainsAny(between, ".!?")
+}
+
+// isCapitalised reports whether a word starts with an upper-case letter.
+func isCapitalised(word string) bool {
+	return word != "" && unicode.IsUpper(firstRune(word))
+}
+
+// looksNumeric reports whether a word reads as a number: digits, or the number words that precede a
+// measure spelled out ("ten ft. tall").
+func looksNumeric(word string) bool {
+	if word == "" {
+		return false
+	}
+	for _, r := range word {
+		if unicode.IsDigit(r) {
+			return true
+		}
+	}
+	switch strings.ToLower(word) {
+	case "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+		"eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+		"eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+		"eighty", "ninety", "hundred", "thousand", "million", "dozen":
+		return true
+	}
+	return false
 }
 
 // nextWord returns the word after from, skipping spaces, for the context rules.

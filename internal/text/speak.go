@@ -111,6 +111,14 @@ func Speak(canonical string) Spoken {
 			continue
 		}
 
+		// A ligature is one glyph that stands for two or three letters. The display keeps it; the voice
+		// gets the letters, because the engine has never met the glyph.
+		if folded, ok := ligatures[r]; ok {
+			e.emit(folded, i, i+size)
+			i += size
+			continue
+		}
+
 		switch {
 		case isDash(r):
 			e.trimSpace()
@@ -120,11 +128,16 @@ func Speak(canonical string) Spoken {
 			for i < len(canonical) && canonical[i] == ' ' {
 				i++
 			}
-			if atLineStart {
+			switch {
+			case atLineStart:
 				// A dash that opens a line is an interruption or a change of speaker. It is a pause,
 				// not a comma at the start of a sentence.
 				e.emit("", start, i)
-			} else {
+			case e.alreadyPaused():
+				// "He paused, — then left" already has its pause. A second comma is a stutter, but the
+				// words either side still need the space the dash was standing on.
+				e.emit(" ", start, i)
+			default:
 				e.emit(", ", start, i)
 			}
 			continue
@@ -139,6 +152,10 @@ func Speak(canonical string) Spoken {
 			}
 			for i < len(canonical) && canonical[i] == ' ' {
 				i++
+			}
+			if e.alreadyPaused() {
+				e.emit(" ", start, i)
+				continue
 			}
 			e.emit(", ", start, i)
 			continue
@@ -197,6 +214,19 @@ func (e *emitter) emit(spoken string, canonicalStart, canonicalEnd int) {
 	e.pieces = append(e.pieces, Piece{start, len(e.b), canonicalStart, canonicalEnd})
 }
 
+// alreadyPaused reports whether the last thing written is punctuation that already pauses, so a dash or
+// an ellipsis right after it must not add a second comma.
+func (e *emitter) alreadyPaused() bool {
+	if len(e.b) == 0 {
+		return false
+	}
+	switch e.b[len(e.b)-1] {
+	case ',', ';', ':', '.':
+		return true
+	}
+	return false
+}
+
 // trimSpace removes one space just written, so a replacement can stand where the canonical text had a
 // space before the punctuation it is replacing ("was — as" becomes "was, as", not "was , as").
 func (e *emitter) trimSpace() {
@@ -245,6 +275,18 @@ func (e *emitter) finish() Spoken {
 		}
 	}
 	return Spoken{Text: text, Pieces: e.pieces}
+}
+
+// ligatures are the Latin presentation forms that mean letters. Kept apart from the punctuation rules
+// because each one is replaced by more than one byte, like an abbreviation.
+var ligatures = map[rune]string{
+	'\ufb00': "ff",
+	'\ufb01': "fi",
+	'\ufb02': "fl",
+	'\ufb03': "ffi",
+	'\ufb04': "ffl",
+	'\ufb05': "st",
+	'\ufb06': "st",
 }
 
 func isDash(r rune) bool {

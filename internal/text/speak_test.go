@@ -116,12 +116,49 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"She lives on 42nd St.", "She lives on 42nd Street."},
 		// The closing quote is deleted, so the sentence's stop has to survive it.
 		{"He lives on 42nd St.\" Then he left.", "He lives on 42nd Street. Then he left."},
+		// A capitalised next word is a new sentence for an address, and part of a name for a title.
+		{"He lives on Main St. Then he left.", "He lives on Main Street. Then he left."},
+		{"They reached Ft. Worth by noon.", "They reached Fort Worth by noon."},
 		{"Main St. is closed.", "Main Street is closed."},
 		{"It stands 900 ft. tall.", "It stands 900 feet tall."},
-		{"They reached Ft. Worth by noon.", "They reached Fort Worth by noon."},
 	}
 	for _, c := range cases {
 		speak(t, c.canonical, c.want)
+	}
+}
+
+func TestSpeakKeepsTheStopOnlyWhereASentenceEnds(t *testing.T) {
+	cases := []struct{ canonical, want string }{
+		// A capitalised next word is another sentence: restore the stop.
+		{"Acme Co. It grew fast.", "Acme Company. It grew fast."},
+		// A single newline is inside a paragraph, not the end of a sentence: no stop invented.
+		{"He worked for Acme Co.\nfor a year.", "He worked for Acme Company\nfor a year."},
+		{"past 42nd St.\nHe waited... and then", "past 42nd Street.\nHe waited, and then"},
+		// A paragraph break is an end.
+		{"Acme Co.\n\nIt grew fast.", "Acme Company.\n\nIt grew fast."},
+	}
+	for _, c := range cases {
+		speak(t, c.canonical, c.want)
+	}
+}
+
+func TestSpeakDoesNotDoubleAPause(t *testing.T) {
+	cases := []struct{ canonical, want string }{
+		{"He paused, — then left.", "He paused, then left."},
+		{"He paused; — then left.", "He paused; then left."},
+		{"He paused... — then left.", "He paused, then left."},
+	}
+	for _, c := range cases {
+		speak(t, c.canonical, c.want)
+	}
+}
+
+func TestSpeakFoldsLigatures(t *testing.T) {
+	const canonical = "The ﬁrst oﬃce is oﬀ the ﬂoor."
+	spoken := speak(t, canonical, "The first office is off the floor.")
+
+	if got := canonicalOf(t, spoken, canonical, "first"); got != "ﬁrst" {
+		t.Errorf("first maps to %q, want the ligature it came from", got)
 	}
 }
 
