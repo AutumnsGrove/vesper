@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/AutumnsGrove/vesper/internal/serve"
@@ -22,6 +24,18 @@ import (
 // the only way in is the tailnet, and the process itself listens nowhere else.
 const defaultAddr = "127.0.0.1:8900"
 
+// The commands. serve is the default, because a bare `vesper` is what a systemd unit will run.
+const (
+	commandServe   = "serve"
+	commandVersion = "version"
+)
+
+// invocation is what the arguments asked for, once they have been read.
+type invocation struct {
+	command string
+	addr    string
+}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "vesper:", err)
@@ -31,31 +45,58 @@ func main() {
 
 // run is main without the exit, so the command's own behaviour is testable.
 func run(args []string, stdout, stderr io.Writer) error {
-	flags := flag.NewFlagSet("vesper", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	addr := flags.String("addr", defaultAddr, "loopback address to listen on")
-	flags.Usage = func() {
-		fmt.Fprintln(stderr, "usage: vesper [serve] [-addr 127.0.0.1:8900]")
-		fmt.Fprintln(stderr, "       vesper version")
-		fmt.Fprintln(stderr)
-		fmt.Fprintln(stderr, "commands:")
-		fmt.Fprintln(stderr, "  serve    parse, queue, store and serve (the default)")
-		fmt.Fprintln(stderr, "  version  print the build stamp and exit")
+	inv, err := parseInvocation(args, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		// -h and --help printed the usage and asked not to go on. That is a success, not a failure.
+		return nil
 	}
-	if err := flags.Parse(args); err != nil {
+	if err != nil {
 		return err
 	}
 
-	switch command := flags.Arg(0); command {
-	case "version":
+	switch inv.command {
+	case commandVersion:
 		fmt.Fprintln(stdout, version.Version)
 		return nil
-	case "", "serve":
-		return serveUntilInterrupted(*addr, stderr)
+	case commandServe:
+		return serveUntilInterrupted(inv.addr, stderr)
 	default:
-		flags.Usage()
-		return fmt.Errorf("unknown command %q", command)
+		usage(stderr)
+		return fmt.Errorf("unknown command %q", inv.command)
 	}
+}
+
+// parseInvocation reads the command and its flags. The command is taken off the front before the flags
+// are parsed, because flag.Parse stops at the first non-flag argument: leaving it in the list makes every
+// flag after it invisible, so `vesper serve -addr 0.0.0.0:9000` would quietly listen on the default.
+// Leftover positional arguments are an error for the same reason, rather than something to ignore.
+func parseInvocation(args []string, stderr io.Writer) (invocation, error) {
+	inv := invocation{command: commandServe}
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		inv.command, rest = args[0], args[1:]
+	}
+
+	flags := flag.NewFlagSet("vesper", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { usage(stderr) }
+	flags.StringVar(&inv.addr, "addr", defaultAddr, "loopback address to listen on")
+	if err := flags.Parse(rest); err != nil {
+		return invocation{}, err
+	}
+	if extra := flags.Args(); len(extra) > 0 {
+		return invocation{}, fmt.Errorf("unexpected argument %q after %s", extra[0], inv.command)
+	}
+	return inv, nil
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "usage: vesper [serve] [-addr 127.0.0.1:8900]")
+	fmt.Fprintln(w, "       vesper version")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "commands:")
+	fmt.Fprintln(w, "  serve    parse, queue, store and serve (the default)")
+	fmt.Fprintln(w, "  version  print the build stamp and exit")
 }
 
 func serveUntilInterrupted(addr string, stderr io.Writer) error {

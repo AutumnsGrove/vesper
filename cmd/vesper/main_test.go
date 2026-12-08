@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -16,6 +17,70 @@ func TestVersionPrintsTheBuildStamp(t *testing.T) {
 	}
 	if got, want := strings.TrimSpace(stdout.String()), version.Version; got != want {
 		t.Errorf("version = %q, want %q", got, want)
+	}
+}
+
+// TestFlagsAfterTheCommandAreParsed is the regression test for a real bug: flag.Parse stops at the first
+// non-flag argument, so taking the command out after parsing left every flag after it invisible and
+// `vesper serve -addr 0.0.0.0:9000` quietly listened on the default loopback address instead.
+func TestFlagsAfterTheCommandAreParsed(t *testing.T) {
+	inv, err := parseInvocation([]string{"serve", "-addr", "0.0.0.0:18912"}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.command != commandServe {
+		t.Errorf("command = %q, want %q", inv.command, commandServe)
+	}
+	if inv.addr != "0.0.0.0:18912" {
+		t.Fatalf("addr = %q, want the address the operator typed", inv.addr)
+	}
+}
+
+func TestBareInvocationServesOnTheDefault(t *testing.T) {
+	inv, err := parseInvocation(nil, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.command != commandServe || inv.addr != defaultAddr {
+		t.Errorf("invocation = %+v, want serve on %s", inv, defaultAddr)
+	}
+}
+
+func TestFlagsBeforeTheCommandAreParsed(t *testing.T) {
+	inv, err := parseInvocation([]string{"-addr", "127.0.0.1:8913"}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.command != commandServe || inv.addr != "127.0.0.1:8913" {
+		t.Errorf("invocation = %+v, want serve on 127.0.0.1:8913", inv)
+	}
+}
+
+func TestUnexpectedArgumentIsAnError(t *testing.T) {
+	for _, args := range [][]string{
+		{"serve", "extra"},
+		{"serve", "extra", "-addr", "127.0.0.1:8914"},
+		{"version", "extra"},
+	} {
+		_, err := parseInvocation(args, io.Discard)
+		if err == nil {
+			t.Errorf("parseInvocation(%q) = nil error, want the extra argument refused", args)
+			continue
+		}
+		if !strings.Contains(err.Error(), "extra") {
+			t.Errorf("parseInvocation(%q) error = %q, want it to name the argument", args, err)
+		}
+	}
+}
+
+func TestHelpIsNotAFailure(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	if err := run([]string{"--help"}, &stdout, &stderr); err != nil {
+		t.Fatalf("run(--help) = %v, want nil", err)
+	}
+	if !strings.Contains(stderr.String(), "usage: vesper") {
+		t.Errorf("stderr = %q, want the usage text", stderr.String())
 	}
 }
 
