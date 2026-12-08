@@ -143,6 +143,11 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"Fort St. was closed.", "Fort Street was closed."},
 		{"Point St. was closed.", "Point Street was closed."},
 		{"Fort St. John is in BC.", "Fort Saint John is in BC."},
+		// A shared noun at the end of a sentence is a street: the capital starts a new sentence.
+		{"We drove to King St. Then we left.", "We drove to King Street. Then we left."},
+		{"Turn at King St. Near the bank.", "Turn at King Street. Near the bank."},
+		{"We drove to King St.\nNear the bank.", "We drove to King Street.\nNear the bank."},
+		{"We drove to King St.", "We drove to King Street."},
 		{"Main St. is closed.", "Main Street is closed."},
 		{"It stands 900 ft. tall.", "It stands 900 feet tall."},
 	}

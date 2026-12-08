@@ -133,8 +133,10 @@ func abbreviation(s string, i int) (string, int, bool) {
 			// "The St. Louis arch", "On St. Mark's Place", "See St. Mark's".
 			expansion = "Saint"
 			titleLike = true
-		case isSharedNoun(prev) && !isCapitalised(nextWord(s, end)):
-			// "Lake St. was closed" is a street; "Lake St. Clair" is a lake's saint.
+		case isSharedNoun(prev) && !isNameContinuation(nextWord(s, end)):
+			// "Lake St. was closed" is a street; so is "We drove to King St. Then we left", where the
+			// capital belongs to the next sentence rather than to a name. "Lake St. Clair" is the lake's
+			// saint. The sentence end wins, because a name only continues when the next word is a name.
 			expansion = "Street"
 		case isSharedNoun(prev):
 			expansion = "Saint"
@@ -268,6 +270,25 @@ var sharedNouns = map[string]bool{
 // isSharedNoun reports whether a word can introduce a saint or name a street depending on what follows.
 func isSharedNoun(word string) bool {
 	return sharedNouns[strings.ToLower(word)]
+}
+
+// sentenceOpeners begin a sentence far more often than they continue a name, so a capital after a
+// shared noun is a new sentence when it is one of these. A closed class, deliberately: the words are
+// pronouns, determiners and the adverbs that open a turn of phrase.
+var sentenceOpeners = map[string]bool{
+	"then": true, "near": true, "it": true, "he": true, "she": true, "they": true, "we": true,
+	"i": true, "you": true, "the": true, "a": true, "an": true, "this": true, "that": true,
+	"these": true, "those": true, "there": true, "here": true, "but": true, "so": true,
+	"and": true, "or": true, "if": true, "when": true, "while": true, "after": true,
+	"before": true, "once": true, "now": true, "later": true, "soon": true,
+	"however": true, "therefore": true, "meanwhile": true, "turn": true, "go": true,
+	"take": true, "follow": true, "continue": true, "no": true, "yes": true,
+}
+
+// isNameContinuation reports whether the word after "St." continues a name, which is what makes a
+// shared noun a saint.
+func isNameContinuation(next string) bool {
+	return isCapitalised(next) && !sentenceOpeners[strings.ToLower(next)]
 }
 
 // isLeadingWord reports whether a word introduces a name, so "St." after it is the saint.
