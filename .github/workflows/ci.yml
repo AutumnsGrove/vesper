@@ -39,6 +39,8 @@ jobs:
           cache: false
       - name: Check formatting
         run: |
+          set -o pipefail
+          # shellcheck disable=SC2046 # a word list on purpose: git ls-files prints space-safe paths
           go run mvdan.cc/gofumpt@v0.12.0 -l $(git ls-files '*.go') | tee /tmp/fmt
           test ! -s /tmp/fmt
       - run: go vet ./...
