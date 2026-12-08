@@ -182,6 +182,19 @@ The default voice is `af_heart`, the only voice the model grades **A**, and the 
 judged in by ear (D16). A voice is part of a segment's spec, so a change of voice renders new segments
 rather than replacing old ones.
 
+**Measured throughput**, on the Air, one request at a time, all offsets exact at every size:
+
+| Input | Audio produced | Time | RTF |
+|---|---|---|---|
+| 1,000 characters | 54 s | 11 s | 0.201 |
+| 4,100 characters | 3 min 46 s | 43 s | 0.190 |
+| 8,200 characters | 7 min 30 s | 89 s | 0.196 |
+| 16,400 characters | 15 min 0 s | 3 min 23 s | 0.225 |
+
+That is about 0.29 s of audio per word, so a 100k-word novel is roughly eight hours of audio and about
+**1.6 hours of synthesis**. Rendering is cheap but not free, which is exactly why D9 keeps the audio and
+D10 refuses to re-render a whole chapter for one word.
+
 ```go
 type Driver interface {
     Name() string
@@ -637,6 +650,11 @@ against a real number at stage 1.
   documented as a known gap instead.
 - **The Air's Kokoro is ours now.** Probed 2026-12-08; see `docs/spikes/2026-12-08-kokoro-probe.md`
   and D14.
+- **Some text cannot be spoken as written.** `£12.99`, `1972`, `Dr.`, `U.S.A.` and an ellipsis all need
+  expanding into words before synthesis or the voice reads them as symbols or stumbles. But expanding
+  them changes the text, and every position in Vesper is an offset into one normalised string, so the
+  expansion has to carry a map back to the canonical text or the highlight drifts. Same shape as D18:
+  the spoken form is a sidecar beside the text, never the text itself. Not designed yet.
 - **MP3 frame concatenation is exact only at constant bitrate and sample rate.** The chunker must pin
   `output_format` per document and refuse to mix formats within a chapter.
 
