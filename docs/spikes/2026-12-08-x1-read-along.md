@@ -112,10 +112,10 @@ fixed it to four sentences.
 Sentence 2 is 46 words and 14.76 s in one job, over the plan's ~40-word ceiling. The clause-boundary
 split (comma, semicolon, colon) is not implemented here; it belongs to the real chunker.
 
-## Open decision this raised
+## The decision this raised
 
 **Where OpenRouter sits, given its output is VBR.** D5 concatenates chapter MP3s by frame appending
-and requires constant bitrate. Options, cheapest first:
+and requires constant bitrate. The three options were:
 
 1. **Use OpenRouter at chapter granularity.** One request per chapter, never concatenated, so the
    invariant is never asked to hold. Costs per-chapter dedupe and a re-charge on retry, and only
@@ -125,6 +125,7 @@ and requires constant bitrate. Options, cheapest first:
 3. **Append VBR frames anyway** after stripping Xing tags. Playable in most players, wrong duration
    and broken seeking, against a documented trap in `AGENTS.md`.
 
-Recommendation: option 1, because the local box is the primary path, it is free, and it is CBR. That
-keeps D5 intact and pays only on the path that already means both Macs are offline. Not decided here,
-because it changes what a segment means on that path.
+**Decided: option 1 (D15).** OpenRouter renders a whole chapter, stores it whole, and is never asked to
+contribute a segment. The local box stays the primary path, stays free, stays CBR, and keeps sentence
+granularity and dedupe. The fallback pays in granularity because it only runs when both Macs are
+offline. The default voice is pinned to `af_heart` (D16).
