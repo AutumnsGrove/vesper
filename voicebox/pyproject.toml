@@ -1,0 +1,30 @@
+[project]
+name = "vesper-voicebox"
+version = "0.1.0"
+description = "Kokoro voice box for Vesper: OpenAI speech shape plus native word timings"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "kokoro>=0.9.4",
+    "misaki>=0.9.4",
+    "soundfile>=0.13",
+    "lameenc>=1.8",
+    "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.28"]
+
+[project.scripts]
+vesper-voicebox = "vesper_voicebox.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vesper_voicebox"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
