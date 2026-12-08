@@ -115,6 +115,8 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: node --test scripts/*.test.mjs
+      - name: shellcheck the deploy scripts
+        run: shellcheck -x voicebox/deploy/install.sh
 
   secrets:
     name: secrets

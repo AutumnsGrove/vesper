@@ -17,6 +17,23 @@ exposes them on a documented path and runs on Metal.
 
 ## Run
 
+As a service on the Mac that owns it (the Air):
+
+```bash
+voicebox/deploy/install.sh            # build the deployed copy, install, start, wait for /health
+voicebox/deploy/install.sh --status   # job state and /health
+voicebox/deploy/install.sh --restart  # stop and start, keeping the install
+voicebox/deploy/install.sh --uninstall
+```
+
+That is the normal way to run it. The installer builds a deployed copy at
+`~/Vesper/voicebox` with its own venv, installs a LaunchAgent at
+`~/Library/LaunchAgents/com.autumn.vesper-voicebox.plist`, and starts it at login. The log
+is `~/Library/Logs/vesper-voicebox.log`. `make voicebox-install` from the repository root does
+the same thing.
+
+For development, the checkout's venv is enough and nothing is installed:
+
 ```bash
 cd voicebox
 uv venv --python 3.13
@@ -24,8 +41,32 @@ uv pip install -e '.[dev]'
 .venv/bin/vesper-voicebox --host 127.0.0.1 --port 8880
 ```
 
-Bind loopback and put it on the tailnet with `tailscale serve`; a voice box that
-listens on `0.0.0.0` is a voice box that will one day be found.
+Bind loopback and put it on the tailnet with `tailscale serve`; a voice box that listens on `0.0.0.0`
+is a voice box that will one day be found. The Air serves it at
+`https://autumns-macbook-air-2.taild95077.ts.net:8880` (tailnet only, TLS from Tailscale), which is
+what `VESPER_TTS_URL` will point at.
+
+## Why the service is deployed to ~/Vesper, not run from the checkout
+
+macOS protects `~/Documents`, `~/Desktop` and `~/Downloads`, and a launchd job is not a terminal. A job
+started from the development checkout cannot read its own venv (`Operation not permitted:
+.venv/pyvenv.cfg`) even though the identical command works when run by hand. So the installer copies
+the package into a venv at `~/Vesper/voicebox` — outside the protected folders — and installs it
+non-editably; an editable install would leave a `.pth` pointing back into `~/Documents`.
+
+Two smaller things the installer does because launchd will not:
+
+- **Warmer.** launchd gives a job `PATH=/usr/bin:/bin:/usr/sbin:/sbin`. spaCy fetches its English
+  model on first use by finding a pip or a uv, and with neither on that PATH it calls `sys.exit(1)`.
+  So the installer runs the box once in your shell's environment, waits for the model to load, and
+  stops it. The service then starts with nothing left to fetch. (`/health` now reports `error` with
+  the reason for a failure like this instead of saying `loading` forever.)
+- **`ProcessType: Standard`.** `Background` is the polite choice for a server and it starved the model
+  load badly enough that `/health` stopped answering. Standard loads in the same ~13 s as a terminal
+  run.
+
+`launchd` does not rotate the log. It is small (one INFO line per request), and a rotation is not worth
+a dependency until it is not.
 
 ## Endpoints
 

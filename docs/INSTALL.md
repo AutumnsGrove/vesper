@@ -34,7 +34,10 @@ server then answers with a 404 that says to run `make web`.
 - **Meridian** holds a tile with start, stop, restart and update, an observed unit, and two post-boot
   checks: the Docker health check and `check_http http://localhost:8900/healthz`.
 - **The voice box is not installed by this repository.** It is a separate Python service on the Air and
-  the mini; its own install, and its own launchd unit, belong with `voicebox/`.
+  the mini, with its own installer (`voicebox/deploy/install.sh`) and its own `launchd` job. The Air
+  runs it at login and serves it on the tailnet at
+  `https://autumns-macbook-air-2.taild95077.ts.net:8880`; `voicebox/README.md` has the detail. Vesper's
+  own install only points `VESPER_TTS_URL` at it.
 
 ## 3. The secrets file
 

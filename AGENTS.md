@@ -82,3 +82,10 @@ make clean          # remove build output, keeping web/build/.gitkeep
 - A missing segment file is a cache miss, not corruption. Pull it from R2 and carry on; never
   re-synthesise to "fix" it, because that spends money to recover something already paid for.
 - Do not run a real paid model in a test. Fakes for plumbing, the real thing only in an operator run.
+- macOS refuses a launchd job access to `~/Documents`, `~/Desktop` and `~/Downloads`. A service run
+  from a checkout there cannot read its own venv, even though the same command works by hand. Deploy
+  outside those folders; `voicebox/deploy/install.sh` is the worked example.
+- launchd gives a job `PATH=/usr/bin:/bin:/usr/sbin:/sbin`. Anything that fetches a model at runtime by
+  looking for pip or uv will not find one, and spaCy responds to that by calling `sys.exit(1)`; a
+  loader catching only `Exception` then leaves `/health` saying "loading" forever. Warm the model in
+  the installer, and catch `BaseException` on a load thread whose only job is to report.

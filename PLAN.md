@@ -243,7 +243,10 @@ answer:
 ```
 
 The two Macs are the same thing twice: Vesper's voice box on the tailnet (D14). They are separate rows
-only because they come and go on different schedules, and the Air is the one that is usually awake.
+only because they come and go on different schedules, and the Air is the one that is usually awake. The
+Air runs it as a launchd LaunchAgent at login and serves it tailnet-only at
+`https://autumns-macbook-air-2.taild95077.ts.net:8880`, so the one dependency in the free path that
+nothing supervised now starts itself (`voicebox/README.md`).
 
 Each entry gets a health probe with a 500 ms deadline and a **circuit breaker**: three consecutive
 failures skips that entry for five minutes, so a sleeping laptop costs one timeout, not one per
@@ -650,7 +653,8 @@ against a real number at stage 1.
   of swap in use, which moved Kokoro from RTF 0.20 to 0.36. Sleep policy is not changed for this;
   documented as a known gap instead.
 - **The Air's Kokoro is ours now.** Probed 2026-12-08; see `docs/spikes/2026-12-08-kokoro-probe.md`
-  and D14.
+  and D14. It has been a launchd service served over the tailnet since 2026-12-08, so "the Macs sleep"
+  is now the only way it is ever missing.
 - **Some text cannot be spoken as written.** `£12.99`, `1972`, `Dr.`, `U.S.A.` and an ellipsis all need
   expanding into words before synthesis or the voice reads them as symbols or stumbles. But expanding
   them changes the text, and every position in Vesper is an offset into one normalised string, so the
