@@ -178,6 +178,10 @@ normalisation.
 
 One driver interface, two implementations. Timestamp capability is **catalogue data**, not a branch.
 
+The default voice is `af_heart`, the only voice the model grades **A**, and the one X1 was rendered and
+judged in by ear (D16). A voice is part of a segment's spec, so a change of voice renders new segments
+rather than replacing old ones.
+
 ```go
 type Driver interface {
     Name() string
@@ -204,12 +208,15 @@ The `openai-speech` driver pointed at different base URLs is three different voi
 |---|---|---|---|
 | Voice box on the MacBook Air (ours) | `kokoro-82m` | **$0** | word, native |
 | Voice box on the mini (ours) | `kokoro-82m` | **$0** | word, native |
-| OpenRouter | `hexgrad/kokoro-82m` | ~$0.06 | none |
+| OpenRouter | `hexgrad/kokoro-82m` | ~$0.054 | word |
 | OpenRouter | `bytedance-seed/seed-tts-3-0` | ~$1.14 | word |
 | OpenRouter | `elevenlabs/eleven-v4` | ~$4.56 | word + character |
 | potato, local | `piper` | $0 | none |
 
-(At roughly 57,000 characters per audio-hour.)
+(At roughly 57,000 characters per audio-hour. The OpenRouter figure is measured, not estimated: a
+3.6 s sentence billed $0.00005346 on `tokens_prompt`, so the price follows characters rather than
+audio seconds. OpenRouter needs `timestamp_granularities: ["word"]` on the request or it returns
+bare audio and no timings. Its output is VBR, which D5 cannot concatenate; see the known unknowns.)
 
 **The chain.** An ordered list in config, tried in order, short-circuiting on the first healthy
 answer:
@@ -550,6 +557,24 @@ on `/v1/audio/speech` for any client, and the same audio plus native word timing
 still one Go binary. The cost is that we maintain it. The benefit is that the timings are ours, on a
 documented path, instead of on a `/dev` endpoint. `openai-speech` still sees it as one base URL, which
 is what keeps D2 true.
+
+**D15 — OpenRouter renders at chapter granularity, never per segment.** Settled 2026-12-08, from X1.
+OpenRouter's kokoro does return word timings, but its MP3 is VBR with a Xing frame: 142 frames across
+13 bitrates from 8 to 160 kbps on the sentence measured, against our box's 151 frames at a single 128.
+There is no bitrate parameter, so a segment from that path cannot be appended frame-wise, and D5 is
+what makes chapter assembly cheap. Rather than add an encoder back into the pipeline or write frames
+that only mostly work, the fallback asks for a whole chapter in one request and stores it whole. D5 is
+never asked to hold on that path. The price is that a chapter rendered through OpenRouter has no
+per-sentence segments, so a one-word fix re-renders the chapter, and a retry re-charges it. That is
+acceptable because this path only happens when both Macs are asleep, it returns native word timings
+anyway, and it costs about $0.054 per audio-hour. Everything the local box renders stays
+sentence-granular and deduplicated.
+
+**D16 — The default voice is `af_heart`.** Settled 2026-12-08. It is the only voice Kokoro grades **A**
+(`af_bella` is A−, and the model has no A+), it was already cached on the Air, and it is the voice the
+X1 paragraph was rendered in and judged good by ear. The voice is part of a segment's spec, so changing
+it later renders new segments rather than replacing old ones; pinning it now avoids a vault split
+between two voices nothing distinguishes.
 
 ---
 
