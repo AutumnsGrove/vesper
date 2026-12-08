@@ -8,8 +8,8 @@ highlight over each word as the audio plays, so you can read and listen at the s
 It is a personal tool, not a service. One library, one reader, on a small box in the corner, reachable
 over Tailscale.
 
-**Status:** planning. There is no code yet. The plan is the deliverable, and it lives in
-[PLAN.md](PLAN.md).
+**Status:** stage 0, the skeleton. The binary serves a placeholder page and a `/healthz`; the reading
+pane is the next thing built. `PLAN.md` is the source of truth for what and why.
 
 ## Why
 
@@ -30,16 +30,25 @@ that no plan change can take the reading away again.
 
 ## Running it
 
-Nothing to run yet. When there is, it will be one Go binary with the frontend embedded, SQLite in
-`./data`, and a `docker compose up`. See [PLAN.md](PLAN.md) for the shape and the build order.
+```bash
+make check     # everything CI requires
+make build     # the frontend, embedded, into bin/vesper
+make run       # 127.0.0.1:8900
+```
+
+The frontend is a SvelteKit app built with `adapter-static` and carried inside the binary, so there is
+no Node at runtime and no second process. `make check` is the command to remember; `docs/BUILD.md` has
+the rest.
 
 ## Layout
 
 ```
-cmd/vesper/        thin entrypoint
-internal/          the work: ingest, chunk, synth, align, store, serve
+cmd/vesper/        thin entrypoint: flags, signals, the loopback refusal
+internal/          the work: serve today; ingest, chunk, synth, align and store as they arrive
 web/               SvelteKit, adapter-static, built into the binary
-docs/              standards, testing, CI, spikes
+docs/              build, standards, testing, CI, install, spikes
+scripts/           repository scripts, each with a test beside it
+voicebox/          the Kokoro service for the Air, a separate program on a separate machine
 PLAN.md            what and why, the intake sheet, the decisions log
 ```
 

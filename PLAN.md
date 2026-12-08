@@ -6,7 +6,8 @@ Vesper turns any medium into clean text, narrates it in a voice you chose, and m
 each word as the audio plays. You read and listen at the same time, which is the thing that makes
 reading possible on a bad attention day.
 
-**Status:** planning. No code yet. This file is the source of truth for **what** and **why**.
+**Status:** stage 0, the skeleton, is built: one Go binary, the frontend embedded, `/healthz`, a
+`Makefile`, lint and CI. The plan is still the source of truth for **what** and **why**.
 **Repo:** [github.com/AutumnsGrove/vesper](https://github.com/AutumnsGrove/vesper), public, MIT
 **Port:** 8900, reserved 2026-12-07. Loopback only; `tailscale serve` is the only way in.
 **Box doc:** [homelab/docs/vesper.md](https://github.com/AutumnsGrove/homelab/blob/main/docs/vesper.md)
@@ -469,8 +470,8 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 
 | # | Stage | What it is | Status |
 |---|---|---|---|
-| X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | not started |
-| 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | not started |
+| X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | done |
+| 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | done |
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | not started |
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | not started |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | not started |
