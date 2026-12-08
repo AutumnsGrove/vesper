@@ -44,7 +44,8 @@ the rest.
 
 ```
 cmd/vesper/        thin entrypoint: flags, signals, the loopback refusal
-internal/          the work: serve today; ingest, chunk, synth, align and store as they arrive
+internal/          the work: text (the canonical string and its spoken sidecar), serve today;
+                   ingest, chunk, synth, align and store as they arrive
 web/               SvelteKit, adapter-static, built into the binary
 docs/              build, standards, testing, CI, install, spikes
 scripts/           repository scripts, each with a test beside it

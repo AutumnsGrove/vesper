@@ -655,11 +655,14 @@ against a real number at stage 1.
 - **The Air's Kokoro is ours now.** Probed 2026-12-08; see `docs/spikes/2026-12-08-kokoro-probe.md`
   and D14. It has been a launchd service served over the tailnet since 2026-12-08, so "the Macs sleep"
   is now the only way it is ever missing.
-- **Some text cannot be spoken as written.** `£12.99`, `1972`, `Dr.`, `U.S.A.` and an ellipsis all need
-  expanding into words before synthesis or the voice reads them as symbols or stumbles. But expanding
-  them changes the text, and every position in Vesper is an offset into one normalised string, so the
-  expansion has to carry a map back to the canonical text or the highlight drifts. Same shape as D18:
-  the spoken form is a sidecar beside the text, never the text itself. Not designed yet.
+- **Some text cannot be spoken as written, and the list is shorter than it looked.** Measured against
+  the engine's own g2p (docs/spikes/2026-12-08-g2p-stress.md): money and numbers already read correctly
+  (`£12.99` is "twelve pounds and ninety nine pence", `1972` is "nineteen seventy-two"), so they are not
+  expanded. What does fail is quotation marks passed through as glyphs, ellipses read as dots rather than
+  a pause, and a measured set of abbreviations that are unknown or say the wrong word (`St.`, `Nov.`,
+  `Co.`, `Gen.`). `internal/text` builds the sidecar the note asked for: the canonical text stays the
+  only coordinate space, the spoken text is derived beside it, and a piece table maps every byte back.
+  Unknown *names* still produce the unknown token and need a lexicon or a fallback, which is not v1.
 - **MP3 frame concatenation is exact only at constant bitrate and sample rate.** The chunker must pin
   `output_format` per document and refuse to mix formats within a chapter.
 
