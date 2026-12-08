@@ -12,9 +12,11 @@ export default defineConfig(async () => ({
         pages: 'build',
         assets: 'build',
         fallback: 'index.html',
-        // Precompressed at build time: the binary carries the .br and .gz copies, so the Go server never
-        // spends CPU compressing a file that has not changed.
-        precompress: true,
+        // No precompressed twins. adapter-static would write .br and .gz copies beside every asset, but
+        // net/http does not negotiate them, and Go's standard library has gzip but not brotli, so the
+        // .br copies would be bytes embedded in the binary and never read. Serve compressed when the
+        // server can do it without a dependency (docs/BUILD.md 7).
+        precompress: false,
       }),
       csp: {
         // Hash mode: SvelteKit adds a hash for every inline script it emits, so the app runs no inline

@@ -107,6 +107,9 @@ so `bin/vesper version` and `/healthz` name a commit rather than a hand-typed st
   `/index.html` redirects in a loop. The fallback asks for the root instead.
 - SvelteKit emits one fallback document because `prerender = false` and `ssr = false` in
   `web/src/routes/+layout.ts`. Turning either on changes what `internal/serve` has to serve.
+- `adapter-static` can write precompressed twins, and `net/http` will never negotiate them. Serving
+  brotli would need a dependency Go's standard library does not have, so they were removed rather than
+  embedded and ignored. Turn `precompress` on only together with the handler that reads the twins.
 - A string that looks like a URL is not a request. The outside-addresses guard only looks at attributes,
   `url()`, `@import`, imports and `fetch`, so SvelteKit's own error-message URLs do not fail the build
   and teach everyone to ignore the check.
