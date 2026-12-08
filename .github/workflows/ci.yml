@@ -1,0 +1,128 @@
+name: ci
+
+# Everything main requires. Runs on a push to main and on every pull request, and the jobs mirror
+# `make check` step for step so a red run names the same thing a local run names.
+#
+# This repository is public: least privilege, actions pinned by commit rather than by tag, and no
+# secrets anywhere in it. Tests never call a paid model or the real voice box (docs/TESTING.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+  NODE_VERSION: '26'
+  PNPM_VERSION: '10.32.1'
+
+jobs:
+  go:
+    name: go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum yet (no outside Go dependencies). Turn caching on with the first one.
+          cache: false
+      - name: Check formatting
+        run: |
+          go run mvdan.cc/gofumpt@v0.12.0 -l $(git ls-files '*.go') | tee /tmp/fmt
+          test ! -s /tmp/fmt
+      - run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          args: --timeout=5m
+      - name: Race tests
+        run: CGO_ENABLED=1 go test -race -count=1 ./...
+      - name: Build with cgo off, against the committed embed placeholder
+        run: CGO_ENABLED=0 go build ./...
+      - name: No dependency may need cgo
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          if go list -deps -f '{{if .CgoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v '^$'; then
+            echo "::error::a dependency needs cgo; Vesper is pure Go (AGENTS.md)"
+            exit 1
+          fi
+          echo "nocgo: nothing of ours needs cgo"
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The embed placeholder stays committed and the build output never is
+        working-directory: .
+        run: |
+          set -euo pipefail
+          git ls-files --error-unmatch web/build/.gitkeep >/dev/null \
+            || { echo "::error::web/build/.gitkeep must be committed or go:embed will not compile"; exit 1; }
+          if git ls-files web/build | grep -v '^web/build/.gitkeep$'; then
+            echo "::error::built frontend output is committed; only .gitkeep belongs there"
+            exit 1
+          fi
+          echo "tree: the placeholder is committed and the output is not"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run build
+      - name: The built app must not load anything from another origin
+        working-directory: .
+        run: node scripts/check-no-external.mjs web/build
+
+  scripts:
+    name: scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node --test scripts/*.test.mjs
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
