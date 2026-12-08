@@ -204,12 +204,15 @@ The `openai-speech` driver pointed at different base URLs is three different voi
 |---|---|---|---|
 | Voice box on the MacBook Air (ours) | `kokoro-82m` | **$0** | word, native |
 | Voice box on the mini (ours) | `kokoro-82m` | **$0** | word, native |
-| OpenRouter | `hexgrad/kokoro-82m` | ~$0.06 | none |
+| OpenRouter | `hexgrad/kokoro-82m` | ~$0.054 | word |
 | OpenRouter | `bytedance-seed/seed-tts-3-0` | ~$1.14 | word |
 | OpenRouter | `elevenlabs/eleven-v4` | ~$4.56 | word + character |
 | potato, local | `piper` | $0 | none |
 
-(At roughly 57,000 characters per audio-hour.)
+(At roughly 57,000 characters per audio-hour. The OpenRouter figure is measured, not estimated: a
+3.6 s sentence billed $0.00005346 on `tokens_prompt`, so the price follows characters rather than
+audio seconds. OpenRouter needs `timestamp_granularities: ["word"]` on the request or it returns
+bare audio and no timings. Its output is VBR, which D5 cannot concatenate; see the known unknowns.)
 
 **The chain.** An ordered list in config, tried in order, short-circuiting on the first healthy
 answer:
@@ -575,6 +578,14 @@ against a real number at stage 1.
   answer is 24 kHz. That is a quality ceiling rather than a blocker.
 - **Harbor's surface is deliberately undecided.** API only, an `/embed/{id}` iframe, or a link out. The
   REST surface is designed so all three stay possible.
+- **OpenRouter's TTS output is VBR, which D5 cannot concatenate.** Measured on one sentence: 142
+  frames across 13 bitrates from 8 to 160 kbps, with a Xing frame, against our box's 151 frames at a
+  single 128. There is no bitrate parameter to ask for CBR. So an OpenRouter-rendered segment cannot
+  be appended frame-wise to anything. Options are recorded in `docs/spikes/2026-12-08-x1-read-along.md`:
+  use OpenRouter at chapter granularity (recommended, keeps D5 intact and only pays on the path where
+  both Macs are asleep), transcode on ingest (puts an encoder back in a path D5 kept clean), or append
+  VBR frames anyway (against a documented trap). Undecided, because it changes what a segment means on
+  that path.
 - **The Macs sleep, and one of them sleeps a lot, and the awake one is busy.** Both are dependencies
   for the free path only, and the chain falls through to OpenRouter within one timeout each. The mini
   is online far less often than the MacBook Air, which is why the Air comes first in the chain. The
