@@ -133,10 +133,10 @@ func abbreviation(s string, i int) (string, int, bool) {
 			// "The St. Louis arch", "On St. Mark's Place", "See St. Mark's".
 			expansion = "Saint"
 			titleLike = true
-		case isSharedNoun(prev) && !isNameContinuation(nextWord(s, end)):
-			// "Lake St. was closed" is a street; so is "We drove to King St. Then we left", where the
-			// capital belongs to the next sentence rather than to a name. "Lake St. Clair" is the lake's
-			// saint. The sentence end wins, because a name only continues when the next word is a name.
+		case isSharedNoun(prev) && !isSaintName(nextWord(s, end)):
+			// A shared noun before a capital is a street by default: "We drove to King St. Traffic was
+			// bad" is a new sentence, and that is far more common than an unusual place name. Only a
+			// known saint name continues the name.
 			expansion = "Street"
 		case isSharedNoun(prev):
 			expansion = "Saint"
@@ -272,23 +272,21 @@ func isSharedNoun(word string) bool {
 	return sharedNouns[strings.ToLower(word)]
 }
 
-// sentenceOpeners begin a sentence far more often than they continue a name, so a capital after a
-// shared noun is a new sentence when it is one of these. A closed class, deliberately: the words are
-// pronouns, determiners and the adverbs that open a turn of phrase.
-var sentenceOpeners = map[string]bool{
-	"then": true, "near": true, "it": true, "he": true, "she": true, "they": true, "we": true,
-	"i": true, "you": true, "the": true, "a": true, "an": true, "this": true, "that": true,
-	"these": true, "those": true, "there": true, "here": true, "but": true, "so": true,
-	"and": true, "or": true, "if": true, "when": true, "while": true, "after": true,
-	"before": true, "once": true, "now": true, "later": true, "soon": true,
-	"however": true, "therefore": true, "meanwhile": true, "turn": true, "go": true,
-	"take": true, "follow": true, "continue": true, "no": true, "yes": true,
+// saintNames are the words that, after a shared noun, continue a name rather than start a sentence.
+//
+// This is the one place a small lexicon is allowed, and the reason is that the ambiguity is not
+// resolvable by shape: "Lake St. Clair is calm" and "Lake St. Water was cold" are identical until the
+// second word, and the second word is equally a saint's name or a common noun. So the default is the
+// street, which is the more frequent reading and the failure the package prefers, and a name has to be
+// known to opt back in. Extend this when a book proves a word; do not grow it speculatively.
+var saintNames = map[string]bool{
+	"clair": true, "john": true, "helens": true, "lucie": true, "louis": true, "paul": true,
+	"peter": true, "joseph": true, "mary": true, "george": true, "james": true, "michael": true,
 }
 
-// isNameContinuation reports whether the word after "St." continues a name, which is what makes a
-// shared noun a saint.
-func isNameContinuation(next string) bool {
-	return isCapitalised(next) && !sentenceOpeners[strings.ToLower(next)]
+// isSaintName reports whether the word after "St." continues a known saint's name.
+func isSaintName(next string) bool {
+	return saintNames[strings.ToLower(next)]
 }
 
 // isLeadingWord reports whether a word introduces a name, so "St." after it is the saint.

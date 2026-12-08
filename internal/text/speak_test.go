@@ -143,8 +143,12 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"Fort St. was closed.", "Fort Street was closed."},
 		{"Point St. was closed.", "Point Street was closed."},
 		{"Fort St. John is in BC.", "Fort Saint John is in BC."},
-		// A shared noun at the end of a sentence is a street: the capital starts a new sentence.
+		// A shared noun before a capital is a street by default: a new sentence is far more likely
+		// than an unusual place name, and only a known saint name counts as one.
 		{"We drove to King St. Then we left.", "We drove to King Street. Then we left."},
+		{"We drove to King St. Traffic was bad.", "We drove to King Street. Traffic was bad."},
+		{"We drove to Lake St. Water was cold.", "We drove to Lake Street. Water was cold."},
+		{"He walked to Point St. Nothing moved.", "He walked to Point Street. Nothing moved."},
 		{"Turn at King St. Near the bank.", "Turn at King Street. Near the bank."},
 		{"We drove to King St.\nNear the bank.", "We drove to King Street.\nNear the bank."},
 		{"We drove to King St.", "We drove to King Street."},
