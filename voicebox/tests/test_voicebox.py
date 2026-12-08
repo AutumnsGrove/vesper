@@ -232,3 +232,41 @@ def test_synthesis_is_stable_but_not_byte_identical():
     assert first.pcm.tobytes() != second.pcm.tobytes(), (
         "synthesis became byte-identical; revisit the D9 reasoning"
     )
+
+
+# --- the load path -------------------------------------------------------------------------------------------
+
+class _FakeApp:
+    """Just enough of a FastAPI app for the loader: it reads and writes these two attributes."""
+
+    def __init__(self) -> None:
+        self.state = type("State", (), {"box": None, "failure": None})()
+
+
+def test_a_clean_load_reports_the_box():
+    from vesper_voicebox.app import _load_box
+
+    app = _FakeApp()
+    sentinel = object()
+    _load_box(app, factory=lambda: sentinel)  # type: ignore[arg-type]
+
+    assert app.state.box is sentinel
+    assert app.state.failure is None
+
+
+def test_a_loading_failure_is_reported_not_left_loading():
+    """The bug this pins: `SystemExit` is a BaseException, so an `except Exception`
+    loader let the thread die silently and /health answered "loading" forever.
+    Measured on the Air, where spaCy's download calls `sys.exit(1)` because
+    launchd's PATH has no pip or uv."""
+    from vesper_voicebox.app import _load_box
+
+    def blow_up():
+        raise SystemExit(1)
+
+    app = _FakeApp()
+    _load_box(app, factory=blow_up)
+
+    assert app.state.box is None
+    assert app.state.failure is not None
+    assert "SystemExit" in app.state.failure

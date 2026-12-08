@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template. deploy/install.sh renders it into ~/Library/LaunchAgents/com.autumn.vesper-voicebox.plist
+  with @ENTRY@, @WORKDIR@ and @LOG@ replaced by absolute paths. Do not edit the installed copy: it is
+  overwritten on every install.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.autumn.vesper-voicebox</string>
+
+	<!-- The venv's console script, by absolute path. launchd gives a job almost no PATH, so nothing here
+	     may depend on a shell finding a command. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>@ENTRY@</string>
+		<string>--host</string>
+		<string>127.0.0.1</string>
+		<string>--port</string>
+		<string>8880</string>
+	</array>
+
+	<!-- The deployed copy, outside ~/Documents on purpose: macOS refuses a launchd job access to the
+	     protected folders, so a service installed from the development checkout cannot even read its own
+	     venv. deploy/install.sh builds this copy at ~/Vesper/voicebox. -->
+	<key>WorkingDirectory</key>
+	<string>@WORKDIR@</string>
+
+	<!-- Start when the job is loaded, which at login means the voice box is warm before the first
+	     request arrives. -->
+	<key>RunAtLoad</key>
+	<true/>
+
+	<!-- Restart after a crash, not after a deliberate stop: SuccessfulExit=false means an exit that was
+	     not a clean 0 (a crash, a killed process) is restarted, and a clean shutdown is respected. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+
+	<!-- Model load is slow and a crash loop costs a full reload. Ten seconds between attempts is enough
+	     to read the log without turning a broken checkout into a fire. -->
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+
+	<!-- Standard, not Background. Background is the polite choice for a server, and it was measured
+	     starving the model load badly enough that /health stopped answering: the load holds the GIL in
+	     bursts, and in the background class it never got the CPU to finish. Standard is what a launchd
+	     job gets by default, and it loads in the same ~13 s as a run from a terminal. -->
+	<key>ProcessType</key>
+	<string>Standard</string>
+
+	<key>StandardOutPath</key>
+	<string>@LOG@</string>
+	<key>StandardErrorPath</key>
+	<string>@LOG@</string>
+
+	<!-- launchd's PATH is four system directories. Anything the model fetches at runtime looks for a
+	     package installer on that PATH, so the Homebrew directories are added. The installer also warms
+	     the model up before the job exists, which is the real fix; this is the belt to that braces. -->
+	<key>EnvironmentVariables</key>
+	<dict>
+		<!-- Python buffers stdout when it is not a terminal, and a log that arrives in blocks is a log
+		     you cannot read while debugging a slow start. -->
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+</dict>
+</plist>

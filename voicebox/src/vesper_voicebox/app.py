@@ -19,6 +19,7 @@ import base64
 import io
 import logging
 import threading
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -90,11 +91,7 @@ def create_app(box: VoiceBox | None = None) -> FastAPI:
         yield
 
     def _load(app: FastAPI) -> None:
-        try:
-            app.state.box = VoiceBox()
-        except Exception as exc:  # noqa: BLE001 - reported by /health
-            app.state.failure = str(exc)
-            log.exception("model failed to load")
+        _load_box(app)
 
     app = FastAPI(
         title="Vesper voice box",
@@ -219,6 +216,23 @@ def _format(requested: str) -> str:
             detail=f"response_format {requested!r} is not supported; use mp3 or wav",
         )
     return fmt
+
+
+def _load_box(app: FastAPI, factory: Callable[[], VoiceBox] = VoiceBox) -> None:
+    """Load the model on the calling thread and report the outcome on /health.
+
+    `BaseException`, not `Exception`, on purpose. spaCy's model download calls
+    `sys.exit(1)` when it cannot find a pip or uv to fetch with, and `SystemExit`
+    is a `BaseException`: catching only `Exception` let that thread die silently,
+    which left /health answering "loading" forever instead of "error" with a
+    reason. An endpoint that never becomes ready is much harder to diagnose than
+    one that says why it failed.
+    """
+    try:
+        app.state.box = factory()
+    except BaseException as exc:  # noqa: BLE001 - reported by /health
+        app.state.failure = f"{type(exc).__name__}: {exc}"
+        log.exception("model failed to load")
 
 
 def _render(synthesis: Synthesis, fmt: str) -> tuple[bytes, str]:
