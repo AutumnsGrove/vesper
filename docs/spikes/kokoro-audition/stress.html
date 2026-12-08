@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kokoro, on the text that breaks a voice</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; padding: 2rem 1.25rem 6rem; max-width: 52rem;
+         background: #14120f; color: #f2ede4; font: 400 16px/1.6 ui-serif, Georgia, serif; }
+  h1 { font-size: 1.1rem; margin: 0 0 .35rem; }
+  .lede { color: #8d8477; font-size: .85rem; margin: 0 0 2rem; max-width: 42rem; }
+  .card { border: 1px solid #2c2823; border-radius: .5rem; padding: 1.1rem 1.2rem;
+          margin: 0 0 1rem; background: #1a1713; }
+  h2 { font-size: 1rem; margin: 0 0 .2rem; }
+  .mono { font: 500 11px/1.5 ui-monospace, monospace; color: #8d8477; margin: 0; }
+  audio { width: 100%; height: 34px; margin: .8rem 0; }
+  .text { margin: 0; font-size: 17px; line-height: 1.85; }
+  .w { border-radius: .18em; padding: .04em 0; transition: background-color 80ms linear; }
+  .w.now { background: #f2ede4; color: #14120f; }
+</style></head><body>
+<h1>Kokoro, on the text that breaks a voice</h1><p class="lede">Numbers, money, years, abbreviations, nested quotes, dashes, ellipses, and one very long sentence. Kokoro speaks phonemes, so whatever it decides here is what the reader will hear for every book.</p>
+
+<section class="card" data-n="stress-numbers.mp3">
+  <header><h2>numbers</h2><p class="mono">numbers · 5.592s · 1437ms</p></header>
+  <audio controls preload="none" src="stress-numbers.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">paid</span> <span class="w">4,250</span> <span class="w">dollars</span> <span class="w">on</span> <span class="w">the</span> <span class="w">3rd</span> <span class="w">of</span> <span class="w">March</span> <span class="w">in</span> <span class="w">1984</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0.25, "b": 0.375}, {"t": "paid", "a": 0.375, "b": 0.6625}, {"t": "4,250", "a": 0.6625, "b": 2.05}, {"t": "dollars", "a": 2.05, "b": 2.5}, {"t": "on", "a": 2.5, "b": 2.6125}, {"t": "the", "a": 2.6125, "b": 2.7125}, {"t": "3rd", "a": 2.7125, "b": 2.9625}, {"t": "of", "a": 2.9625, "b": 3.075}, {"t": "March", "a": 3.075, "b": 3.675}, {"t": "in", "a": 3.8, "b": 3.925}, {"t": "1984", "a": 3.925, "b": 5.275}]</script>
+</section>
+
+<section class="card" data-n="stress-money.mp3">
+  <header><h2>money</h2><p class="mono">money · 8.592s · 2353ms</p></header>
+  <audio controls preload="none" src="stress-money.mp3"></audio>
+  <p class="text"><span class="w">It</span> <span class="w">cost</span> <span class="w">12.99</span> <span class="w">or</span> <span class="w">about</span> <span class="w">16.40</span> <span class="w">which</span> <span class="w">was</span> <span class="w">not</span> <span class="w">nothing</span> <span class="w">in</span> <span class="w">1972</span></p>
+  <script type="application/json" class="tl">[{"t": "It", "a": 0.25, "b": 0.375}, {"t": "cost", "a": 0.375, "b": 0.7}, {"t": "12.99", "a": 0.7, "b": 2.95}, {"t": "or", "a": 3.0875, "b": 3.225}, {"t": "about", "a": 3.225, "b": 3.575}, {"t": "16.40", "a": 3.575, "b": 5.7}, {"t": "which", "a": 5.8, "b": 5.9875}, {"t": "was", "a": 5.9875, "b": 6.15}, {"t": "not", "a": 6.15, "b": 6.375}, {"t": "nothing", "a": 6.375, "b": 6.775}, {"t": "in", "a": 6.775, "b": 6.875}, {"t": "1972", "a": 6.875, "b": 8.275}]</script>
+</section>
+
+<section class="card" data-n="stress-abbrev.mp3">
+  <header><h2>abbrev</h2><p class="mono">abbrev · 6.192s · 2034ms</p></header>
+  <audio controls preload="none" src="stress-abbrev.mp3"></audio>
+  <p class="text"><span class="w">Dr.</span> <span class="w">Smith</span> <span class="w">met</span> <span class="w">Mr.</span> <span class="w">Oakes</span> <span class="w">at</span> <span class="w">5</span> <span class="w">p.m.</span> <span class="w">not</span> <span class="w">5</span> <span class="w">a.m.</span> <span class="w">on</span> <span class="w">St.</span> <span class="w">Swithin's</span> <span class="w">Day</span></p>
+  <script type="application/json" class="tl">[{"t": "Dr.", "a": 0.3, "b": 0.675}, {"t": "Smith", "a": 0.675, "b": 0.975}, {"t": "met", "a": 0.975, "b": 1.1375}, {"t": "Mr.", "a": 1.1375, "b": 1.425}, {"t": "Oakes", "a": 1.425, "b": 1.725}, {"t": "at", "a": 1.725, "b": 1.8875}, {"t": "5", "a": 1.8875, "b": 2.25}, {"t": "p.m.", "a": 2.25, "b": 2.95}, {"t": "not", "a": 3.05, "b": 3.3125}, {"t": "5", "a": 3.3125, "b": 3.675}, {"t": "a.m.", "a": 3.675, "b": 4.35}, {"t": "on", "a": 4.45, "b": 4.65}, {"t": "St.", "a": 4.65, "b": 4.8625}, {"t": "Swithin's", "a": 4.8625, "b": 5.3}, {"t": "Day", "a": 5.3, "b": 5.875}]</script>
+</section>
+
+<section class="card" data-n="stress-initials.mp3">
+  <header><h2>initials</h2><p class="mono">initials · 4.728s · 1396ms</p></header>
+  <audio controls preload="none" src="stress-initials.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">U.S.A.</span> <span class="w">and</span> <span class="w">the</span> <span class="w">U.K.</span> <span class="w">disagreed</span> <span class="w">as</span> <span class="w">did</span> <span class="w">J.</span> <span class="w">R.</span> <span class="w">R.</span> <span class="w">Tolkien</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0.275, "b": 0.375}, {"t": "U.S.A.", "a": 0.375, "b": 1.025}, {"t": "and", "a": 1.025, "b": 1.1375}, {"t": "the", "a": 1.1375, "b": 1.225}, {"t": "U.K.", "a": 1.225, "b": 1.6}, {"t": "disagreed", "a": 1.6, "b": 2.425}, {"t": "as", "a": 2.5375, "b": 2.7}, {"t": "did", "a": 2.7, "b": 2.85}, {"t": "J.", "a": 2.85, "b": 3.1125}, {"t": "R.", "a": 3.1125, "b": 3.35}, {"t": "R.", "a": 3.35, "b": 3.55}, {"t": "Tolkien", "a": 3.55, "b": 4.425}]</script>
+</section>
+
+<section class="card" data-n="stress-quotes.mp3">
+  <header><h2>quotes</h2><p class="mono">quotes · 4.08s · 1105ms</p></header>
+  <audio controls preload="none" src="stress-quotes.mp3"></audio>
+  <p class="text"><span class="w">She</span> <span class="w">said</span> <span class="w">He</span> <span class="w">said</span> <span class="w">Don't</span> <span class="w">and</span> <span class="w">left</span> <span class="w">Then</span> <span class="w">she</span> <span class="w">left</span> <span class="w">too</span></p>
+  <script type="application/json" class="tl">[{"t": "She", "a": 0.3, "b": 0.425}, {"t": "said", "a": 0.425, "b": 0.7}, {"t": "He", "a": 0.775, "b": 0.9125}, {"t": "said", "a": 0.9125, "b": 1.125}, {"t": "Don't", "a": 1.225, "b": 1.55}, {"t": "and", "a": 1.625, "b": 1.75}, {"t": "left", "a": 1.75, "b": 2.4}, {"t": "Then", "a": 2.525, "b": 2.7625}, {"t": "she", "a": 2.7625, "b": 2.925}, {"t": "left", "a": 2.925, "b": 3.1875}, {"t": "too", "a": 3.1875, "b": 3.75}]</script>
+</section>
+
+<section class="card" data-n="stress-dash.mp3">
+  <header><h2>dash</h2><p class="mono">dash · 3.84s · 1028ms</p></header>
+  <audio controls preload="none" src="stress-dash.mp3"></audio>
+  <p class="text"><span class="w">It</span> <span class="w">was</span> <span class="w">as</span> <span class="w">ever</span> <span class="w">too</span> <span class="w">late</span> <span class="w">and</span> <span class="w">the</span> <span class="w">last</span> <span class="w">bus</span> <span class="w">had</span> <span class="w">gone</span></p>
+  <script type="application/json" class="tl">[{"t": "It", "a": 0.25, "b": 0.375}, {"t": "was", "a": 0.375, "b": 0.6125}, {"t": "as", "a": 0.675, "b": 0.825}, {"t": "ever", "a": 0.825, "b": 1.1125}, {"t": "too", "a": 1.175, "b": 1.375}, {"t": "late", "a": 1.375, "b": 1.9}, {"t": "and", "a": 2.0, "b": 2.1125}, {"t": "the", "a": 2.1125, "b": 2.2}, {"t": "last", "a": 2.2, "b": 2.55}, {"t": "bus", "a": 2.55, "b": 2.7875}, {"t": "had", "a": 2.7875, "b": 2.9}, {"t": "gone", "a": 2.9, "b": 3.525}]</script>
+</section>
+
+<section class="card" data-n="stress-ellipsis.mp3">
+  <header><h2>ellipsis</h2><p class="mono">ellipsis · 3.816s · 1100ms</p></header>
+  <audio controls preload="none" src="stress-ellipsis.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">waited</span> <span class="w">and</span> <span class="w">waited</span> <span class="w">and</span> <span class="w">then</span> <span class="w">finally</span> <span class="w">nothing</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0.275, "b": 0.4}, {"t": "waited", "a": 0.4, "b": 0.85}, {"t": "and", "a": 0.95, "b": 1.075}, {"t": "waited", "a": 1.075, "b": 1.725}, {"t": "and", "a": 1.875, "b": 1.9875}, {"t": "then", "a": 1.9875, "b": 2.2}, {"t": "finally", "a": 2.2875, "b": 2.75}, {"t": "nothing", "a": 2.8, "b": 3.5}]</script>
+</section>
+
+<section class="card" data-n="stress-long.mp3">
+  <header><h2>long</h2><p class="mono">long · 20.52s · 5687ms</p></header>
+  <audio controls preload="none" src="stress-long.mp3"></audio>
+  <p class="text"><span class="w">What</span> <span class="w">follows</span> <span class="w">is</span> <span class="w">a</span> <span class="w">deliberately</span> <span class="w">long</span> <span class="w">sentence</span> <span class="w">of</span> <span class="w">the</span> <span class="w">kind</span> <span class="w">that</span> <span class="w">fills</span> <span class="w">the</span> <span class="w">middle</span> <span class="w">of</span> <span class="w">a</span> <span class="w">novel</span> <span class="w">in</span> <span class="w">which</span> <span class="w">a</span> <span class="w">great</span> <span class="w">many</span> <span class="w">subordinate</span> <span class="w">clauses</span> <span class="w">each</span> <span class="w">with</span> <span class="w">its</span> <span class="w">own</span> <span class="w">qualification</span> <span class="w">arrive</span> <span class="w">in</span> <span class="w">succession</span> <span class="w">so</span> <span class="w">that</span> <span class="w">the</span> <span class="w">reader</span> <span class="w">may</span> <span class="w">lose</span> <span class="w">the</span> <span class="w">thread</span> <span class="w">and</span> <span class="w">the</span> <span class="w">narrator</span> <span class="w">who</span> <span class="w">has</span> <span class="w">only</span> <span class="w">one</span> <span class="w">breath</span> <span class="w">to</span> <span class="w">spend</span> <span class="w">must</span> <span class="w">decide</span> <span class="w">where</span> <span class="w">to</span> <span class="w">pause</span> <span class="w">and</span> <span class="w">where</span> <span class="w">merely</span> <span class="w">to</span> <span class="w">continue</span></p>
+  <script type="application/json" class="tl">[{"t": "What", "a": 0.275, "b": 0.4875}, {"t": "follows", "a": 0.4875, "b": 1.0}, {"t": "is", "a": 1.0, "b": 1.1125}, {"t": "a", "a": 1.1125, "b": 1.175}, {"t": "deliberately", "a": 1.175, "b": 1.775}, {"t": "long", "a": 1.775, "b": 2.0875}, {"t": "sentence", "a": 2.0875, "b": 2.95}, {"t": "of", "a": 3.05, "b": 3.1625}, {"t": "the", "a": 3.1625, "b": 3.2625}, {"t": "kind", "a": 3.2625, "b": 3.7}, {"t": "that", "a": 3.7, "b": 3.9125}, {"t": "fills", "a": 3.9125, "b": 4.25}, {"t": "the", "a": 4.25, "b": 4.35}, {"t": "middle", "a": 4.35, "b": 4.5875}, {"t": "of", "a": 4.5875, "b": 4.6625}, {"t": "a", "a": 4.6625, "b": 4.725}, {"t": "novel", "a": 4.725, "b": 5.45}, {"t": "in", "a": 5.55, "b": 5.6625}, {"t": "which", "a": 5.6625, "b": 5.8375}, {"t": "a", "a": 5.8375, "b": 5.9125}, {"t": "great", "a": 5.9125, "b": 6.225}, {"t": "many", "a": 6.225, "b": 6.5125}, {"t": "subordinate", "a": 6.5125, "b": 7.1}, {"t": "clauses", "a": 7.1, "b": 7.95}, {"t": "each", "a": 8.0875, "b": 8.375}, {"t": "with", "a": 8.375, "b": 8.5125}, {"t": "its", "a": 8.5125, "b": 8.7125}, {"t": "own", "a": 8.7125, "b": 8.975}, {"t": "qualification", "a": 8.975, "b": 10.05}, {"t": "arrive", "a": 10.1625, "b": 10.575}, {"t": "in", "a": 10.575, "b": 10.725}, {"t": "succession", "a": 10.725, "b": 11.6}, {"t": "so", "a": 11.7, "b": 11.8375}, {"t": "that", "a": 11.8375, "b": 11.95}, {"t": "the", "a": 11.95, "b": 12.0625}, {"t": "reader", "a": 12.0625, "b": 12.4}, {"t": "may", "a": 12.4, "b": 12.6375}, {"t": "lose", "a": 12.6375, "b": 12.975}, {"t": "the", "a": 12.975, "b": 13.1125}, {"t": "thread", "a": 13.1125, "b": 13.875}, {"t": "and", "a": 14.0125, "b": 14.1375}, {"t": "the", "a": 14.1375, "b": 14.225}, {"t": "narrator", "a": 14.225, "b": 14.8}, {"t": "who", "a": 14.875, "b": 15.0}, {"t": "has", "a": 15.0, "b": 15.2625}, {"t": "only", "a": 15.2625, "b": 15.6125}, {"t": "one", "a": 15.6125, "b": 15.85}, {"t": "breath", "a": 15.85, "b": 16.1}, {"t": "to", "a": 16.1, "b": 16.2}, {"t": "spend", "a": 16.2, "b": 16.875}, {"t": "must", "a": 16.975, "b": 17.225}, {"t": "decide", "a": 17.225, "b": 17.675}, {"t": "where", "a": 17.675, "b": 17.85}, {"t": "to", "a": 17.85, "b": 17.9875}, {"t": "pause", "a": 17.9875, "b": 18.5125}, {"t": "and", "a": 18.5125, "b": 18.65}, {"t": "where", "a": 18.65, "b": 18.875}, {"t": "merely", "a": 18.875, "b": 19.225}, {"t": "to", "a": 19.225, "b": 19.325}, {"t": "continue", "a": 19.325, "b": 20.175}]</script>
+</section>
+<script>
+let playing = null;
+for (const card of document.querySelectorAll('.card[data-n]')) {
+  const audio = card.querySelector('audio');
+  const tl = JSON.parse(card.querySelector('.tl').textContent);
+  const spans = [...card.querySelectorAll('.w')];
+  if (!tl.length || tl.length !== spans.length) continue;
+  let current = -1;
+  function tick() {
+    if (playing !== audio) return;
+    const t = audio.currentTime;
+    let lo = 0, hi = tl.length - 1, found = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1;
+      if (tl[m].a <= t) { found = m; lo = m + 1; } else hi = m - 1; }
+    if (found >= 0 && t > tl[found].b) found = -1;
+    if (found !== current) {
+      if (current >= 0) spans[current]?.classList.remove('now');
+      if (found >= 0) spans[found]?.classList.add('now');
+      current = found;
+    }
+    requestAnimationFrame(tick);
+  }
+  audio.addEventListener('play', () => {
+    playing = audio;
+    for (const other of document.querySelectorAll('audio')) if (other !== audio) other.pause();
+    requestAnimationFrame(tick);
+  });
+  audio.addEventListener('seeked', () => {
+    current = -1; spans.forEach(s => s.classList.remove('now')); });
+}
+</script>
+</body></html>

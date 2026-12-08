@@ -1,0 +1,1117 @@
+[
+  {
+    "slug": "numbers",
+    "text": "He paid 4,250 dollars on the 3rd of March, in 1984.",
+    "file": "stress-numbers.mp3",
+    "seconds": 5.592,
+    "speak_ms": 1437,
+    "words": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 2,
+        "t_start": 0.25,
+        "t_end": 0.375
+      },
+      {
+        "text": "paid",
+        "start": 3,
+        "end": 7,
+        "t_start": 0.375,
+        "t_end": 0.6625
+      },
+      {
+        "text": "4,250",
+        "start": 8,
+        "end": 13,
+        "t_start": 0.6625,
+        "t_end": 2.05
+      },
+      {
+        "text": "dollars",
+        "start": 14,
+        "end": 21,
+        "t_start": 2.05,
+        "t_end": 2.5
+      },
+      {
+        "text": "on",
+        "start": 22,
+        "end": 24,
+        "t_start": 2.5,
+        "t_end": 2.6125
+      },
+      {
+        "text": "the",
+        "start": 25,
+        "end": 28,
+        "t_start": 2.6125,
+        "t_end": 2.7125
+      },
+      {
+        "text": "3rd",
+        "start": 29,
+        "end": 32,
+        "t_start": 2.7125,
+        "t_end": 2.9625
+      },
+      {
+        "text": "of",
+        "start": 33,
+        "end": 35,
+        "t_start": 2.9625,
+        "t_end": 3.075
+      },
+      {
+        "text": "March",
+        "start": 36,
+        "end": 41,
+        "t_start": 3.075,
+        "t_end": 3.675
+      },
+      {
+        "text": "in",
+        "start": 43,
+        "end": 45,
+        "t_start": 3.8,
+        "t_end": 3.925
+      },
+      {
+        "text": "1984",
+        "start": 46,
+        "end": 50,
+        "t_start": 3.925,
+        "t_end": 5.275
+      }
+    ],
+    "spoken": "He paid 4,250 dollars on the 3rd of March in 1984",
+    "dropped": [
+      "March,",
+      "1984."
+    ]
+  },
+  {
+    "slug": "money",
+    "text": "It cost \u00a312.99, or about $16.40, which was not nothing in 1972.",
+    "file": "stress-money.mp3",
+    "seconds": 8.592,
+    "speak_ms": 2353,
+    "words": [
+      {
+        "text": "It",
+        "start": 0,
+        "end": 2,
+        "t_start": 0.25,
+        "t_end": 0.375
+      },
+      {
+        "text": "cost",
+        "start": 3,
+        "end": 7,
+        "t_start": 0.375,
+        "t_end": 0.7
+      },
+      {
+        "text": "12.99",
+        "start": 9,
+        "end": 14,
+        "t_start": 0.7,
+        "t_end": 2.95
+      },
+      {
+        "text": "or",
+        "start": 16,
+        "end": 18,
+        "t_start": 3.0875,
+        "t_end": 3.225
+      },
+      {
+        "text": "about",
+        "start": 19,
+        "end": 24,
+        "t_start": 3.225,
+        "t_end": 3.575
+      },
+      {
+        "text": "16.40",
+        "start": 26,
+        "end": 31,
+        "t_start": 3.575,
+        "t_end": 5.7
+      },
+      {
+        "text": "which",
+        "start": 33,
+        "end": 38,
+        "t_start": 5.8,
+        "t_end": 5.9875
+      },
+      {
+        "text": "was",
+        "start": 39,
+        "end": 42,
+        "t_start": 5.9875,
+        "t_end": 6.15
+      },
+      {
+        "text": "not",
+        "start": 43,
+        "end": 46,
+        "t_start": 6.15,
+        "t_end": 6.375
+      },
+      {
+        "text": "nothing",
+        "start": 47,
+        "end": 54,
+        "t_start": 6.375,
+        "t_end": 6.775
+      },
+      {
+        "text": "in",
+        "start": 55,
+        "end": 57,
+        "t_start": 6.775,
+        "t_end": 6.875
+      },
+      {
+        "text": "1972",
+        "start": 58,
+        "end": 62,
+        "t_start": 6.875,
+        "t_end": 8.275
+      }
+    ],
+    "spoken": "It cost 12.99 or about 16.40 which was not nothing in 1972",
+    "dropped": [
+      "\u00a312.99,",
+      "$16.40,",
+      "1972."
+    ]
+  },
+  {
+    "slug": "abbrev",
+    "text": "Dr. Smith met Mr. Oakes at 5 p.m., not 5 a.m., on St. Swithin's Day.",
+    "file": "stress-abbrev.mp3",
+    "seconds": 6.192,
+    "speak_ms": 2034,
+    "words": [
+      {
+        "text": "Dr.",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.3,
+        "t_end": 0.675
+      },
+      {
+        "text": "Smith",
+        "start": 4,
+        "end": 9,
+        "t_start": 0.675,
+        "t_end": 0.975
+      },
+      {
+        "text": "met",
+        "start": 10,
+        "end": 13,
+        "t_start": 0.975,
+        "t_end": 1.1375
+      },
+      {
+        "text": "Mr.",
+        "start": 14,
+        "end": 17,
+        "t_start": 1.1375,
+        "t_end": 1.425
+      },
+      {
+        "text": "Oakes",
+        "start": 18,
+        "end": 23,
+        "t_start": 1.425,
+        "t_end": 1.725
+      },
+      {
+        "text": "at",
+        "start": 24,
+        "end": 26,
+        "t_start": 1.725,
+        "t_end": 1.8875
+      },
+      {
+        "text": "5",
+        "start": 27,
+        "end": 28,
+        "t_start": 1.8875,
+        "t_end": 2.25
+      },
+      {
+        "text": "p.m.",
+        "start": 29,
+        "end": 33,
+        "t_start": 2.25,
+        "t_end": 2.95
+      },
+      {
+        "text": "not",
+        "start": 35,
+        "end": 38,
+        "t_start": 3.05,
+        "t_end": 3.3125
+      },
+      {
+        "text": "5",
+        "start": 39,
+        "end": 40,
+        "t_start": 3.3125,
+        "t_end": 3.675
+      },
+      {
+        "text": "a.m.",
+        "start": 41,
+        "end": 45,
+        "t_start": 3.675,
+        "t_end": 4.35
+      },
+      {
+        "text": "on",
+        "start": 47,
+        "end": 49,
+        "t_start": 4.45,
+        "t_end": 4.65
+      },
+      {
+        "text": "St.",
+        "start": 50,
+        "end": 53,
+        "t_start": 4.65,
+        "t_end": 4.8625
+      },
+      {
+        "text": "Swithin's",
+        "start": 54,
+        "end": 63,
+        "t_start": 4.8625,
+        "t_end": 5.3
+      },
+      {
+        "text": "Day",
+        "start": 64,
+        "end": 67,
+        "t_start": 5.3,
+        "t_end": 5.875
+      }
+    ],
+    "spoken": "Dr. Smith met Mr. Oakes at 5 p.m. not 5 a.m. on St. Swithin's Day",
+    "dropped": [
+      "p.m.,",
+      "a.m.,",
+      "Day."
+    ]
+  },
+  {
+    "slug": "initials",
+    "text": "The U.S.A. and the U.K. disagreed, as did J. R. R. Tolkien.",
+    "file": "stress-initials.mp3",
+    "seconds": 4.728,
+    "speak_ms": 1396,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.275,
+        "t_end": 0.375
+      },
+      {
+        "text": "U.S.A.",
+        "start": 4,
+        "end": 10,
+        "t_start": 0.375,
+        "t_end": 1.025
+      },
+      {
+        "text": "and",
+        "start": 11,
+        "end": 14,
+        "t_start": 1.025,
+        "t_end": 1.1375
+      },
+      {
+        "text": "the",
+        "start": 15,
+        "end": 18,
+        "t_start": 1.1375,
+        "t_end": 1.225
+      },
+      {
+        "text": "U.K.",
+        "start": 19,
+        "end": 23,
+        "t_start": 1.225,
+        "t_end": 1.6
+      },
+      {
+        "text": "disagreed",
+        "start": 24,
+        "end": 33,
+        "t_start": 1.6,
+        "t_end": 2.425
+      },
+      {
+        "text": "as",
+        "start": 35,
+        "end": 37,
+        "t_start": 2.5375,
+        "t_end": 2.7
+      },
+      {
+        "text": "did",
+        "start": 38,
+        "end": 41,
+        "t_start": 2.7,
+        "t_end": 2.85
+      },
+      {
+        "text": "J.",
+        "start": 42,
+        "end": 44,
+        "t_start": 2.85,
+        "t_end": 3.1125
+      },
+      {
+        "text": "R.",
+        "start": 45,
+        "end": 47,
+        "t_start": 3.1125,
+        "t_end": 3.35
+      },
+      {
+        "text": "R.",
+        "start": 48,
+        "end": 50,
+        "t_start": 3.35,
+        "t_end": 3.55
+      },
+      {
+        "text": "Tolkien",
+        "start": 51,
+        "end": 58,
+        "t_start": 3.55,
+        "t_end": 4.425
+      }
+    ],
+    "spoken": "The U.S.A. and the U.K. disagreed as did J. R. R. Tolkien",
+    "dropped": [
+      "disagreed,",
+      "Tolkien."
+    ]
+  },
+  {
+    "slug": "quotes",
+    "text": "She said, \"He said, 'Don't,' and left.\" Then she left too.",
+    "file": "stress-quotes.mp3",
+    "seconds": 4.08,
+    "speak_ms": 1105,
+    "words": [
+      {
+        "text": "She",
+        "start": 0,
+        "end": 3,
+        "t_start": 0.3,
+        "t_end": 0.425
+      },
+      {
+        "text": "said",
+        "start": 4,
+        "end": 8,
+        "t_start": 0.425,
+        "t_end": 0.7
+      },
+      {
+        "text": "He",
+        "start": 11,
+        "end": 13,
+        "t_start": 0.775,
+        "t_end": 0.9125
+      },
+      {
+        "text": "said",
+        "start": 14,
+        "end": 18,
+        "t_start": 0.9125,
+        "t_end": 1.125
+      },
+      {
+        "text": "Don't",
+        "start": 21,
+        "end": 26,
+        "t_start": 1.225,
+        "t_end": 1.55
+      },
+      {
+        "text": "and",
+        "start": 29,
+        "end": 32,
+        "t_start": 1.625,
+        "t_end": 1.75
+      },
+      {
+        "text": "left",
+        "start": 33,
+        "end": 37,
+        "t_start": 1.75,
+        "t_end": 2.4
+      },
+      {
+        "text": "Then",
+        "start": 40,
+        "end": 44,
+        "t_start": 2.525,
+        "t_end": 2.7625
+      },
+      {
+        "text": "she",
+        "start": 45,
+        "end": 48,
+        "t_start": 2.7625,
+        "t_end": 2.925
+      },
+      {
+        "text": "left",
+        "start": 49,
+        "end": 53,
+        "t_start": 2.925,
+        "t_end": 3.1875
+      },
+      {
+        "text": "too",
+        "start": 54,
+        "end": 57,
+        "t_start": 3.1875,
+        "t_end": 3.75
+      }
+    ],
+    "spoken": "She said He said Don't and left Then she left too",
+    "dropped": [
+      "said,",
+      "\"He",
+      "said,",
+      "'Don't,'",
+      "left.\"",
+      "too."
+    ]
+  },
+  {
+    "slug": "dash",
+    "text": "It was \u2014 as ever \u2014 too late, and the last bus had gone.",
+    "file": "stress-dash.mp3",
+    "seconds": 3.84,
+    "speak_ms": 1028,
+    "words": [
+      {
+        "text": "It",
+        "start": 0,
+        "end": 2,
+        "t_start": 0.25,
+        "t_end": 0.375
+      },
+      {
+        "text": "was",
+        "start": 3,
+        "end": 6,
+        "t_start": 0.375,
+        "t_end": 0.6125
+      },
+      {
+        "text": "as",
+        "start": 9,
+        "end": 11,
+        "t_start": 0.675,
+        "t_end": 0.825
+      },
+      {
+        "text": "ever",
+        "start": 12,
+        "end": 16,
+        "t_start": 0.825,
+        "t_end": 1.1125
+      },
+      {
+        "text": "too",
+        "start": 19,
+        "end": 22,
+        "t_start": 1.175,
+        "t_end": 1.375
+      },
+      {
+        "text": "late",
+        "start": 23,
+        "end": 27,
+        "t_start": 1.375,
+        "t_end": 1.9
+      },
+      {
+        "text": "and",
+        "start": 29,
+        "end": 32,
+        "t_start": 2.0,
+        "t_end": 2.1125
+      },
+      {
+        "text": "the",
+        "start": 33,
+        "end": 36,
+        "t_start": 2.1125,
+        "t_end": 2.2
+      },
+      {
+        "text": "last",
+        "start": 37,
+        "end": 41,
+        "t_start": 2.2,
+        "t_end": 2.55
+      },
+      {
+        "text": "bus",
+        "start": 42,
+        "end": 45,
+        "t_start": 2.55,
+        "t_end": 2.7875
+      },
+      {
+        "text": "had",
+        "start": 46,
+        "end": 49,
+        "t_start": 2.7875,
+        "t_end": 2.9
+      },
+      {
+        "text": "gone",
+        "start": 50,
+        "end": 54,
+        "t_start": 2.9,
+        "t_end": 3.525
+      }
+    ],
+    "spoken": "It was as ever too late and the last bus had gone",
+    "dropped": [
+      "late,",
+      "gone."
+    ]
+  },
+  {
+    "slug": "ellipsis",
+    "text": "He waited... and waited... and then, finally, nothing.",
+    "file": "stress-ellipsis.mp3",
+    "seconds": 3.816,
+    "speak_ms": 1100,
+    "words": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 2,
+        "t_start": 0.275,
+        "t_end": 0.4
+      },
+      {
+        "text": "waited",
+        "start": 3,
+        "end": 9,
+        "t_start": 0.4,
+        "t_end": 0.85
+      },
+      {
+        "text": "and",
+        "start": 13,
+        "end": 16,
+        "t_start": 0.95,
+        "t_end": 1.075
+      },
+      {
+        "text": "waited",
+        "start": 17,
+        "end": 23,
+        "t_start": 1.075,
+        "t_end": 1.725
+      },
+      {
+        "text": "and",
+        "start": 27,
+        "end": 30,
+        "t_start": 1.875,
+        "t_end": 1.9875
+      },
+      {
+        "text": "then",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.9875,
+        "t_end": 2.2
+      },
+      {
+        "text": "finally",
+        "start": 37,
+        "end": 44,
+        "t_start": 2.2875,
+        "t_end": 2.75
+      },
+      {
+        "text": "nothing",
+        "start": 46,
+        "end": 53,
+        "t_start": 2.8,
+        "t_end": 3.5
+      }
+    ],
+    "spoken": "He waited and waited and then finally nothing",
+    "dropped": [
+      "waited...",
+      "waited...",
+      "then,",
+      "finally,",
+      "nothing."
+    ]
+  },
+  {
+    "slug": "long",
+    "text": "What follows is a deliberately long sentence, of the kind that fills the middle of a novel, in which a great many subordinate clauses, each with its own qualification, arrive in succession, so that the reader may lose the thread, and the narrator, who has only one breath to spend, must decide where to pause and where merely to continue.",
+    "file": "stress-long.mp3",
+    "seconds": 20.52,
+    "speak_ms": 5687,
+    "words": [
+      {
+        "text": "What",
+        "start": 0,
+        "end": 4,
+        "t_start": 0.275,
+        "t_end": 0.4875
+      },
+      {
+        "text": "follows",
+        "start": 5,
+        "end": 12,
+        "t_start": 0.4875,
+        "t_end": 1.0
+      },
+      {
+        "text": "is",
+        "start": 13,
+        "end": 15,
+        "t_start": 1.0,
+        "t_end": 1.1125
+      },
+      {
+        "text": "a",
+        "start": 16,
+        "end": 17,
+        "t_start": 1.1125,
+        "t_end": 1.175
+      },
+      {
+        "text": "deliberately",
+        "start": 18,
+        "end": 30,
+        "t_start": 1.175,
+        "t_end": 1.775
+      },
+      {
+        "text": "long",
+        "start": 31,
+        "end": 35,
+        "t_start": 1.775,
+        "t_end": 2.0875
+      },
+      {
+        "text": "sentence",
+        "start": 36,
+        "end": 44,
+        "t_start": 2.0875,
+        "t_end": 2.95
+      },
+      {
+        "text": "of",
+        "start": 46,
+        "end": 48,
+        "t_start": 3.05,
+        "t_end": 3.1625
+      },
+      {
+        "text": "the",
+        "start": 49,
+        "end": 52,
+        "t_start": 3.1625,
+        "t_end": 3.2625
+      },
+      {
+        "text": "kind",
+        "start": 53,
+        "end": 57,
+        "t_start": 3.2625,
+        "t_end": 3.7
+      },
+      {
+        "text": "that",
+        "start": 58,
+        "end": 62,
+        "t_start": 3.7,
+        "t_end": 3.9125
+      },
+      {
+        "text": "fills",
+        "start": 63,
+        "end": 68,
+        "t_start": 3.9125,
+        "t_end": 4.25
+      },
+      {
+        "text": "the",
+        "start": 69,
+        "end": 72,
+        "t_start": 4.25,
+        "t_end": 4.35
+      },
+      {
+        "text": "middle",
+        "start": 73,
+        "end": 79,
+        "t_start": 4.35,
+        "t_end": 4.5875
+      },
+      {
+        "text": "of",
+        "start": 80,
+        "end": 82,
+        "t_start": 4.5875,
+        "t_end": 4.6625
+      },
+      {
+        "text": "a",
+        "start": 83,
+        "end": 84,
+        "t_start": 4.6625,
+        "t_end": 4.725
+      },
+      {
+        "text": "novel",
+        "start": 85,
+        "end": 90,
+        "t_start": 4.725,
+        "t_end": 5.45
+      },
+      {
+        "text": "in",
+        "start": 92,
+        "end": 94,
+        "t_start": 5.55,
+        "t_end": 5.6625
+      },
+      {
+        "text": "which",
+        "start": 95,
+        "end": 100,
+        "t_start": 5.6625,
+        "t_end": 5.8375
+      },
+      {
+        "text": "a",
+        "start": 101,
+        "end": 102,
+        "t_start": 5.8375,
+        "t_end": 5.9125
+      },
+      {
+        "text": "great",
+        "start": 103,
+        "end": 108,
+        "t_start": 5.9125,
+        "t_end": 6.225
+      },
+      {
+        "text": "many",
+        "start": 109,
+        "end": 113,
+        "t_start": 6.225,
+        "t_end": 6.5125
+      },
+      {
+        "text": "subordinate",
+        "start": 114,
+        "end": 125,
+        "t_start": 6.5125,
+        "t_end": 7.1
+      },
+      {
+        "text": "clauses",
+        "start": 126,
+        "end": 133,
+        "t_start": 7.1,
+        "t_end": 7.95
+      },
+      {
+        "text": "each",
+        "start": 135,
+        "end": 139,
+        "t_start": 8.0875,
+        "t_end": 8.375
+      },
+      {
+        "text": "with",
+        "start": 140,
+        "end": 144,
+        "t_start": 8.375,
+        "t_end": 8.5125
+      },
+      {
+        "text": "its",
+        "start": 145,
+        "end": 148,
+        "t_start": 8.5125,
+        "t_end": 8.7125
+      },
+      {
+        "text": "own",
+        "start": 149,
+        "end": 152,
+        "t_start": 8.7125,
+        "t_end": 8.975
+      },
+      {
+        "text": "qualification",
+        "start": 153,
+        "end": 166,
+        "t_start": 8.975,
+        "t_end": 10.05
+      },
+      {
+        "text": "arrive",
+        "start": 168,
+        "end": 174,
+        "t_start": 10.1625,
+        "t_end": 10.575
+      },
+      {
+        "text": "in",
+        "start": 175,
+        "end": 177,
+        "t_start": 10.575,
+        "t_end": 10.725
+      },
+      {
+        "text": "succession",
+        "start": 178,
+        "end": 188,
+        "t_start": 10.725,
+        "t_end": 11.6
+      },
+      {
+        "text": "so",
+        "start": 190,
+        "end": 192,
+        "t_start": 11.7,
+        "t_end": 11.8375
+      },
+      {
+        "text": "that",
+        "start": 193,
+        "end": 197,
+        "t_start": 11.8375,
+        "t_end": 11.95
+      },
+      {
+        "text": "the",
+        "start": 198,
+        "end": 201,
+        "t_start": 11.95,
+        "t_end": 12.0625
+      },
+      {
+        "text": "reader",
+        "start": 202,
+        "end": 208,
+        "t_start": 12.0625,
+        "t_end": 12.4
+      },
+      {
+        "text": "may",
+        "start": 209,
+        "end": 212,
+        "t_start": 12.4,
+        "t_end": 12.6375
+      },
+      {
+        "text": "lose",
+        "start": 213,
+        "end": 217,
+        "t_start": 12.6375,
+        "t_end": 12.975
+      },
+      {
+        "text": "the",
+        "start": 218,
+        "end": 221,
+        "t_start": 12.975,
+        "t_end": 13.1125
+      },
+      {
+        "text": "thread",
+        "start": 222,
+        "end": 228,
+        "t_start": 13.1125,
+        "t_end": 13.875
+      },
+      {
+        "text": "and",
+        "start": 230,
+        "end": 233,
+        "t_start": 14.0125,
+        "t_end": 14.1375
+      },
+      {
+        "text": "the",
+        "start": 234,
+        "end": 237,
+        "t_start": 14.1375,
+        "t_end": 14.225
+      },
+      {
+        "text": "narrator",
+        "start": 238,
+        "end": 246,
+        "t_start": 14.225,
+        "t_end": 14.8
+      },
+      {
+        "text": "who",
+        "start": 248,
+        "end": 251,
+        "t_start": 14.875,
+        "t_end": 15.0
+      },
+      {
+        "text": "has",
+        "start": 252,
+        "end": 255,
+        "t_start": 15.0,
+        "t_end": 15.2625
+      },
+      {
+        "text": "only",
+        "start": 256,
+        "end": 260,
+        "t_start": 15.2625,
+        "t_end": 15.6125
+      },
+      {
+        "text": "one",
+        "start": 261,
+        "end": 264,
+        "t_start": 15.6125,
+        "t_end": 15.85
+      },
+      {
+        "text": "breath",
+        "start": 265,
+        "end": 271,
+        "t_start": 15.85,
+        "t_end": 16.1
+      },
+      {
+        "text": "to",
+        "start": 272,
+        "end": 274,
+        "t_start": 16.1,
+        "t_end": 16.2
+      },
+      {
+        "text": "spend",
+        "start": 275,
+        "end": 280,
+        "t_start": 16.2,
+        "t_end": 16.875
+      },
+      {
+        "text": "must",
+        "start": 282,
+        "end": 286,
+        "t_start": 16.975,
+        "t_end": 17.225
+      },
+      {
+        "text": "decide",
+        "start": 287,
+        "end": 293,
+        "t_start": 17.225,
+        "t_end": 17.675
+      },
+      {
+        "text": "where",
+        "start": 294,
+        "end": 299,
+        "t_start": 17.675,
+        "t_end": 17.85
+      },
+      {
+        "text": "to",
+        "start": 300,
+        "end": 302,
+        "t_start": 17.85,
+        "t_end": 17.9875
+      },
+      {
+        "text": "pause",
+        "start": 303,
+        "end": 308,
+        "t_start": 17.9875,
+        "t_end": 18.5125
+      },
+      {
+        "text": "and",
+        "start": 309,
+        "end": 312,
+        "t_start": 18.5125,
+        "t_end": 18.65
+      },
+      {
+        "text": "where",
+        "start": 313,
+        "end": 318,
+        "t_start": 18.65,
+        "t_end": 18.875
+      },
+      {
+        "text": "merely",
+        "start": 319,
+        "end": 325,
+        "t_start": 18.875,
+        "t_end": 19.225
+      },
+      {
+        "text": "to",
+        "start": 326,
+        "end": 328,
+        "t_start": 19.225,
+        "t_end": 19.325
+      },
+      {
+        "text": "continue",
+        "start": 329,
+        "end": 337,
+        "t_start": 19.325,
+        "t_end": 20.175
+      }
+    ],
+    "spoken": "What follows is a deliberately long sentence of the kind that fills the middle of a novel in which a great many subordinate clauses each with its own qualification arrive in succession so that the reader may lose the thread and the narrator who has only one breath to spend must decide where to pause and where merely to continue",
+    "dropped": [
+      "sentence,",
+      "novel,",
+      "clauses,",
+      "qualification,",
+      "succession,",
+      "thread,",
+      "narrator,",
+      "spend,",
+      "continue."
+    ]
+  }
+]
