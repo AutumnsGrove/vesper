@@ -1,0 +1,451 @@
+[
+  {
+    "slug": "control",
+    "text": "He read the letter twice. Then he read it again.",
+    "file": "tag-control.mp3",
+    "hash": "39d68a143d",
+    "seconds": 3.396,
+    "latency_ms": 1920,
+    "words": 10,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.4
+      },
+      {
+        "text": "the",
+        "start": 0.4,
+        "end": 0.48
+      },
+      {
+        "text": "letter",
+        "start": 0.48,
+        "end": 0.72
+      },
+      {
+        "text": "twice",
+        "start": 0.72,
+        "end": 1.28
+      },
+      {
+        "text": "Then",
+        "start": 1.84,
+        "end": 2
+      },
+      {
+        "text": "he",
+        "start": 2,
+        "end": 2.08
+      },
+      {
+        "text": "read",
+        "start": 2.08,
+        "end": 2.32
+      },
+      {
+        "text": "it",
+        "start": 2.32,
+        "end": 2.4
+      },
+      {
+        "text": "again",
+        "start": 2.4,
+        "end": 2.88
+      }
+    ]
+  },
+  {
+    "slug": "square-tag",
+    "text": "He read the letter twice. [laughing] Then he read it again.",
+    "file": "tag-square-tag.mp3",
+    "hash": "5bbfd5636c",
+    "seconds": 4.65,
+    "latency_ms": 2074,
+    "words": 10,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.48
+      },
+      {
+        "text": "the",
+        "start": 0.48,
+        "end": 0.56
+      },
+      {
+        "text": "letter",
+        "start": 0.56,
+        "end": 0.88
+      },
+      {
+        "text": "twice",
+        "start": 0.88,
+        "end": 1.44
+      },
+      {
+        "text": "Then",
+        "start": 1.76,
+        "end": 3.12
+      },
+      {
+        "text": "he",
+        "start": 3.12,
+        "end": 3.36
+      },
+      {
+        "text": "read",
+        "start": 3.36,
+        "end": 3.52
+      },
+      {
+        "text": "it",
+        "start": 3.52,
+        "end": 3.68
+      },
+      {
+        "text": "again",
+        "start": 3.68,
+        "end": 4.24
+      }
+    ]
+  },
+  {
+    "slug": "paren-tag",
+    "text": "He read the letter twice. (laughing) Then he read it again.",
+    "file": "tag-paren-tag.mp3",
+    "hash": "7e3bf2418c",
+    "seconds": 4.571,
+    "latency_ms": 2126,
+    "words": 11,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.4
+      },
+      {
+        "text": "the",
+        "start": 0.4,
+        "end": 0.48
+      },
+      {
+        "text": "letter",
+        "start": 0.48,
+        "end": 0.8
+      },
+      {
+        "text": "twice",
+        "start": 0.8,
+        "end": 1.28
+      },
+      {
+        "text": "laughing",
+        "start": 3.04,
+        "end": 3.04
+      },
+      {
+        "text": "Then",
+        "start": 3.04,
+        "end": 3.28
+      },
+      {
+        "text": "he",
+        "start": 3.28,
+        "end": 3.44
+      },
+      {
+        "text": "read",
+        "start": 3.44,
+        "end": 3.68
+      },
+      {
+        "text": "it",
+        "start": 3.68,
+        "end": 3.76
+      },
+      {
+        "text": "again",
+        "start": 3.76,
+        "end": 4.16
+      }
+    ]
+  },
+  {
+    "slug": "angle-tag",
+    "text": "He read the letter twice. <laughing> Then he read it again.",
+    "file": "tag-angle-tag.mp3",
+    "hash": "0ae64958f9",
+    "seconds": 4.467,
+    "latency_ms": 1571,
+    "words": 11,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.48
+      },
+      {
+        "text": "the",
+        "start": 0.48,
+        "end": 0.56
+      },
+      {
+        "text": "letter",
+        "start": 0.56,
+        "end": 0.88
+      },
+      {
+        "text": "twice",
+        "start": 0.88,
+        "end": 1.52
+      },
+      {
+        "text": "laughing",
+        "start": 3.04,
+        "end": 3.04
+      },
+      {
+        "text": "Then",
+        "start": 3.04,
+        "end": 3.2
+      },
+      {
+        "text": "he",
+        "start": 3.2,
+        "end": 3.36
+      },
+      {
+        "text": "read",
+        "start": 3.36,
+        "end": 3.52
+      },
+      {
+        "text": "it",
+        "start": 3.52,
+        "end": 3.68
+      },
+      {
+        "text": "again",
+        "start": 3.68,
+        "end": 4.24
+      }
+    ]
+  },
+  {
+    "slug": "colon-tag",
+    "text": "He read the letter twice. laughing: Then he read it again.",
+    "file": "tag-colon-tag.mp3",
+    "hash": "170078a11b",
+    "seconds": 4.232,
+    "latency_ms": 1824,
+    "words": 11,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.4
+      },
+      {
+        "text": "the",
+        "start": 0.4,
+        "end": 0.48
+      },
+      {
+        "text": "letter",
+        "start": 0.48,
+        "end": 0.8
+      },
+      {
+        "text": "twice",
+        "start": 0.8,
+        "end": 1.44
+      },
+      {
+        "text": "laughing",
+        "start": 2.64,
+        "end": 2.88
+      },
+      {
+        "text": "Then",
+        "start": 2.88,
+        "end": 2.88
+      },
+      {
+        "text": "he",
+        "start": 2.88,
+        "end": 3.04
+      },
+      {
+        "text": "read",
+        "start": 3.04,
+        "end": 3.2
+      },
+      {
+        "text": "it",
+        "start": 3.2,
+        "end": 3.28
+      },
+      {
+        "text": "again",
+        "start": 3.28,
+        "end": 3.84
+      }
+    ]
+  },
+  {
+    "slug": "emph-tag",
+    "text": "He read the letter twice. [emphasis]Then he read it again.",
+    "file": "tag-emph-tag.mp3",
+    "hash": "ba5dc8089a",
+    "seconds": 4.336,
+    "latency_ms": 1081,
+    "words": 10,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.48
+      },
+      {
+        "text": "the",
+        "start": 0.48,
+        "end": 0.64
+      },
+      {
+        "text": "letter",
+        "start": 0.64,
+        "end": 0.96
+      },
+      {
+        "text": "twice",
+        "start": 0.96,
+        "end": 1.6
+      },
+      {
+        "text": "Then",
+        "start": 2.32,
+        "end": 2.8
+      },
+      {
+        "text": "he",
+        "start": 2.88,
+        "end": 3.04
+      },
+      {
+        "text": "read",
+        "start": 3.04,
+        "end": 3.36
+      },
+      {
+        "text": "it",
+        "start": 3.36,
+        "end": 3.52
+      },
+      {
+        "text": "again",
+        "start": 3.52,
+        "end": 3.92
+      }
+    ]
+  },
+  {
+    "slug": "whisper-tag",
+    "text": "He read the letter twice. [whispering]Then he read it again.",
+    "file": "tag-whisper-tag.mp3",
+    "hash": "e0d96fc92a",
+    "seconds": 3.683,
+    "latency_ms": 1580,
+    "words": 10,
+    "leaked": [],
+    "words_json": [
+      {
+        "text": "He",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "read",
+        "start": 0.16,
+        "end": 0.4
+      },
+      {
+        "text": "the",
+        "start": 0.4,
+        "end": 0.48
+      },
+      {
+        "text": "letter",
+        "start": 0.56,
+        "end": 0.8
+      },
+      {
+        "text": "twice",
+        "start": 0.8,
+        "end": 1.44
+      },
+      {
+        "text": "Then",
+        "start": 2.24,
+        "end": 2.32
+      },
+      {
+        "text": "he",
+        "start": 2.32,
+        "end": 2.48
+      },
+      {
+        "text": "read",
+        "start": 2.48,
+        "end": 2.72
+      },
+      {
+        "text": "it",
+        "start": 2.72,
+        "end": 2.88
+      },
+      {
+        "text": "again",
+        "start": 2.88,
+        "end": 3.12
+      }
+    ]
+  }
+]

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>drama-3 tag vocabulary</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; padding: 2rem 1.25rem 6rem; max-width: 52rem;
+         background: #14120f; color: #f2ede4; font: 400 16px/1.6 ui-serif, Georgia, serif; }
+  h1 { font-size: 1.1rem; margin: 0 0 .35rem; }
+  .lede { color: #8d8477; font-size: .85rem; margin: 0 0 2rem; max-width: 42rem; }
+  .lede em { color: #c9c0b2; font-style: normal; }
+  .card { border: 1px solid #2c2823; border-radius: .5rem; padding: 1.1rem 1.2rem;
+          margin: 0 0 1rem; background: #1a1713; }
+  h2 { font-size: 1rem; margin: 0 0 .2rem; }
+  .mono { font: 500 11px/1.5 ui-monospace, monospace; color: #8d8477; margin: 0; }
+  .src { font: 500 12px/1.6 ui-monospace, monospace; color: #b3a897;
+         background: #14120f; border-radius: .3rem; padding: .5rem .6rem; margin: .7rem 0; }
+  audio { width: 100%; height: 34px; margin: 0 0 .9rem; }
+  .text { margin: 0; font-size: 17px; line-height: 1.85; }
+  .w { border-radius: .18em; padding: .04em 0; transition: background-color 80ms linear; }
+  .w.now { background: #f2ede4; color: #14120f; }
+</style></head><body>
+<h1>drama-3 · which tag vocabulary obeys</h1>
+<p class="lede">Same sentence, different bracket syntaxes, audio hash and duration against the
+control. Spent <em>$0.004480</em> here, about <em>$0.55</em> per audio-hour.</p>
+
+<section class="card" data-n="tag-control.mp3">
+  <header><h2>control</h2>
+    <p class="mono">3.396s · 10 words · 39d68a143d</p></header>
+  <p class="src">He read the letter twice. Then he read it again.</p>
+  <audio controls preload="none" src="tag-control.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.4}, {"t": "the", "a": 0.4, "b": 0.48}, {"t": "letter", "a": 0.48, "b": 0.72}, {"t": "twice", "a": 0.72, "b": 1.28}, {"t": "Then", "a": 1.84, "b": 2}, {"t": "he", "a": 2, "b": 2.08}, {"t": "read", "a": 2.08, "b": 2.32}, {"t": "it", "a": 2.32, "b": 2.4}, {"t": "again", "a": 2.4, "b": 2.88}]</script>
+</section>
+
+<section class="card" data-n="tag-square-tag.mp3">
+  <header><h2>square-tag</h2>
+    <p class="mono">4.65s · 10 words · 5bbfd5636c</p></header>
+  <p class="src">He read the letter twice. [laughing] Then he read it again.</p>
+  <audio controls preload="none" src="tag-square-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.48}, {"t": "the", "a": 0.48, "b": 0.56}, {"t": "letter", "a": 0.56, "b": 0.88}, {"t": "twice", "a": 0.88, "b": 1.44}, {"t": "Then", "a": 1.76, "b": 3.12}, {"t": "he", "a": 3.12, "b": 3.36}, {"t": "read", "a": 3.36, "b": 3.52}, {"t": "it", "a": 3.52, "b": 3.68}, {"t": "again", "a": 3.68, "b": 4.24}]</script>
+</section>
+
+<section class="card" data-n="tag-paren-tag.mp3">
+  <header><h2>paren-tag</h2>
+    <p class="mono">4.571s · 11 words · 7e3bf2418c</p></header>
+  <p class="src">He read the letter twice. (laughing) Then he read it again.</p>
+  <audio controls preload="none" src="tag-paren-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">laughing</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.4}, {"t": "the", "a": 0.4, "b": 0.48}, {"t": "letter", "a": 0.48, "b": 0.8}, {"t": "twice", "a": 0.8, "b": 1.28}, {"t": "laughing", "a": 3.04, "b": 3.04}, {"t": "Then", "a": 3.04, "b": 3.28}, {"t": "he", "a": 3.28, "b": 3.44}, {"t": "read", "a": 3.44, "b": 3.68}, {"t": "it", "a": 3.68, "b": 3.76}, {"t": "again", "a": 3.76, "b": 4.16}]</script>
+</section>
+
+<section class="card" data-n="tag-angle-tag.mp3">
+  <header><h2>angle-tag</h2>
+    <p class="mono">4.467s · 11 words · 0ae64958f9</p></header>
+  <p class="src">He read the letter twice. <laughing> Then he read it again.</p>
+  <audio controls preload="none" src="tag-angle-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">laughing</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.48}, {"t": "the", "a": 0.48, "b": 0.56}, {"t": "letter", "a": 0.56, "b": 0.88}, {"t": "twice", "a": 0.88, "b": 1.52}, {"t": "laughing", "a": 3.04, "b": 3.04}, {"t": "Then", "a": 3.04, "b": 3.2}, {"t": "he", "a": 3.2, "b": 3.36}, {"t": "read", "a": 3.36, "b": 3.52}, {"t": "it", "a": 3.52, "b": 3.68}, {"t": "again", "a": 3.68, "b": 4.24}]</script>
+</section>
+
+<section class="card" data-n="tag-colon-tag.mp3">
+  <header><h2>colon-tag</h2>
+    <p class="mono">4.232s · 11 words · 170078a11b</p></header>
+  <p class="src">He read the letter twice. laughing: Then he read it again.</p>
+  <audio controls preload="none" src="tag-colon-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">laughing</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.4}, {"t": "the", "a": 0.4, "b": 0.48}, {"t": "letter", "a": 0.48, "b": 0.8}, {"t": "twice", "a": 0.8, "b": 1.44}, {"t": "laughing", "a": 2.64, "b": 2.88}, {"t": "Then", "a": 2.88, "b": 2.88}, {"t": "he", "a": 2.88, "b": 3.04}, {"t": "read", "a": 3.04, "b": 3.2}, {"t": "it", "a": 3.2, "b": 3.28}, {"t": "again", "a": 3.28, "b": 3.84}]</script>
+</section>
+
+<section class="card" data-n="tag-emph-tag.mp3">
+  <header><h2>emph-tag</h2>
+    <p class="mono">4.336s · 10 words · ba5dc8089a</p></header>
+  <p class="src">He read the letter twice. [emphasis]Then he read it again.</p>
+  <audio controls preload="none" src="tag-emph-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.48}, {"t": "the", "a": 0.48, "b": 0.64}, {"t": "letter", "a": 0.64, "b": 0.96}, {"t": "twice", "a": 0.96, "b": 1.6}, {"t": "Then", "a": 2.32, "b": 2.8}, {"t": "he", "a": 2.88, "b": 3.04}, {"t": "read", "a": 3.04, "b": 3.36}, {"t": "it", "a": 3.36, "b": 3.52}, {"t": "again", "a": 3.52, "b": 3.92}]</script>
+</section>
+
+<section class="card" data-n="tag-whisper-tag.mp3">
+  <header><h2>whisper-tag</h2>
+    <p class="mono">3.683s · 10 words · e0d96fc92a</p></header>
+  <p class="src">He read the letter twice. [whispering]Then he read it again.</p>
+  <audio controls preload="none" src="tag-whisper-tag.mp3"></audio>
+  <p class="text"><span class="w">He</span> <span class="w">read</span> <span class="w">the</span> <span class="w">letter</span> <span class="w">twice</span> <span class="w">Then</span> <span class="w">he</span> <span class="w">read</span> <span class="w">it</span> <span class="w">again</span></p>
+  <script type="application/json" class="tl">[{"t": "He", "a": 0, "b": 0.16}, {"t": "read", "a": 0.16, "b": 0.4}, {"t": "the", "a": 0.4, "b": 0.48}, {"t": "letter", "a": 0.56, "b": 0.8}, {"t": "twice", "a": 0.8, "b": 1.44}, {"t": "Then", "a": 2.24, "b": 2.32}, {"t": "he", "a": 2.32, "b": 2.48}, {"t": "read", "a": 2.48, "b": 2.72}, {"t": "it", "a": 2.72, "b": 2.88}, {"t": "again", "a": 2.88, "b": 3.12}]</script>
+</section>
+<script>
+let playing = null;
+for (const card of document.querySelectorAll('.card[data-n]')) {
+  const audio = card.querySelector('audio');
+  const tl = JSON.parse(card.querySelector('.tl').textContent);
+  const spans = [...card.querySelectorAll('.w')];
+  if (!tl.length || tl.length !== spans.length) continue;
+  let current = -1;
+  function tick() {
+    if (playing !== audio) return;
+    const t = audio.currentTime;
+    let lo = 0, hi = tl.length - 1, found = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1;
+      if (tl[m].a <= t) { found = m; lo = m + 1; } else hi = m - 1; }
+    if (found >= 0 && t > tl[found].b) found = -1;
+    if (found !== current) {
+      if (current >= 0) spans[current]?.classList.remove('now');
+      if (found >= 0) spans[found]?.classList.add('now');
+      current = found;
+    }
+    requestAnimationFrame(tick);
+  }
+  audio.addEventListener('play', () => {
+    playing = audio;
+    for (const other of document.querySelectorAll('audio')) if (other !== audio) other.pause();
+    requestAnimationFrame(tick);
+  });
+  audio.addEventListener('seeked', () => {
+    current = -1; spans.forEach(s => s.classList.remove('now')); });
+}
+</script>
+</body></html>

@@ -1,0 +1,1432 @@
+[
+  {
+    "model": "hexgrad/kokoro-82m",
+    "label": "Kokoro 82M",
+    "note": "the baseline, and ours is free",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0.375,
+        "end": 0.4749999940395355
+      },
+      {
+        "text": "Mole",
+        "start": 0.4749999940395355,
+        "end": 0.8500000238418579
+      },
+      {
+        "text": "had",
+        "start": 0.8500000238418579,
+        "end": 0.9624999761581421
+      },
+      {
+        "text": "been",
+        "start": 0.9624999761581421,
+        "end": 1.100000023841858
+      },
+      {
+        "text": "working",
+        "start": 1.100000023841858,
+        "end": 1.462499976158142
+      },
+      {
+        "text": "very",
+        "start": 1.462499976158142,
+        "end": 1.774999976158142
+      },
+      {
+        "text": "hard",
+        "start": 1.774999976158142,
+        "end": 2.0625
+      },
+      {
+        "text": "all",
+        "start": 2.0625,
+        "end": 2.2125000953674316
+      },
+      {
+        "text": "the",
+        "start": 2.2125000953674316,
+        "end": 2.299999952316284
+      },
+      {
+        "text": "morning,",
+        "start": 2.299999952316284,
+        "end": 3.0875000953674316
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 3.0875000953674316,
+        "end": 3.8499999046325684
+      },
+      {
+        "text": "his",
+        "start": 3.8499999046325684,
+        "end": 4.025000095367432
+      },
+      {
+        "text": "little",
+        "start": 4.025000095367432,
+        "end": 4.275000095367432
+      },
+      {
+        "text": "home.",
+        "start": 4.275000095367432,
+        "end": 5.199999809265137
+      },
+      {
+        "text": "It",
+        "start": 5.550000190734863,
+        "end": 5.662499904632568
+      },
+      {
+        "text": "was",
+        "start": 5.662499904632568,
+        "end": 5.787499904632568
+      },
+      {
+        "text": "small",
+        "start": 5.787499904632568,
+        "end": 6.175000190734863
+      },
+      {
+        "text": "wonder,",
+        "start": 6.175000190734863,
+        "end": 6.5625
+      },
+      {
+        "text": "then,",
+        "start": 6.5625,
+        "end": 7.175000190734863
+      },
+      {
+        "text": "that",
+        "start": 7.175000190734863,
+        "end": 7.287499904632568
+      },
+      {
+        "text": "he",
+        "start": 7.287499904632568,
+        "end": 7.412499904632568
+      },
+      {
+        "text": "suddenly",
+        "start": 7.412499904632568,
+        "end": 7.849999904632568
+      },
+      {
+        "text": "flung",
+        "start": 7.849999904632568,
+        "end": 8.175000190734863
+      },
+      {
+        "text": "down",
+        "start": 8.175000190734863,
+        "end": 8.362500190734863
+      },
+      {
+        "text": "his",
+        "start": 8.362500190734863,
+        "end": 8.537500381469727
+      },
+      {
+        "text": "brush",
+        "start": 8.537500381469727,
+        "end": 8.887499809265137
+      },
+      {
+        "text": "on",
+        "start": 8.887499809265137,
+        "end": 8.987500190734863
+      },
+      {
+        "text": "the",
+        "start": 8.987500190734863,
+        "end": 9.087499618530273
+      },
+      {
+        "text": "floor,",
+        "start": 9.087499618530273,
+        "end": 10.024999618530273
+      },
+      {
+        "text": "said",
+        "start": 10.399999618530273,
+        "end": 10.5625
+      },
+      {
+        "text": "\"Bother!\"",
+        "start": 10.5625,
+        "end": 11.25
+      },
+      {
+        "text": "and",
+        "start": 11.25,
+        "end": 11.362500190734863
+      },
+      {
+        "text": "\"O",
+        "start": 11.362500190734863,
+        "end": 11.524999618530273
+      },
+      {
+        "text": "blow!\",",
+        "start": 11.524999618530273,
+        "end": 12.149999618530273
+      },
+      {
+        "text": "and",
+        "start": 12.149999618530273,
+        "end": 12.274999618530273
+      },
+      {
+        "text": "bolted",
+        "start": 12.274999618530273,
+        "end": 12.637499809265137
+      },
+      {
+        "text": "out",
+        "start": 12.637499809265137,
+        "end": 12.762499809265137
+      },
+      {
+        "text": "of",
+        "start": 12.762499809265137,
+        "end": 12.837499618530273
+      },
+      {
+        "text": "the",
+        "start": 12.837499618530273,
+        "end": 12.925000190734863
+      },
+      {
+        "text": "house.",
+        "start": 12.925000190734863,
+        "end": 13.800000190734863
+      }
+    ],
+    "cost": null,
+    "latency_ms": 2028,
+    "audio_s": 13.944,
+    "kbps": 53,
+    "vbr": 12,
+    "file": "hexgrad_kokoro-82m.mp3",
+    "voice": "af_bella",
+    "timings": "word"
+  },
+  {
+    "model": "bytedance-seed/seed-tts-3-0",
+    "label": "Seed TTS 3.0",
+    "note": "cheap, also claims timings",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 3232,
+    "audio_s": 14.664,
+    "kbps": 64,
+    "vbr": 1,
+    "file": "bytedance-seed_seed-tts-3-0.mp3",
+    "voice": "multi_male_enzo_v3_uranus_bigtts",
+    "timings": "none"
+  },
+  {
+    "model": "bytedance-seed/seed-audio-1-5",
+    "label": "Seed Audio 1.5",
+    "note": "successor, newer",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 16162,
+    "audio_s": 18.834,
+    "kbps": 137,
+    "vbr": 2,
+    "file": "bytedance-seed_seed-audio-1-5.mp3",
+    "voice": "Stokie",
+    "timings": "none"
+  },
+  {
+    "model": "elevenlabs/eleven-v3",
+    "label": "ElevenLabs v3",
+    "note": "the audiobook reference",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.08
+      },
+      {
+        "text": "Mole",
+        "start": 0.16,
+        "end": 0.4
+      },
+      {
+        "text": "had",
+        "start": 0.44,
+        "end": 0.56
+      },
+      {
+        "text": "been",
+        "start": 0.592,
+        "end": 0.72
+      },
+      {
+        "text": "working",
+        "start": 0.77,
+        "end": 1.12
+      },
+      {
+        "text": "very",
+        "start": 1.184,
+        "end": 1.44
+      },
+      {
+        "text": "hard",
+        "start": 1.504,
+        "end": 1.76
+      },
+      {
+        "text": "all",
+        "start": 1.78,
+        "end": 1.84
+      },
+      {
+        "text": "the",
+        "start": 1.88,
+        "end": 2
+      },
+      {
+        "text": "morning,",
+        "start": 2.04,
+        "end": 2.8
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 2.869,
+        "end": 3.6
+      },
+      {
+        "text": "his",
+        "start": 3.64,
+        "end": 3.76
+      },
+      {
+        "text": "little",
+        "start": 3.783,
+        "end": 3.92
+      },
+      {
+        "text": "home.",
+        "start": 4.016,
+        "end": 4.48
+      },
+      {
+        "text": "It",
+        "start": 4.8,
+        "end": 5.44
+      },
+      {
+        "text": "was",
+        "start": 5.48,
+        "end": 5.6
+      },
+      {
+        "text": "small",
+        "start": 5.653,
+        "end": 5.92
+      },
+      {
+        "text": "wonder,",
+        "start": 5.966,
+        "end": 6.36
+      },
+      {
+        "text": "then,",
+        "start": 6.384,
+        "end": 6.72
+      },
+      {
+        "text": "that",
+        "start": 6.736,
+        "end": 6.8
+      },
+      {
+        "text": "he",
+        "start": 6.88,
+        "end": 7.04
+      },
+      {
+        "text": "suddenly",
+        "start": 7.076,
+        "end": 7.36
+      },
+      {
+        "text": "flung",
+        "start": 7.44,
+        "end": 7.76
+      },
+      {
+        "text": "down",
+        "start": 7.808,
+        "end": 8
+      },
+      {
+        "text": "his",
+        "start": 8.06,
+        "end": 8.24
+      },
+      {
+        "text": "brush",
+        "start": 8.293,
+        "end": 8.56
+      },
+      {
+        "text": "on",
+        "start": 8.587,
+        "end": 8.64
+      },
+      {
+        "text": "the",
+        "start": 8.66,
+        "end": 8.72
+      },
+      {
+        "text": "floor,",
+        "start": 8.787,
+        "end": 9.52
+      },
+      {
+        "text": "said",
+        "start": 9.6,
+        "end": 9.92
+      },
+      {
+        "text": "\"Bother!\"",
+        "start": 10.12,
+        "end": 11.12
+      },
+      {
+        "text": "and",
+        "start": 11.18,
+        "end": 11.36
+      },
+      {
+        "text": "\"O",
+        "start": 11.6,
+        "end": 12
+      },
+      {
+        "text": "blow!\",",
+        "start": 12.128,
+        "end": 13.12
+      },
+      {
+        "text": "and",
+        "start": 13.16,
+        "end": 13.28
+      },
+      {
+        "text": "bolted",
+        "start": 13.328,
+        "end": 13.68
+      },
+      {
+        "text": "out",
+        "start": 13.72,
+        "end": 13.84
+      },
+      {
+        "text": "of",
+        "start": 13.867,
+        "end": 13.92
+      },
+      {
+        "text": "the",
+        "start": 13.96,
+        "end": 14.08
+      },
+      {
+        "text": "house.",
+        "start": 14.147,
+        "end": 14.64
+      }
+    ],
+    "cost": null,
+    "latency_ms": 4308,
+    "audio_s": 14.707,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "elevenlabs_eleven-v3.mp3",
+    "voice": "george",
+    "timings": "word"
+  },
+  {
+    "model": "elevenlabs/eleven-v4",
+    "label": "ElevenLabs v4",
+    "note": "premium, priced like it",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.16
+      },
+      {
+        "text": "Mole",
+        "start": 0.24,
+        "end": 0.48
+      },
+      {
+        "text": "had",
+        "start": 0.56,
+        "end": 0.64
+      },
+      {
+        "text": "been",
+        "start": 0.72,
+        "end": 0.8
+      },
+      {
+        "text": "working",
+        "start": 0.88,
+        "end": 1.2
+      },
+      {
+        "text": "very",
+        "start": 1.36,
+        "end": 1.68
+      },
+      {
+        "text": "hard",
+        "start": 1.76,
+        "end": 2.08
+      },
+      {
+        "text": "all",
+        "start": 2.24,
+        "end": 2.4
+      },
+      {
+        "text": "the",
+        "start": 2.44,
+        "end": 2.48
+      },
+      {
+        "text": "morning,",
+        "start": 2.56,
+        "end": 3.28
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 3.36,
+        "end": 4.16
+      },
+      {
+        "text": "his",
+        "start": 4.24,
+        "end": 4.32
+      },
+      {
+        "text": "little",
+        "start": 4.44,
+        "end": 4.56
+      },
+      {
+        "text": "home.",
+        "start": 4.64,
+        "end": 5.52
+      },
+      {
+        "text": "It",
+        "start": 5.6,
+        "end": 5.68
+      },
+      {
+        "text": "was",
+        "start": 5.76,
+        "end": 5.84
+      },
+      {
+        "text": "small",
+        "start": 6,
+        "end": 6.16
+      },
+      {
+        "text": "wonder,",
+        "start": 6.24,
+        "end": 6.64
+      },
+      {
+        "text": "then,",
+        "start": 6.76,
+        "end": 7.12
+      },
+      {
+        "text": "that",
+        "start": 7.16,
+        "end": 7.2
+      },
+      {
+        "text": "he",
+        "start": 7.28,
+        "end": 7.44
+      },
+      {
+        "text": "suddenly",
+        "start": 7.48,
+        "end": 7.84
+      },
+      {
+        "text": "flung",
+        "start": 8,
+        "end": 8.32
+      },
+      {
+        "text": "down",
+        "start": 8.4,
+        "end": 8.48
+      },
+      {
+        "text": "his",
+        "start": 8.56,
+        "end": 8.64
+      },
+      {
+        "text": "brush",
+        "start": 8.72,
+        "end": 8.96
+      },
+      {
+        "text": "on",
+        "start": 9.04,
+        "end": 9.12
+      },
+      {
+        "text": "the",
+        "start": 9.16,
+        "end": 9.2
+      },
+      {
+        "text": "floor,",
+        "start": 9.28,
+        "end": 9.84
+      },
+      {
+        "text": "said",
+        "start": 9.92,
+        "end": 10.08
+      },
+      {
+        "text": "\"Bother!\"",
+        "start": 10.4,
+        "end": 11.12
+      },
+      {
+        "text": "and",
+        "start": 11.2,
+        "end": 11.28
+      },
+      {
+        "text": "\"O",
+        "start": 11.52,
+        "end": 11.76
+      },
+      {
+        "text": "blow!\",",
+        "start": 12,
+        "end": 12.8
+      },
+      {
+        "text": "and",
+        "start": 12.88,
+        "end": 12.96
+      },
+      {
+        "text": "bolted",
+        "start": 13.12,
+        "end": 13.44
+      },
+      {
+        "text": "out",
+        "start": 13.52,
+        "end": 13.6
+      },
+      {
+        "text": "of",
+        "start": 13.68,
+        "end": 13.733
+      },
+      {
+        "text": "the",
+        "start": 13.787,
+        "end": 13.84
+      },
+      {
+        "text": "house.",
+        "start": 14.04,
+        "end": 14.56
+      }
+    ],
+    "cost": null,
+    "latency_ms": 4945,
+    "audio_s": 14.55,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "elevenlabs_eleven-v4.mp3",
+    "voice": "george",
+    "timings": "word"
+  },
+  {
+    "model": "elevenlabs/eleven-flash-v2.5",
+    "label": "ElevenLabs Flash 2.5",
+    "note": "cheap end, same family",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.116
+      },
+      {
+        "text": "Mole",
+        "start": 0.186,
+        "end": 0.464
+      },
+      {
+        "text": "had",
+        "start": 0.499,
+        "end": 0.58
+      },
+      {
+        "text": "been",
+        "start": 0.615,
+        "end": 0.755
+      },
+      {
+        "text": "working",
+        "start": 0.801,
+        "end": 1.149
+      },
+      {
+        "text": "very",
+        "start": 1.219,
+        "end": 1.439
+      },
+      {
+        "text": "hard",
+        "start": 1.509,
+        "end": 1.764
+      },
+      {
+        "text": "all",
+        "start": 1.799,
+        "end": 1.904
+      },
+      {
+        "text": "the",
+        "start": 1.95,
+        "end": 2.02
+      },
+      {
+        "text": "morning,",
+        "start": 2.066,
+        "end": 2.589
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 2.763,
+        "end": 3.529
+      },
+      {
+        "text": "his",
+        "start": 3.599,
+        "end": 3.703
+      },
+      {
+        "text": "little",
+        "start": 3.761,
+        "end": 3.994
+      },
+      {
+        "text": "home.",
+        "start": 4.04,
+        "end": 4.551
+      },
+      {
+        "text": "It",
+        "start": 5.062,
+        "end": 5.189
+      },
+      {
+        "text": "was",
+        "start": 5.224,
+        "end": 5.317
+      },
+      {
+        "text": "small",
+        "start": 5.375,
+        "end": 5.654
+      },
+      {
+        "text": "wonder,",
+        "start": 5.712,
+        "end": 6.014
+      },
+      {
+        "text": "then,",
+        "start": 6.049,
+        "end": 6.42
+      },
+      {
+        "text": "that",
+        "start": 6.594,
+        "end": 6.734
+      },
+      {
+        "text": "he",
+        "start": 6.769,
+        "end": 6.815
+      },
+      {
+        "text": "suddenly",
+        "start": 6.873,
+        "end": 7.221
+      },
+      {
+        "text": "flung",
+        "start": 7.314,
+        "end": 7.581
+      },
+      {
+        "text": "down",
+        "start": 7.651,
+        "end": 7.848
+      },
+      {
+        "text": "his",
+        "start": 7.906,
+        "end": 8.011
+      },
+      {
+        "text": "brush",
+        "start": 8.069,
+        "end": 8.336
+      },
+      {
+        "text": "on",
+        "start": 8.394,
+        "end": 8.464
+      },
+      {
+        "text": "the",
+        "start": 8.51,
+        "end": 8.58
+      },
+      {
+        "text": "floor,",
+        "start": 8.626,
+        "end": 9.114
+      },
+      {
+        "text": "said",
+        "start": 9.265,
+        "end": 9.497
+      },
+      {
+        "text": "\"Bother!\"",
+        "start": 9.532,
+        "end": 10.031
+      },
+      {
+        "text": "and",
+        "start": 10.054,
+        "end": 10.217
+      },
+      {
+        "text": "\"O",
+        "start": 10.275,
+        "end": 10.414
+      },
+      {
+        "text": "blow!\",",
+        "start": 10.53,
+        "end": 10.96
+      },
+      {
+        "text": "and",
+        "start": 11.029,
+        "end": 11.169
+      },
+      {
+        "text": "bolted",
+        "start": 11.227,
+        "end": 11.575
+      },
+      {
+        "text": "out",
+        "start": 11.633,
+        "end": 11.772
+      },
+      {
+        "text": "of",
+        "start": 11.819,
+        "end": 11.865
+      },
+      {
+        "text": "the",
+        "start": 11.9,
+        "end": 11.97
+      },
+      {
+        "text": "house.",
+        "start": 12.028,
+        "end": 12.632
+      }
+    ],
+    "cost": null,
+    "latency_ms": 766,
+    "audio_s": 12.696,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "elevenlabs_eleven-flash-v2.5.mp3",
+    "voice": "george",
+    "timings": "word"
+  },
+  {
+    "model": "minimax/speech-2.8-hd",
+    "label": "MiniMax 2.8 HD",
+    "note": "built for long-form",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 3119,
+    "audio_s": 14.22,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "minimax_speech-2.8-hd.mp3",
+    "voice": "English_expressive_narrator",
+    "timings": "none"
+  },
+  {
+    "model": "canopylabs/orpheus-3b-0.1-ft",
+    "label": "Orpheus 3B",
+    "note": "open weights, story-tuned",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 11916,
+    "audio_s": 13.728,
+    "kbps": 32,
+    "vbr": 2,
+    "file": "canopylabs_orpheus-3b-0.1-ft.mp3",
+    "voice": "tara",
+    "timings": "none"
+  },
+  {
+    "model": "fish-audio/s2-pro",
+    "label": "Fish Audio S2 Pro",
+    "note": "flagged as free right now",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.08
+      },
+      {
+        "text": "Mole",
+        "start": 0.08,
+        "end": 0.32
+      },
+      {
+        "text": "had",
+        "start": 0.32,
+        "end": 0.48
+      },
+      {
+        "text": "been",
+        "start": 0.48,
+        "end": 0.64
+      },
+      {
+        "text": "working",
+        "start": 0.64,
+        "end": 0.96
+      },
+      {
+        "text": "very",
+        "start": 0.96,
+        "end": 1.2
+      },
+      {
+        "text": "hard",
+        "start": 1.2,
+        "end": 1.6
+      },
+      {
+        "text": "all",
+        "start": 1.68,
+        "end": 1.84
+      },
+      {
+        "text": "the",
+        "start": 1.84,
+        "end": 1.92
+      },
+      {
+        "text": "morning",
+        "start": 1.92,
+        "end": 2.32
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 2.56,
+        "end": 3.52
+      },
+      {
+        "text": "his",
+        "start": 3.52,
+        "end": 3.68
+      },
+      {
+        "text": "little",
+        "start": 3.68,
+        "end": 3.92
+      },
+      {
+        "text": "home",
+        "start": 3.92,
+        "end": 4.32
+      },
+      {
+        "text": "It",
+        "start": 4.72,
+        "end": 4.8
+      },
+      {
+        "text": "was",
+        "start": 4.8,
+        "end": 4.96
+      },
+      {
+        "text": "small",
+        "start": 4.96,
+        "end": 5.36
+      },
+      {
+        "text": "wonder",
+        "start": 5.36,
+        "end": 5.76
+      },
+      {
+        "text": "then",
+        "start": 5.84,
+        "end": 6.16
+      },
+      {
+        "text": "that",
+        "start": 6.24,
+        "end": 6.32
+      },
+      {
+        "text": "he",
+        "start": 6.32,
+        "end": 6.48
+      },
+      {
+        "text": "suddenly",
+        "start": 6.48,
+        "end": 6.96
+      },
+      {
+        "text": "flung",
+        "start": 6.96,
+        "end": 7.44
+      },
+      {
+        "text": "down",
+        "start": 7.44,
+        "end": 7.68
+      },
+      {
+        "text": "his",
+        "start": 7.68,
+        "end": 7.84
+      },
+      {
+        "text": "brush",
+        "start": 7.84,
+        "end": 8.16
+      },
+      {
+        "text": "on",
+        "start": 8.16,
+        "end": 8.24
+      },
+      {
+        "text": "the",
+        "start": 8.24,
+        "end": 8.32
+      },
+      {
+        "text": "floor",
+        "start": 8.32,
+        "end": 8.8
+      },
+      {
+        "text": "said",
+        "start": 8.8,
+        "end": 9.12
+      },
+      {
+        "text": "Bother",
+        "start": 9.12,
+        "end": 9.52
+      },
+      {
+        "text": "and",
+        "start": 9.68,
+        "end": 9.84
+      },
+      {
+        "text": "O",
+        "start": 9.92,
+        "end": 10.08
+      },
+      {
+        "text": "blow",
+        "start": 10.08,
+        "end": 10.48
+      },
+      {
+        "text": "and",
+        "start": 10.64,
+        "end": 10.8
+      },
+      {
+        "text": "bolted",
+        "start": 10.8,
+        "end": 11.2
+      },
+      {
+        "text": "out",
+        "start": 11.2,
+        "end": 11.36
+      },
+      {
+        "text": "of",
+        "start": 11.36,
+        "end": 11.52
+      },
+      {
+        "text": "the",
+        "start": 11.52,
+        "end": 11.6
+      },
+      {
+        "text": "house",
+        "start": 11.6,
+        "end": 12.08
+      }
+    ],
+    "cost": null,
+    "latency_ms": 4759,
+    "audio_s": 12.225,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "fish-audio_s2-pro.mp3",
+    "voice": "7f92f8afb8ec43bf81429cc1c9199cb1",
+    "timings": "word"
+  },
+  {
+    "model": "fish-audio/s2.1-pro",
+    "label": "Fish Audio S2.1 Pro",
+    "note": "newer, same family",
+    "ok": true,
+    "error": null,
+    "words": [
+      {
+        "text": "The",
+        "start": 0,
+        "end": 0.08
+      },
+      {
+        "text": "Mole",
+        "start": 0.08,
+        "end": 0.4
+      },
+      {
+        "text": "had",
+        "start": 0.4,
+        "end": 0.64
+      },
+      {
+        "text": "been",
+        "start": 0.64,
+        "end": 0.8
+      },
+      {
+        "text": "working",
+        "start": 0.8,
+        "end": 1.2
+      },
+      {
+        "text": "very",
+        "start": 1.2,
+        "end": 1.44
+      },
+      {
+        "text": "hard",
+        "start": 1.52,
+        "end": 1.76
+      },
+      {
+        "text": "all",
+        "start": 1.76,
+        "end": 1.92
+      },
+      {
+        "text": "the",
+        "start": 1.92,
+        "end": 2
+      },
+      {
+        "text": "morning",
+        "start": 2,
+        "end": 2.64
+      },
+      {
+        "text": "spring-cleaning",
+        "start": 2.72,
+        "end": 3.44
+      },
+      {
+        "text": "his",
+        "start": 3.44,
+        "end": 3.6
+      },
+      {
+        "text": "little",
+        "start": 3.6,
+        "end": 3.84
+      },
+      {
+        "text": "home",
+        "start": 3.84,
+        "end": 4.32
+      },
+      {
+        "text": "It",
+        "start": 4.8,
+        "end": 4.88
+      },
+      {
+        "text": "was",
+        "start": 4.88,
+        "end": 5.04
+      },
+      {
+        "text": "small",
+        "start": 5.04,
+        "end": 5.44
+      },
+      {
+        "text": "wonder",
+        "start": 5.44,
+        "end": 5.76
+      },
+      {
+        "text": "then",
+        "start": 5.76,
+        "end": 6.16
+      },
+      {
+        "text": "that",
+        "start": 6.24,
+        "end": 6.4
+      },
+      {
+        "text": "he",
+        "start": 6.4,
+        "end": 6.56
+      },
+      {
+        "text": "suddenly",
+        "start": 6.56,
+        "end": 6.96
+      },
+      {
+        "text": "flung",
+        "start": 6.96,
+        "end": 7.28
+      },
+      {
+        "text": "down",
+        "start": 7.28,
+        "end": 7.52
+      },
+      {
+        "text": "his",
+        "start": 7.52,
+        "end": 7.68
+      },
+      {
+        "text": "brush",
+        "start": 7.68,
+        "end": 8
+      },
+      {
+        "text": "on",
+        "start": 8,
+        "end": 8.08
+      },
+      {
+        "text": "the",
+        "start": 8.08,
+        "end": 8.16
+      },
+      {
+        "text": "floor",
+        "start": 8.16,
+        "end": 8.64
+      },
+      {
+        "text": "said",
+        "start": 9.04,
+        "end": 9.28
+      },
+      {
+        "text": "Bother",
+        "start": 9.36,
+        "end": 9.92
+      },
+      {
+        "text": "and",
+        "start": 10,
+        "end": 10.16
+      },
+      {
+        "text": "O",
+        "start": 10.24,
+        "end": 10.4
+      },
+      {
+        "text": "blow",
+        "start": 10.4,
+        "end": 10.88
+      },
+      {
+        "text": "and",
+        "start": 11.2,
+        "end": 11.44
+      },
+      {
+        "text": "bolted",
+        "start": 11.44,
+        "end": 11.76
+      },
+      {
+        "text": "out",
+        "start": 11.76,
+        "end": 11.92
+      },
+      {
+        "text": "of",
+        "start": 11.92,
+        "end": 12
+      },
+      {
+        "text": "the",
+        "start": 12,
+        "end": 12.16
+      },
+      {
+        "text": "house",
+        "start": 12.16,
+        "end": 12.56
+      }
+    ],
+    "cost": null,
+    "latency_ms": 3954,
+    "audio_s": 12.826,
+    "kbps": 128,
+    "vbr": 1,
+    "file": "fish-audio_s2.1-pro.mp3",
+    "voice": "7f92f8afb8ec43bf81429cc1c9199cb1",
+    "timings": "word"
+  },
+  {
+    "model": "deepgram/aura-2",
+    "label": "Deepgram Aura 2",
+    "note": "production voice, fast",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 6394,
+    "audio_s": 13.248,
+    "kbps": 48,
+    "vbr": 1,
+    "file": "deepgram_aura-2.mp3",
+    "voice": "aura-2-thalia-en",
+    "timings": "none"
+  },
+  {
+    "model": "mistralai/voxtral-mini-tts-3-0",
+    "label": "Voxtral Mini TTS",
+    "note": "Mistral's small one",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 3641,
+    "audio_s": 13.923,
+    "kbps": 46,
+    "vbr": 12,
+    "file": "mistralai_voxtral-mini-tts-3-0.mp3",
+    "voice": "voice_3150",
+    "timings": "none"
+  },
+  {
+    "model": "qwen/qwen3-tts-1.7b",
+    "label": "Qwen3 TTS 1.7B",
+    "note": "small and cheap",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 1531,
+    "audio_s": 15.528,
+    "kbps": 52,
+    "vbr": 12,
+    "file": "qwen_qwen3-tts-1.7b.mp3",
+    "voice": "vivian",
+    "timings": "none"
+  },
+  {
+    "model": "microsoft/mai-voice-2",
+    "label": "MAI Voice 2",
+    "note": "Microsoft's current one",
+    "ok": true,
+    "error": null,
+    "words": [],
+    "cost": null,
+    "latency_ms": 1544,
+    "audio_s": 14.112,
+    "kbps": 160,
+    "vbr": 1,
+    "file": "microsoft_mai-voice-2.mp3",
+    "voice": "en-US-Harper:MAI-Voice-2",
+    "timings": "none"
+  }
+]

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTS shootout</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 2rem 1.25rem 6rem; max-width: 54rem;
+         background: #14120f; color: #f2ede4; font: 400 16px/1.6 ui-serif, Georgia, serif; }
+  h1 { font-size: 1.1rem; margin: 0 0 .35rem; }
+  .lede { color: #8d8477; font-size: .85rem; margin: 0 0 2rem; max-width: 44rem; }
+  .lede em { color: #c9c0b2; font-style: normal; }
+  .card { border: 1px solid #2c2823; border-radius: .5rem; padding: 1.1rem 1.2rem;
+          margin: 0 0 1rem; background: #1a1713; }
+  .card.bad { border-color: #4a2d2d; background: #1d1615; }
+  h2 { font-size: 1rem; margin: 0 0 .2rem; }
+  .mono { font: 500 11.5px/1.5 ui-monospace, SFMono-Regular, monospace; color: #8d8477; margin: 0; }
+  .note { color: #6d655b; }
+  dl { display: flex; flex-wrap: wrap; gap: .35rem 1.3rem; margin: .9rem 0; }
+  dl div { display: flex; gap: .4rem; align-items: baseline; }
+  dt { font: 500 9.5px/1 ui-monospace, monospace; letter-spacing: .07em;
+       text-transform: uppercase; color: #6d655b; }
+  dd { margin: 0; font: 500 12.5px/1 ui-monospace, monospace; }
+  dd.tiny { font-size: 11px; color: #8d8477; }
+  dd.yes { color: #86c98f; } dd.no { color: #cf8a8a; }
+  audio { width: 100%; height: 34px; margin: 0 0 .9rem; }
+  .text { margin: 0; font-size: 17px; line-height: 1.85; }
+  .w { border-radius: .18em; padding: .04em 0; transition: background-color 80ms linear; }
+  .w.now { background: #f2ede4; color: #14120f; }
+  .err { font: 500 11.5px/1.5 ui-monospace, monospace; color: #cf8a8a; margin: .5rem 0 0;
+         word-break: break-word; }
+</style></head><body>
+<h1>One paragraph, 14 voices</h1>
+<p class="lede">14 answered, <em>6</em> with word timings. Same text, same request,
+with <em>timestamp_granularities: ["word"]</em>. Press play on any card: the highlight shows
+whether that model can hold a read-along, and the price per hour is measured from the charge,
+not a pricing page.</p>
+
+<section class="card" data-n="0">
+  <header><h2>Kokoro 82M</h2>
+    <p class="mono">hexgrad/kokoro-82m · <span class="note">the baseline, and ours is free</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>2028 ms</dd></div>
+    <div><dt>audio</dt><dd>13.944 s</dd></div>
+    <div><dt>bitrate</dt><dd>53 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">af_bella</dd></div>
+  </dl>
+  <audio controls preload="none" src="hexgrad_kokoro-82m.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning,</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home.</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder,</span> <span class="w">then,</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor,</span> <span class="w">said</span> <span class="w">"Bother!"</span> <span class="w">and</span> <span class="w">"O</span> <span class="w">blow!",</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house.</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0.375, "b": 0.4749999940395355}, {"t": "Mole", "a": 0.4749999940395355, "b": 0.8500000238418579}, {"t": "had", "a": 0.8500000238418579, "b": 0.9624999761581421}, {"t": "been", "a": 0.9624999761581421, "b": 1.100000023841858}, {"t": "working", "a": 1.100000023841858, "b": 1.462499976158142}, {"t": "very", "a": 1.462499976158142, "b": 1.774999976158142}, {"t": "hard", "a": 1.774999976158142, "b": 2.0625}, {"t": "all", "a": 2.0625, "b": 2.2125000953674316}, {"t": "the", "a": 2.2125000953674316, "b": 2.299999952316284}, {"t": "morning,", "a": 2.299999952316284, "b": 3.0875000953674316}, {"t": "spring-cleaning", "a": 3.0875000953674316, "b": 3.8499999046325684}, {"t": "his", "a": 3.8499999046325684, "b": 4.025000095367432}, {"t": "little", "a": 4.025000095367432, "b": 4.275000095367432}, {"t": "home.", "a": 4.275000095367432, "b": 5.199999809265137}, {"t": "It", "a": 5.550000190734863, "b": 5.662499904632568}, {"t": "was", "a": 5.662499904632568, "b": 5.787499904632568}, {"t": "small", "a": 5.787499904632568, "b": 6.175000190734863}, {"t": "wonder,", "a": 6.175000190734863, "b": 6.5625}, {"t": "then,", "a": 6.5625, "b": 7.175000190734863}, {"t": "that", "a": 7.175000190734863, "b": 7.287499904632568}, {"t": "he", "a": 7.287499904632568, "b": 7.412499904632568}, {"t": "suddenly", "a": 7.412499904632568, "b": 7.849999904632568}, {"t": "flung", "a": 7.849999904632568, "b": 8.175000190734863}, {"t": "down", "a": 8.175000190734863, "b": 8.362500190734863}, {"t": "his", "a": 8.362500190734863, "b": 8.537500381469727}, {"t": "brush", "a": 8.537500381469727, "b": 8.887499809265137}, {"t": "on", "a": 8.887499809265137, "b": 8.987500190734863}, {"t": "the", "a": 8.987500190734863, "b": 9.087499618530273}, {"t": "floor,", "a": 9.087499618530273, "b": 10.024999618530273}, {"t": "said", "a": 10.399999618530273, "b": 10.5625}, {"t": "\"Bother!\"", "a": 10.5625, "b": 11.25}, {"t": "and", "a": 11.25, "b": 11.362500190734863}, {"t": "\"O", "a": 11.362500190734863, "b": 11.524999618530273}, {"t": "blow!\",", "a": 11.524999618530273, "b": 12.149999618530273}, {"t": "and", "a": 12.149999618530273, "b": 12.274999618530273}, {"t": "bolted", "a": 12.274999618530273, "b": 12.637499809265137}, {"t": "out", "a": 12.637499809265137, "b": 12.762499809265137}, {"t": "of", "a": 12.762499809265137, "b": 12.837499618530273}, {"t": "the", "a": 12.837499618530273, "b": 12.925000190734863}, {"t": "house.", "a": 12.925000190734863, "b": 13.800000190734863}]</script>
+</section>
+
+<section class="card" data-n="1">
+  <header><h2>Seed TTS 3.0</h2>
+    <p class="mono">bytedance-seed/seed-tts-3-0 · <span class="note">cheap, also claims timings</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>3232 ms</dd></div>
+    <div><dt>audio</dt><dd>14.664 s</dd></div>
+    <div><dt>bitrate</dt><dd>64 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">multi_male_enzo_v3_uranus_bigtts</dd></div>
+  </dl>
+  <audio controls preload="none" src="bytedance-seed_seed-tts-3-0.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="2">
+  <header><h2>Seed Audio 1.5</h2>
+    <p class="mono">bytedance-seed/seed-audio-1-5 · <span class="note">successor, newer</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>16162 ms</dd></div>
+    <div><dt>audio</dt><dd>18.834 s</dd></div>
+    <div><dt>bitrate</dt><dd>137 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">Stokie</dd></div>
+  </dl>
+  <audio controls preload="none" src="bytedance-seed_seed-audio-1-5.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="3">
+  <header><h2>ElevenLabs v3</h2>
+    <p class="mono">elevenlabs/eleven-v3 · <span class="note">the audiobook reference</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>4308 ms</dd></div>
+    <div><dt>audio</dt><dd>14.707 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">george</dd></div>
+  </dl>
+  <audio controls preload="none" src="elevenlabs_eleven-v3.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning,</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home.</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder,</span> <span class="w">then,</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor,</span> <span class="w">said</span> <span class="w">"Bother!"</span> <span class="w">and</span> <span class="w">"O</span> <span class="w">blow!",</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house.</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0, "b": 0.08}, {"t": "Mole", "a": 0.16, "b": 0.4}, {"t": "had", "a": 0.44, "b": 0.56}, {"t": "been", "a": 0.592, "b": 0.72}, {"t": "working", "a": 0.77, "b": 1.12}, {"t": "very", "a": 1.184, "b": 1.44}, {"t": "hard", "a": 1.504, "b": 1.76}, {"t": "all", "a": 1.78, "b": 1.84}, {"t": "the", "a": 1.88, "b": 2}, {"t": "morning,", "a": 2.04, "b": 2.8}, {"t": "spring-cleaning", "a": 2.869, "b": 3.6}, {"t": "his", "a": 3.64, "b": 3.76}, {"t": "little", "a": 3.783, "b": 3.92}, {"t": "home.", "a": 4.016, "b": 4.48}, {"t": "It", "a": 4.8, "b": 5.44}, {"t": "was", "a": 5.48, "b": 5.6}, {"t": "small", "a": 5.653, "b": 5.92}, {"t": "wonder,", "a": 5.966, "b": 6.36}, {"t": "then,", "a": 6.384, "b": 6.72}, {"t": "that", "a": 6.736, "b": 6.8}, {"t": "he", "a": 6.88, "b": 7.04}, {"t": "suddenly", "a": 7.076, "b": 7.36}, {"t": "flung", "a": 7.44, "b": 7.76}, {"t": "down", "a": 7.808, "b": 8}, {"t": "his", "a": 8.06, "b": 8.24}, {"t": "brush", "a": 8.293, "b": 8.56}, {"t": "on", "a": 8.587, "b": 8.64}, {"t": "the", "a": 8.66, "b": 8.72}, {"t": "floor,", "a": 8.787, "b": 9.52}, {"t": "said", "a": 9.6, "b": 9.92}, {"t": "\"Bother!\"", "a": 10.12, "b": 11.12}, {"t": "and", "a": 11.18, "b": 11.36}, {"t": "\"O", "a": 11.6, "b": 12}, {"t": "blow!\",", "a": 12.128, "b": 13.12}, {"t": "and", "a": 13.16, "b": 13.28}, {"t": "bolted", "a": 13.328, "b": 13.68}, {"t": "out", "a": 13.72, "b": 13.84}, {"t": "of", "a": 13.867, "b": 13.92}, {"t": "the", "a": 13.96, "b": 14.08}, {"t": "house.", "a": 14.147, "b": 14.64}]</script>
+</section>
+
+<section class="card" data-n="4">
+  <header><h2>ElevenLabs v4</h2>
+    <p class="mono">elevenlabs/eleven-v4 · <span class="note">premium, priced like it</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>4945 ms</dd></div>
+    <div><dt>audio</dt><dd>14.55 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">george</dd></div>
+  </dl>
+  <audio controls preload="none" src="elevenlabs_eleven-v4.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning,</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home.</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder,</span> <span class="w">then,</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor,</span> <span class="w">said</span> <span class="w">"Bother!"</span> <span class="w">and</span> <span class="w">"O</span> <span class="w">blow!",</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house.</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0, "b": 0.16}, {"t": "Mole", "a": 0.24, "b": 0.48}, {"t": "had", "a": 0.56, "b": 0.64}, {"t": "been", "a": 0.72, "b": 0.8}, {"t": "working", "a": 0.88, "b": 1.2}, {"t": "very", "a": 1.36, "b": 1.68}, {"t": "hard", "a": 1.76, "b": 2.08}, {"t": "all", "a": 2.24, "b": 2.4}, {"t": "the", "a": 2.44, "b": 2.48}, {"t": "morning,", "a": 2.56, "b": 3.28}, {"t": "spring-cleaning", "a": 3.36, "b": 4.16}, {"t": "his", "a": 4.24, "b": 4.32}, {"t": "little", "a": 4.44, "b": 4.56}, {"t": "home.", "a": 4.64, "b": 5.52}, {"t": "It", "a": 5.6, "b": 5.68}, {"t": "was", "a": 5.76, "b": 5.84}, {"t": "small", "a": 6, "b": 6.16}, {"t": "wonder,", "a": 6.24, "b": 6.64}, {"t": "then,", "a": 6.76, "b": 7.12}, {"t": "that", "a": 7.16, "b": 7.2}, {"t": "he", "a": 7.28, "b": 7.44}, {"t": "suddenly", "a": 7.48, "b": 7.84}, {"t": "flung", "a": 8, "b": 8.32}, {"t": "down", "a": 8.4, "b": 8.48}, {"t": "his", "a": 8.56, "b": 8.64}, {"t": "brush", "a": 8.72, "b": 8.96}, {"t": "on", "a": 9.04, "b": 9.12}, {"t": "the", "a": 9.16, "b": 9.2}, {"t": "floor,", "a": 9.28, "b": 9.84}, {"t": "said", "a": 9.92, "b": 10.08}, {"t": "\"Bother!\"", "a": 10.4, "b": 11.12}, {"t": "and", "a": 11.2, "b": 11.28}, {"t": "\"O", "a": 11.52, "b": 11.76}, {"t": "blow!\",", "a": 12, "b": 12.8}, {"t": "and", "a": 12.88, "b": 12.96}, {"t": "bolted", "a": 13.12, "b": 13.44}, {"t": "out", "a": 13.52, "b": 13.6}, {"t": "of", "a": 13.68, "b": 13.733}, {"t": "the", "a": 13.787, "b": 13.84}, {"t": "house.", "a": 14.04, "b": 14.56}]</script>
+</section>
+
+<section class="card" data-n="5">
+  <header><h2>ElevenLabs Flash 2.5</h2>
+    <p class="mono">elevenlabs/eleven-flash-v2.5 · <span class="note">cheap end, same family</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>766 ms</dd></div>
+    <div><dt>audio</dt><dd>12.696 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">george</dd></div>
+  </dl>
+  <audio controls preload="none" src="elevenlabs_eleven-flash-v2.5.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning,</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home.</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder,</span> <span class="w">then,</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor,</span> <span class="w">said</span> <span class="w">"Bother!"</span> <span class="w">and</span> <span class="w">"O</span> <span class="w">blow!",</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house.</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0, "b": 0.116}, {"t": "Mole", "a": 0.186, "b": 0.464}, {"t": "had", "a": 0.499, "b": 0.58}, {"t": "been", "a": 0.615, "b": 0.755}, {"t": "working", "a": 0.801, "b": 1.149}, {"t": "very", "a": 1.219, "b": 1.439}, {"t": "hard", "a": 1.509, "b": 1.764}, {"t": "all", "a": 1.799, "b": 1.904}, {"t": "the", "a": 1.95, "b": 2.02}, {"t": "morning,", "a": 2.066, "b": 2.589}, {"t": "spring-cleaning", "a": 2.763, "b": 3.529}, {"t": "his", "a": 3.599, "b": 3.703}, {"t": "little", "a": 3.761, "b": 3.994}, {"t": "home.", "a": 4.04, "b": 4.551}, {"t": "It", "a": 5.062, "b": 5.189}, {"t": "was", "a": 5.224, "b": 5.317}, {"t": "small", "a": 5.375, "b": 5.654}, {"t": "wonder,", "a": 5.712, "b": 6.014}, {"t": "then,", "a": 6.049, "b": 6.42}, {"t": "that", "a": 6.594, "b": 6.734}, {"t": "he", "a": 6.769, "b": 6.815}, {"t": "suddenly", "a": 6.873, "b": 7.221}, {"t": "flung", "a": 7.314, "b": 7.581}, {"t": "down", "a": 7.651, "b": 7.848}, {"t": "his", "a": 7.906, "b": 8.011}, {"t": "brush", "a": 8.069, "b": 8.336}, {"t": "on", "a": 8.394, "b": 8.464}, {"t": "the", "a": 8.51, "b": 8.58}, {"t": "floor,", "a": 8.626, "b": 9.114}, {"t": "said", "a": 9.265, "b": 9.497}, {"t": "\"Bother!\"", "a": 9.532, "b": 10.031}, {"t": "and", "a": 10.054, "b": 10.217}, {"t": "\"O", "a": 10.275, "b": 10.414}, {"t": "blow!\",", "a": 10.53, "b": 10.96}, {"t": "and", "a": 11.029, "b": 11.169}, {"t": "bolted", "a": 11.227, "b": 11.575}, {"t": "out", "a": 11.633, "b": 11.772}, {"t": "of", "a": 11.819, "b": 11.865}, {"t": "the", "a": 11.9, "b": 11.97}, {"t": "house.", "a": 12.028, "b": 12.632}]</script>
+</section>
+
+<section class="card" data-n="6">
+  <header><h2>MiniMax 2.8 HD</h2>
+    <p class="mono">minimax/speech-2.8-hd · <span class="note">built for long-form</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>3119 ms</dd></div>
+    <div><dt>audio</dt><dd>14.22 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">English_expressive_narrator</dd></div>
+  </dl>
+  <audio controls preload="none" src="minimax_speech-2.8-hd.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="7">
+  <header><h2>Orpheus 3B</h2>
+    <p class="mono">canopylabs/orpheus-3b-0.1-ft · <span class="note">open weights, story-tuned</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>11916 ms</dd></div>
+    <div><dt>audio</dt><dd>13.728 s</dd></div>
+    <div><dt>bitrate</dt><dd>32 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">tara</dd></div>
+  </dl>
+  <audio controls preload="none" src="canopylabs_orpheus-3b-0.1-ft.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="8">
+  <header><h2>Fish Audio S2 Pro</h2>
+    <p class="mono">fish-audio/s2-pro · <span class="note">flagged as free right now</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>4759 ms</dd></div>
+    <div><dt>audio</dt><dd>12.225 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">7f92f8afb8ec43bf81429cc1c9199cb1</dd></div>
+  </dl>
+  <audio controls preload="none" src="fish-audio_s2-pro.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder</span> <span class="w">then</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor</span> <span class="w">said</span> <span class="w">Bother</span> <span class="w">and</span> <span class="w">O</span> <span class="w">blow</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0, "b": 0.08}, {"t": "Mole", "a": 0.08, "b": 0.32}, {"t": "had", "a": 0.32, "b": 0.48}, {"t": "been", "a": 0.48, "b": 0.64}, {"t": "working", "a": 0.64, "b": 0.96}, {"t": "very", "a": 0.96, "b": 1.2}, {"t": "hard", "a": 1.2, "b": 1.6}, {"t": "all", "a": 1.68, "b": 1.84}, {"t": "the", "a": 1.84, "b": 1.92}, {"t": "morning", "a": 1.92, "b": 2.32}, {"t": "spring-cleaning", "a": 2.56, "b": 3.52}, {"t": "his", "a": 3.52, "b": 3.68}, {"t": "little", "a": 3.68, "b": 3.92}, {"t": "home", "a": 3.92, "b": 4.32}, {"t": "It", "a": 4.72, "b": 4.8}, {"t": "was", "a": 4.8, "b": 4.96}, {"t": "small", "a": 4.96, "b": 5.36}, {"t": "wonder", "a": 5.36, "b": 5.76}, {"t": "then", "a": 5.84, "b": 6.16}, {"t": "that", "a": 6.24, "b": 6.32}, {"t": "he", "a": 6.32, "b": 6.48}, {"t": "suddenly", "a": 6.48, "b": 6.96}, {"t": "flung", "a": 6.96, "b": 7.44}, {"t": "down", "a": 7.44, "b": 7.68}, {"t": "his", "a": 7.68, "b": 7.84}, {"t": "brush", "a": 7.84, "b": 8.16}, {"t": "on", "a": 8.16, "b": 8.24}, {"t": "the", "a": 8.24, "b": 8.32}, {"t": "floor", "a": 8.32, "b": 8.8}, {"t": "said", "a": 8.8, "b": 9.12}, {"t": "Bother", "a": 9.12, "b": 9.52}, {"t": "and", "a": 9.68, "b": 9.84}, {"t": "O", "a": 9.92, "b": 10.08}, {"t": "blow", "a": 10.08, "b": 10.48}, {"t": "and", "a": 10.64, "b": 10.8}, {"t": "bolted", "a": 10.8, "b": 11.2}, {"t": "out", "a": 11.2, "b": 11.36}, {"t": "of", "a": 11.36, "b": 11.52}, {"t": "the", "a": 11.52, "b": 11.6}, {"t": "house", "a": 11.6, "b": 12.08}]</script>
+</section>
+
+<section class="card" data-n="9">
+  <header><h2>Fish Audio S2.1 Pro</h2>
+    <p class="mono">fish-audio/s2.1-pro · <span class="note">newer, same family</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>3954 ms</dd></div>
+    <div><dt>audio</dt><dd>12.826 s</dd></div>
+    <div><dt>bitrate</dt><dd>128 kbps</dd></div>
+    <div><dt>timings</dt><dd class="yes">word</dd></div>
+    <div><dt>voice</dt><dd class="tiny">7f92f8afb8ec43bf81429cc1c9199cb1</dd></div>
+  </dl>
+  <audio controls preload="none" src="fish-audio_s2.1-pro.mp3"></audio>
+  <p class="text"><span class="w">The</span> <span class="w">Mole</span> <span class="w">had</span> <span class="w">been</span> <span class="w">working</span> <span class="w">very</span> <span class="w">hard</span> <span class="w">all</span> <span class="w">the</span> <span class="w">morning</span> <span class="w">spring-cleaning</span> <span class="w">his</span> <span class="w">little</span> <span class="w">home</span> <span class="w">It</span> <span class="w">was</span> <span class="w">small</span> <span class="w">wonder</span> <span class="w">then</span> <span class="w">that</span> <span class="w">he</span> <span class="w">suddenly</span> <span class="w">flung</span> <span class="w">down</span> <span class="w">his</span> <span class="w">brush</span> <span class="w">on</span> <span class="w">the</span> <span class="w">floor</span> <span class="w">said</span> <span class="w">Bother</span> <span class="w">and</span> <span class="w">O</span> <span class="w">blow</span> <span class="w">and</span> <span class="w">bolted</span> <span class="w">out</span> <span class="w">of</span> <span class="w">the</span> <span class="w">house</span></p>
+  <script type="application/json" class="tl">[{"t": "The", "a": 0, "b": 0.08}, {"t": "Mole", "a": 0.08, "b": 0.4}, {"t": "had", "a": 0.4, "b": 0.64}, {"t": "been", "a": 0.64, "b": 0.8}, {"t": "working", "a": 0.8, "b": 1.2}, {"t": "very", "a": 1.2, "b": 1.44}, {"t": "hard", "a": 1.52, "b": 1.76}, {"t": "all", "a": 1.76, "b": 1.92}, {"t": "the", "a": 1.92, "b": 2}, {"t": "morning", "a": 2, "b": 2.64}, {"t": "spring-cleaning", "a": 2.72, "b": 3.44}, {"t": "his", "a": 3.44, "b": 3.6}, {"t": "little", "a": 3.6, "b": 3.84}, {"t": "home", "a": 3.84, "b": 4.32}, {"t": "It", "a": 4.8, "b": 4.88}, {"t": "was", "a": 4.88, "b": 5.04}, {"t": "small", "a": 5.04, "b": 5.44}, {"t": "wonder", "a": 5.44, "b": 5.76}, {"t": "then", "a": 5.76, "b": 6.16}, {"t": "that", "a": 6.24, "b": 6.4}, {"t": "he", "a": 6.4, "b": 6.56}, {"t": "suddenly", "a": 6.56, "b": 6.96}, {"t": "flung", "a": 6.96, "b": 7.28}, {"t": "down", "a": 7.28, "b": 7.52}, {"t": "his", "a": 7.52, "b": 7.68}, {"t": "brush", "a": 7.68, "b": 8}, {"t": "on", "a": 8, "b": 8.08}, {"t": "the", "a": 8.08, "b": 8.16}, {"t": "floor", "a": 8.16, "b": 8.64}, {"t": "said", "a": 9.04, "b": 9.28}, {"t": "Bother", "a": 9.36, "b": 9.92}, {"t": "and", "a": 10, "b": 10.16}, {"t": "O", "a": 10.24, "b": 10.4}, {"t": "blow", "a": 10.4, "b": 10.88}, {"t": "and", "a": 11.2, "b": 11.44}, {"t": "bolted", "a": 11.44, "b": 11.76}, {"t": "out", "a": 11.76, "b": 11.92}, {"t": "of", "a": 11.92, "b": 12}, {"t": "the", "a": 12, "b": 12.16}, {"t": "house", "a": 12.16, "b": 12.56}]</script>
+</section>
+
+<section class="card" data-n="10">
+  <header><h2>Deepgram Aura 2</h2>
+    <p class="mono">deepgram/aura-2 · <span class="note">production voice, fast</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>6394 ms</dd></div>
+    <div><dt>audio</dt><dd>13.248 s</dd></div>
+    <div><dt>bitrate</dt><dd>48 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">aura-2-thalia-en</dd></div>
+  </dl>
+  <audio controls preload="none" src="deepgram_aura-2.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="11">
+  <header><h2>Voxtral Mini TTS</h2>
+    <p class="mono">mistralai/voxtral-mini-tts-3-0 · <span class="note">Mistral's small one</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>3641 ms</dd></div>
+    <div><dt>audio</dt><dd>13.923 s</dd></div>
+    <div><dt>bitrate</dt><dd>46 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">voice_3150</dd></div>
+  </dl>
+  <audio controls preload="none" src="mistralai_voxtral-mini-tts-3-0.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="12">
+  <header><h2>Qwen3 TTS 1.7B</h2>
+    <p class="mono">qwen/qwen3-tts-1.7b · <span class="note">small and cheap</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>1531 ms</dd></div>
+    <div><dt>audio</dt><dd>15.528 s</dd></div>
+    <div><dt>bitrate</dt><dd>52 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">vivian</dd></div>
+  </dl>
+  <audio controls preload="none" src="qwen_qwen3-tts-1.7b.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+
+<section class="card" data-n="13">
+  <header><h2>MAI Voice 2</h2>
+    <p class="mono">microsoft/mai-voice-2 · <span class="note">Microsoft's current one</span></p></header>
+  <dl>
+    <div><dt>per hr</dt><dd>n/a</dd></div>
+    <div><dt>latency</dt><dd>1544 ms</dd></div>
+    <div><dt>audio</dt><dd>14.112 s</dd></div>
+    <div><dt>bitrate</dt><dd>160 kbps</dd></div>
+    <div><dt>timings</dt><dd class="no">none</dd></div>
+    <div><dt>voice</dt><dd class="tiny">en-US-Harper:MAI-Voice-2</dd></div>
+  </dl>
+  <audio controls preload="none" src="microsoft_mai-voice-2.mp3"></audio>
+  <p class="text">The Mole had been working very hard all the morning, spring-cleaning his little home. It was small wonder, then, that he suddenly flung down his brush on the floor, said "Bother!" and "O blow!", and bolted out of the house.</p>
+  <script type="application/json" class="tl">[]</script>
+</section>
+<script>
+let playing = null;
+for (const card of document.querySelectorAll('.card[data-n]')) {
+  const audio = card.querySelector('audio');
+  const tl = JSON.parse(card.querySelector('.tl').textContent);
+  const spans = [...card.querySelectorAll('.w')];
+  if (!tl.length || tl.length !== spans.length) continue;
+  let current = -1;
+  function tick() {
+    if (playing !== audio) return;
+    const t = audio.currentTime;
+    let lo = 0, hi = tl.length - 1, found = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1;
+      if (tl[m].a <= t) { found = m; lo = m + 1; } else hi = m - 1; }
+    if (found >= 0 && t > tl[found].b) found = -1;
+    if (found !== current) {
+      if (current >= 0) spans[current]?.classList.remove('now');
+      if (found >= 0) spans[found]?.classList.add('now');
+      current = found;
+    }
+    requestAnimationFrame(tick);
+  }
+  audio.addEventListener('play', () => {
+    playing = audio;
+    for (const other of document.querySelectorAll('audio')) if (other !== audio) other.pause();
+    requestAnimationFrame(tick);
+  });
+  audio.addEventListener('seeked', () => {
+    current = -1; spans.forEach(s => s.classList.remove('now')); });
+}
+</script>
+</body></html>
