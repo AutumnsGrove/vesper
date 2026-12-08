@@ -33,3 +33,6 @@ secrets.json
 # Local scratch
 coverage.*
 /scratch/
+
+# A handoff is short-lived and never committed
+/HANDOFF.md
