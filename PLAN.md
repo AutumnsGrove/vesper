@@ -160,17 +160,20 @@ Chapter ranges index `Text`. Chunks index `Text`. Alignments index chunk text. R
 chunk id plus a word index, which resolves back to `Text`. Bookmarks are the same. There is no second
 representation and no coordinate conversion anywhere in the codebase.
 
-**Normalisation is where the real work is**, and it is the part worth keeping from a year of
-OmniParser edge cases:
+**Normalisation is where the real work is**, and it is two layers, because only one of them can see
+structure:
 
-- strip site chrome, nav lists, "subscribe to continue", cookie walls, related-article blocks
-- strip page-number runs, running heads, footnote markers, TOC link dumps
-- repair hyphenation across line breaks (`exam-\nple` → `example`)
-- fold ligatures, normalise smart quotes and dashes **for the voice**, keep them **for display**
-- collapse whitespace into paragraph-separated blocks, no double blanks
-- drop blocks that are all reference markers or all punctuation
+- **ingest**, which holds the document: strip site chrome, nav lists, "subscribe to continue", cookie
+  walls and related-article blocks; strip page-number runs, running heads, footnote markers and TOC link
+  dumps; drop blocks that are all reference markers or all punctuation.
+- **`internal/text`**, which holds only a string: line endings, every kind of space, hyphenation across
+  a line break (`exam-\nple` → `example`) and one blank line per paragraph in `Normalise`; then the
+  spoken sidecar in `Speak`, where quotation marks, dashes, ellipses, ligatures and the measured
+  abbreviations are handled.
 
-The rule: if it would not be read aloud by a person who knows how books work, it does not survive
+Display keeps what the voice drops. Smart quotes, dashes and ligatures stay in the canonical string,
+because that is what gets shown; `Speak` derives what the engine hears and maps every byte back. The rule
+is unchanged: if it would not be read aloud by a person who knows how books work, it does not survive
 normalisation.
 
 ---
