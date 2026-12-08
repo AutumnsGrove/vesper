@@ -202,8 +202,8 @@ The `openai-speech` driver pointed at different base URLs is three different voi
 
 | Target | Model | Per audio-hour | Timings |
 |---|---|---|---|
-| Voice box on the MacBook Air (Kokoro-FastAPI) | `kokoro` | **$0** | word (advertised; verify at install) |
-| Voice box on the mini (Kokoro-FastAPI) | `kokoro` | **$0** | word (advertised; verify at install) |
+| Voice box on the MacBook Air (ours) | `kokoro-82m` | **$0** | word, native |
+| Voice box on the mini (ours) | `kokoro-82m` | **$0** | word, native |
 | OpenRouter | `hexgrad/kokoro-82m` | ~$0.06 | none |
 | OpenRouter | `bytedance-seed/seed-tts-3-0` | ~$1.14 | word |
 | OpenRouter | `elevenlabs/eleven-v4` | ~$4.56 | word + character |
@@ -221,8 +221,8 @@ answer:
 4. piper on the potato     (free, works with the internet down, worst voice)       $0
 ```
 
-The two Macs are the same thing twice: a Kokoro-FastAPI on the tailnet. They are separate rows only
-because they come and go on different schedules, and the Air is the one that is usually awake.
+The two Macs are the same thing twice: Vesper's voice box on the tailnet (D14). They are separate rows
+only because they come and go on different schedules, and the Air is the one that is usually awake.
 
 Each entry gets a health probe with a 500 ms deadline and a **circuit breaker**: three consecutive
 failures skips that entry for five minutes, so a sleeping laptop costs one timeout, not one per
@@ -240,7 +240,7 @@ by dividing `currentTime` by the rate.
 Two paths, one output shape: a list of `(wordStart, wordEnd, tStart, tEnd)` in chunk text offsets.
 
 **Native.** The provider returns `characters[]` with per-character start and end times
-(ElevenLabs family), or word times directly (Kokoro-FastAPI, Seed-TTS, Fish). Group characters into
+(ElevenLabs family), or word times directly (Kokoro, Seed-TTS, Fish). Group characters into
 words on whitespace and punctuation. Nothing to invent.
 
 **Derived.** The provider returns audio only. We synthesise the timeline instead:
@@ -449,7 +449,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 
 | # | Stage | What it is | Status |
 |---|---|---|---|
-| X1 | Spike | Hit Kokoro-FastAPI on the mini and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | not started |
+| X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | not started |
 | 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | not started |
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | not started |
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | not started |
@@ -459,7 +459,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
-| S4 | Voice box | Kokoro-FastAPI on the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
+| S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
 | S5 | The vault | content-addressed segments, R2 as authority, cold fetch, nightly sync, restore drill, per-chapter rendition history | not started |
 | S6 | A consumer | Harbor gets audio through the same v1 API. Surface deliberately undecided | not started |
 | R | Release | `v1.0.0` on a green main, notes, digest | not started |
@@ -539,30 +539,50 @@ permanent, so the audio has to hold up on decent headphones. Ask the engine for 
 store the real sample rate, bitrate and channel count rather than assuming, because a local Kokoro box
 may not offer a choice. Formats are never mixed inside one chapter (D5 depends on it).
 
+**D14 — The voice box is a service we own, not the Kokoro-FastAPI container.** Settled 2026-12-08,
+from the probe in `docs/spikes/2026-12-08-kokoro-probe.md`. Kokoro's own duration predictor emits
+per-token start and end times, which is the product's main feature, and Kokoro-FastAPI only exposes
+those words on `POST /dev/captioned_speech`, a debug endpoint with undocumented fields. Its documented
+surface gives chunk-level timing, and the container is CPU-only on arm64 while the Air's Metal path
+runs at RTF 0.20. So `voicebox/` is a small FastAPI service over the `kokoro` package: the OpenAI shape
+on `/v1/audio/speech` for any client, and the same audio plus native word timings on
+`/v1/audio/speech/timed` for us. It stays a separate process on a separate machine, so the potato is
+still one Go binary. The cost is that we maintain it. The benefit is that the timings are ours, on a
+documented path, instead of on a `/dev` endpoint. `openai-speech` still sees it as one base URL, which
+is what keeps D2 true.
+
 ---
 
 ## Known unknowns
 
-- **Kokoro-FastAPI word timestamps are advertised, not yet verified.** X1 exists mostly to check this
-  and to pin the response shape. If it does not hold, the mini path uses derived timings and the plan
-  does not change otherwise.
+- **Kokoro's timings are native and verified.** The Air's model emits per-token `start_ts` / `end_ts`
+  from its own duration predictor, so the Mac paths are `word` and `derived: false`. See
+  `docs/spikes/2026-12-08-kokoro-probe.md`. Kokoro-FastAPI, if it is ever used, only exposes those
+  words on a `/dev` endpoint, which is why the box is ours (D14).
+- **Kokoro is not deterministic, so a re-render is a different recording.** Same text and voice give
+  the same duration and the same timings but a different waveform. Dedupe is unaffected, because D10
+  addresses a segment by `sha256(text + spec)` and never by a hash of the audio. It does mean "the
+  audio is reproducible from the text" is false, which is the measured reason D9 holds.
 - **Free space on the potato is unmeasured.** The vault makes this less urgent than it was, because the
 disk is now an 8 GiB working set rather than the whole library, but the cap still has to be set
 against a real number at stage 1.
 - **Cold-fetch latency from R2 is unmeasured.** A chapter is about 4 MiB at 128 kbps, which should be a
   couple of seconds from R2, but it happens on the potato's connection and is in the playback path for
   a chapter nobody has opened in a while.
-- **Whether the Kokoro boxes can produce 128 kbps at all.** Kokoro-FastAPI's `response_format` is mp3,
-  wav, opus and others; the bitrate may be fixed. D13 says record what was actually produced, so this
-  is a quality ceiling rather than a blocker.
+- **Whether the Kokoro boxes can produce 128 kbps at all.** The Air's box writes constant-bitrate
+  128 kbps mono MPEG-2 Layer III at the model's native 24 kHz, with no Xing frame, so a 44.1 kHz
+  `mp3_44100_128` is not what actually comes out. D13 says record what was actually produced, and the
+  answer is 24 kHz. That is a quality ceiling rather than a blocker.
 - **Harbor's surface is deliberately undecided.** API only, an `/embed/{id}` iframe, or a link out. The
   REST surface is designed so all three stay possible.
-- **The Macs sleep, and one of them sleeps a lot.** Both are dependencies for the free path only, and
-  the chain falls through to OpenRouter within one timeout each. The mini is online far less often
-  than the MacBook Air, which is why the Air comes first in the chain. Sleep policy is not changed for
-  this; documented as a known gap instead.
-- **Kokoro on the MacBook Air is installed but unprobed.** Finding out which endpoint it serves, on
-  which port, and whether it returns timings is the first task of the next session.
+- **The Macs sleep, and one of them sleeps a lot, and the awake one is busy.** Both are dependencies
+  for the free path only, and the chain falls through to OpenRouter within one timeout each. The mini
+  is online far less often than the MacBook Air, which is why the Air comes first in the chain. The
+  Air is not a quiet box either: at probe time it had a runaway Bluetooth daemon on one core and 11 GB
+  of swap in use, which moved Kokoro from RTF 0.20 to 0.36. Sleep policy is not changed for this;
+  documented as a known gap instead.
+- **The Air's Kokoro is ours now.** Probed 2026-12-08; see `docs/spikes/2026-12-08-kokoro-probe.md`
+  and D14.
 - **MP3 frame concatenation is exact only at constant bitrate and sample rate.** The chunker must pin
   `output_format` per document and refuse to mix formats within a chapter.
 
