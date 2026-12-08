@@ -70,4 +70,6 @@ make docker         # local multi-arch image, not for the box
   support ticket.
 - MP3 frame concatenation is only valid at a constant bitrate and sample rate. Pin `output_format`
   per document and refuse to mix formats inside a chapter.
+- A missing segment file is a cache miss, not corruption. Pull it from R2 and carry on; never
+  re-synthesise to "fix" it, because that spends money to recover something already paid for.
 - Do not run a real paid model in a test. Fakes for plumbing, the real thing only in an operator run.

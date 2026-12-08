@@ -43,22 +43,24 @@ Copied from `homelab/docs/project-start.md` §4, every line answered.
 - **Backend:** Go. One static binary, `CGO_ENABLED=0`, the SvelteKit build embedded with `go:embed`.
 - **Frontend:** SvelteKit, Svelte 5 runes, `adapter-static`, TypeScript strict. Phone first, and it
   has to be genuinely good on iPad and laptop too. Same pane, three widths.
-- **Data:** irreplaceable is the **text** and the **reading position**: documents, their normalised
-  text, chapter boundaries, resume positions, bookmarks, notes. Regenerable is the **audio** and the
-  **alignments**, because both derive from (text + voice + model) and the queue can rebuild them.
-- **Backup:** its own R2 bucket, `vesper-backups` (does not exist yet). Nightly: SQLite snapshot plus
-  the documents table, 30 days, restore drilled before it counts. Audio excluded on purpose.
+- **Data:** the **text**, the **reading position** and the **audio** are all irreplaceable now. Text,
+  chapter boundaries, resume positions, bookmarks and notes, plus every rendered segment of audio in
+  the vault. Nothing that cost money or a slow Mac-minutes to produce is ever treated as scratch.
+- **Backup:** its own R2 bucket, `vesper-backups` (does not exist yet). Nightly: SQLite snapshot, the
+  document text, and **every segment of audio**, because the vault is the point. 30 days of document
+  versions, audio kept indefinitely, restore drilled before it counts.
 - **Exposure:** loopback + `tailscale serve`. No exception.
-- **Identity lock:** enforce `Tailscale-User-Login`. This is a reading library and personal reading
-  positions; it is exactly the case the house standard says to lock down.
+- **Identity lock:** enforce `Tailscale-User-Login` for the player. Service consumers use a bearer
+  token instead, one per consumer, so Harbor can ask for audio without pretending to be a browser.
 - **Outbound calls:** `openrouter.ai` (optional, text-to-speech), the local voice box on the tailnet
-  (optional), nothing else. No telemetry, no font CDN, no analytics.
-- **Secrets:** `VESPER_OPENROUTER_KEY`, `VESPER_TTS_URL`, `VESPER_TTS_KEY`. In `~/Vesper/.env`, mode
-  `0600`. `doctor` reports present/empty/missing and never a value.
+  (optional), R2 for the vault, nothing else. No telemetry, no font CDN, no analytics.
+- **Secrets:** `VESPER_OPENROUTER_KEY`, `VESPER_TTS_URL`, `VESPER_TTS_KEY`, `VESPER_TOKEN_<CONSUMER>`,
+  the R2 credentials. In `~/Vesper/.env`, mode `0600`. `doctor` reports present/empty/missing and
+  never a value.
 - **Models:** speech models only, via an OpenAI-compatible `/v1/audio/speech`. No LLM in the reading
-  path. A model may be used later for cleanup hints, never as a required step.
-- **Irreversible actions:** deleting a document, deleting generated audio for a document, clearing bookmarks. All
-  confirmed. Nothing else in the UI destroys anything.
+  path, and no agent runtime in it either: see D12.
+- **Irreversible actions:** deleting a document, purging a segment from the vault, clearing bookmarks.
+  All confirmed, all reported with a byte count first. Nothing else in the UI destroys anything.
 - **Limits (the first table of bounds):**
 
   | Bound | Value | Why |
@@ -71,6 +73,10 @@ Copied from `homelab/docs/project-start.md` §4, every line answered.
   | Concurrent jobs | 2 | a phone reading while the laptop queues |
   | Ingest deadline | 30 s per document | a URL that takes longer is being fought |
   | URL fetch | 5 MiB, 10 s, 3 redirects | SSRF-bounded |
+  | API request body | 64 KiB | text is submitted by reference or as a document, not inline forever |
+  | API page size | 100 documents | no unbounded list |
+  | Local audio cache | 8 GiB, LRU by last played | the vault is R2, the disk is a working set |
+  | Cold fetch | 20 s per chapter from R2 | a box on a slow connection, but bounded |
 
 - **Mockups:** `mockups/` is the UI spec. Frames: reading (phone, iPad, laptop), the highlight
   itself at three widths, focus mode, voice picker, library, add-a-thing sheet, resume prompt.
@@ -258,8 +264,10 @@ voice, a future local model) does not silently break read-along.
 ## Playback
 
 - Audio is **one MP3 per chapter**, assembled by concatenating MP3 frames directly
-  (`mp3_44100_64`; frames are self-delimiting and, at a constant bitrate and sample rate, valid when
-  appended). No ffmpeg in the image, no transcoding, no gapless stitching problems.
+  (`mp3_44100_128` preferred, CBR, frames are self-delimiting and valid when appended at a constant
+  bitrate and sample rate). No ffmpeg in the image, no transcoding, no gapless stitching problems.
+  The assembled chapter file is a **cache**, not an artefact: it is rebuilt from segments in
+  milliseconds by pure byte concatenation, so it can be evicted and remade without cost.
 - Ranges are served with `http.ServeContent` so seeking in a 40-minute chapter is instant.
 - The timeline sidecar is fetched once per chapter and binary-searched on `currentTime`. Highlighting
   is a class toggle on a `<span data-w>`; no layout moves, so no reflow and no jank.
@@ -303,21 +311,133 @@ every state.
 SQLite, `modernc.org/sqlite`, WAL, one writer, file mode `0600`, append-only positional migrations.
 
 ```sql
-docs(id, title, source_kind, source_ref, text, word_count, created_at)
+docs(id, title, source_kind, source_ref, text, text_hash, word_count, created_at)
 chapters(id, doc_id, idx, title, level, start_off, end_off)
-chunks(id, doc_id, chapter_id, idx, start_off, end_off, text,
-       engine, model, voice, duration_ms, audio_path, timing_json, derived, state)
+chunks(id, doc_id, chapter_id, idx, start_off, end_off, text, seg_id)
+segments(id, text, text_hash, spec_json, audio_path, bytes, duration_ms,
+         sample_rate, bitrate, timing_json, timing_kind, created_at,
+         last_played_at, play_count)
+assemblies(chapter_id, spec_set_hash, path, bytes, built_at)
 positions(doc_id PK, chunk_id, word_idx, updated_at)
 bookmarks(id, doc_id, chunk_id, word_idx, note, created_at)
 jobs(id, doc_id, chunk_id, state, attempts, last_error, claimed_at)
 ```
 
-- `text` and `timing_json` are the only things that cannot be rebuilt. Everything else is a cache or a
-  derived index.
-- A chunk in `state='done'` with a missing file is a cache miss, not corruption: the row is reset and
-  the audio is regenerated.
-- Audio lives at `~/Vesper/data/audio/<doc_id>/<chapter_idx>.mp3`, regenerable and excluded from
-  backup.
+- `segments.id` is `sha256(text + spec_json)` — content addressed. The same sentence, in the same
+  voice, in two different books, is one row and one file.
+- `chunks.seg_id` is null until that sentence has been narrated, which is exactly what the queue
+  fills in.
+- `assemblies` is a **derived cache** of the concatenated chapter MP3, keyed by the ordered set of
+  segment ids. Cheap to lose, cheap to rebuild.
+- Audio blobs live at `~/Vesper/data/audio/<hash[0:2]>/<hash>.mp3`. Hashed directories, no
+  per-document folders, so a segment shared by two documents is not duplicated.
+
+---
+
+## The vault
+
+Every segment of audio that has ever cost money or Mac-minutes is kept. This is the direct answer to a
+soft rule that had it backwards (D8 said audio was disposable; D9 supersedes it): if a chapter came out
+well, the thing worth keeping is not the text, it is the recording.
+
+**What is kept, forever, without exception:** every `segments` row, its audio, and its timing. Nothing
+is deleted automatically. There is no retention window on audio.
+
+**What is disposable:** `assemblies`. A chapter MP3 is a byte concatenation of its segments and can be
+rebuilt in tens of milliseconds, so it is a cache with an LRU cap, not a thing to protect.
+
+**Where it lives.** R2 is the vault; the potato is a working set. That inversion is what keeps the
+vault unbounded without the box's disk becoming the limit.
+
+```
+                 ┌────────────────────────────────────┐
+  synthesis ───► │  segment (content addressed)       │
+                 ├──────────────┬─────────────────────┤
+                 ▼              ▼                     ▼
+        local data/audio/   nightly rclone      assemblies/
+        LRU working set     → R2 vault          LRU cache
+        (8 GiB cap)         (authoritative)     (rebuildable)
+```
+
+- Nightly, and after every completed document, `rclone` syncs `data/audio/` to the bucket. Because
+  paths are hashes, the sync is naturally incremental and deduplicating: an unchanged segment is a
+  no-op, and an interrupted upload resumes.
+- A segment missing locally is a **cache miss, not corruption**. The chapter request pulls it from R2
+  (bounded at 20 s), writes it, and plays. The UI shows a spinner on a cold chapter and nothing on a
+  warm one.
+- Local eviction is by `last_played_at`, and never evicts the document currently open.
+
+**What that costs.** At 128 kbps an audio-hour is about 57 MiB. R2 is $0.015 per GB-month with no egress fees.
+
+| Vault size | Storage | Per month |
+|---|---|---|
+| 10 hours (one book) | 570 MiB | $0.01 |
+| 50 hours | 2.8 GiB | $0.04 |
+| 200 hours (about 20 books) | 11 GiB | $0.17 |
+
+Keeping everything is genuinely cheap. That is why the answer is "keep everything" rather than a
+retention policy.
+
+**Restore.** A document needs its row, its text and its segment ids; the audio follows from those. The
+drill: wipe `data/`, restore the SQLite snapshot, pull the segments back from R2, and confirm every
+chapter assembles and every timeline still lines up. No re-synthesis, so no spend.
+
+**Deleting.** Deleting a document is confirmed and removes the document, its chapters and its jobs.
+Segment purge is a separate, explicit, confirmed action that first reports how many bytes it would
+free and how many documents reference them. A segment referenced by another document is never
+silently orphaned.
+
+---
+
+## The API, and the services it feeds
+
+Vesper is a narration service that happens to ship a player. The player is the **first client of the
+public API**, not a special case with a private path behind it: the SvelteKit app calls the same
+`/api/v1/...` endpoints any other service would call. That is the whole reason the API can be trusted
+with a stranger's consumer later (D11).
+
+Harbor already does the hard part of this problem — it saves a link and extracts its text for search.
+Readwise Reader sells exactly this combination (saved reading, narrated with a word cursor) at about
+$20 a month. Here, Harbor already has the library and Vesper already has the player, and they are on
+the same box.
+
+```
+POST   /api/v1/documents                 {url} | {text, title}       → 201 new / 200 existing
+GET    /api/v1/documents                 ?limit&cursor
+GET    /api/v1/documents/{id}            doc, chapters, progress
+DELETE /api/v1/documents/{id}            ?confirm=1                 keeps segments by default
+POST   /api/v1/documents/{id}/narrate    {voice, model, engine?}    → job ids, no-op if cached
+GET    /api/v1/documents/{id}/timeline   ?chapter=N                 words with start and end times
+PUT    /api/v1/documents/{id}/progress   {chunk, word}              resume sync
+GET    /api/v1/jobs/{id}                 state, attempts, last_error
+GET    /api/v1/voices                    the catalogue: models, capability, cost per hour
+GET    /api/v1/segments/{id}             spec, bytes, duration, play count
+GET    /audio/{segment|assembly}         range-capable mp3
+GET    /healthz                          status and version only
+```
+
+**Two doors, both explicit.**
+
+| Caller | Credential | Why |
+|---|---|---|
+| The player, in a browser | `Tailscale-User-Login`, required | same identity lock as every other service here |
+| Another service on the box | `Authorization: Bearer <token>` | Harbor should not have to forge a browser header |
+
+Tokens are per consumer (`VESPER_TOKEN_HARBOR`), stored as a hash, revocable in one command, and
+logged as the consumer name rather than the token. Loopback and tailnet only; `/healthz` stays exempt
+from both doors so probes still work.
+
+**Idempotency is the feature that makes this usable by a link saver.** `POST /documents` with text
+that normalises to an existing `text_hash` returns the existing document with `200` rather than
+creating a second one, and `narrate` with a spec that is already in the vault returns the existing
+segments without spending anything. Saving the same article twice costs nothing and creates nothing.
+
+**Consumers, in order.** Harbor is next, and the surface it uses is deliberately undecided: the
+options are an API call plus its own small player, an iframe onto a Vesper `/embed/{id}` route that
+hands it the full read-along player for one line of markup, or a link out. Polaris after that, and
+whatever it wants is likely "narrate this search result", which is the same three endpoints. Until
+then, nothing is wired and the player is the only consumer, which is the cheapest way to have a
+contract that is actually exercised (D11).
 
 ---
 
@@ -339,12 +459,19 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
-| S4 | Voice box | Kokoro-FastAPI on the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
+| S4 | Voice box | Kokoro-FastAPI on the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
+| S5 | The vault | content-addressed segments, R2 as authority, cold fetch, nightly sync, restore drill, per-chapter rendition history | not started |
+| S6 | A consumer | Harbor gets audio through the same v1 API. Surface deliberately undecided | not started |
 | R | Release | `v1.0.0` on a green main, notes, digest | not started |
 | P | Polish | runbook, papercuts, remove scratch installs | not started |
 
 The player is S1, ahead of the house's product stage, because S1 *is* the reason for the project and
-X1 de-risks it first. Everything at 0 through 5 is unchanged from the standard.
+X1 de-risks it first. S1 builds against the `/api/v1` endpoints rather than beside them, which is what
+makes D11 true from the first commit instead of from the first external consumer. The vault (S5) lands
+before any consumer is wired (S6), because a service that hands out audio it might lose is worse than
+no service at all.
+
+Everything at 0 through 5 is unchanged from the standard.
 
 ---
 
@@ -380,6 +507,38 @@ the derived path exists so a timing-less model does not break the product.
 **D8 — Audio is not backed up.** Settled 2026-12-07. It is reproducible from text plus voice plus
 model, and it is the largest thing on the box. Text, positions and bookmarks are backed up nightly.
 
+**D9 — Audio is a vault. Supersedes D8.** Settled 2026-12-08. D8 reasoned from "the audio is the
+biggest thing on the box", which was true and was the wrong thing to optimise. A rendition that came
+out well is the expensive part: it cost credits or Mac-minutes, and it is the thing worth going back
+to. Rendering is not free and is not guaranteed to be repeatable, so the recording is treated as
+irreplaceable and backed up nightly alongside the text. Storage at 128 kbps is about $0.04 a month for
+fifty hours, which is not a reason to throw away a good recording. Nothing is deleted automatically.
+
+**D10 — Segments are the vault unit; chapter MP3s are a derived cache.** Settled 2026-12-08. A segment
+is one sentence's audio, content-addressed by `sha256(text + spec)`. That gives three things at once:
+deduplication across documents, a re-render that only re-synthesises the sentences that actually
+changed, and a chapter file that can be thrown away and rebuilt by byte concatenation in milliseconds.
+Storing per-chapter recordings instead would make a one-word fix cost a whole chapter.
+
+**D11 — The REST API is the only surface, and the player is its first client.** Settled 2026-12-08.
+The SvelteKit app consumes the same `/api/v1` endpoints an external consumer would, so the contract is
+exercised on a phone every day rather than being a guess that only gets tested when Harbor arrives. No
+private internal path, no second implementation.
+
+**D12 — No agent runtime in the narration path.** Settled 2026-12-08. Nova is a good harness and
+Sepia correctly embeds it for a conversational turn, but narration is the opposite shape of problem:
+the steps are known, fixed and cheap, and nothing needs deciding. An agent loop would add
+nondeterminism (which breaks content-addressed dedupe), planning tokens (which would cost more than
+the audio), and round-trip latency between every sentence. Where an agent genuinely fits is **cleanup
+assist**: a page the normaliser cannot crack, or an ePub with no chapter structure, where a bounded
+model pass runs once per document and its result is stored as the document text. Optional, cached,
+never in the reading path, and not in v1.
+
+**D13 — Prefer 128 kbps CBR, and record what was actually produced.** Settled 2026-12-08. The vault is
+permanent, so the audio has to hold up on decent headphones. Ask the engine for `mp3_44100_128`, but
+store the real sample rate, bitrate and channel count rather than assuming, because a local Kokoro box
+may not offer a choice. Formats are never mixed inside one chapter (D5 depends on it).
+
 ---
 
 ## Known unknowns
@@ -387,9 +546,17 @@ model, and it is the largest thing on the box. Text, positions and bookmarks are
 - **Kokoro-FastAPI word timestamps are advertised, not yet verified.** X1 exists mostly to check this
   and to pin the response shape. If it does not hold, the mini path uses derived timings and the plan
   does not change otherwise.
-- **Free space on the potato is unmeasured.** At 64 kbps an audio-hour is about 28 MiB, so a 10-hour
-  book is 280 MiB. Retention (current book plus N recent chapters) needs setting once the disk is
-  measured at stage 1.
+- **Free space on the potato is unmeasured.** The vault makes this less urgent than it was, because the
+disk is now an 8 GiB working set rather than the whole library, but the cap still has to be set
+against a real number at stage 1.
+- **Cold-fetch latency from R2 is unmeasured.** A chapter is about 4 MiB at 128 kbps, which should be a
+  couple of seconds from R2, but it happens on the potato's connection and is in the playback path for
+  a chapter nobody has opened in a while.
+- **Whether the Kokoro boxes can produce 128 kbps at all.** Kokoro-FastAPI's `response_format` is mp3,
+  wav, opus and others; the bitrate may be fixed. D13 says record what was actually produced, so this
+  is a quality ceiling rather than a blocker.
+- **Harbor's surface is deliberately undecided.** API only, an `/embed/{id}` iframe, or a link out. The
+  REST surface is designed so all three stay possible.
 - **The Macs sleep, and one of them sleeps a lot.** Both are dependencies for the free path only, and
   the chain falls through to OpenRouter within one timeout each. The mini is online far less often
   than the MacBook Air, which is why the Air comes first in the chain. Sleep policy is not changed for
@@ -408,6 +575,12 @@ model, and it is the largest thing on the box. Text, positions and bookmarks are
 - [ ] An epub and a URL both ingest to clean text with no chrome, no page numbers, no hyphen breaks.
 - [ ] Put the phone down mid-sentence, open the laptop, and land on the same word.
 - [ ] The voice chain survives the mini going to sleep mid-book.
+- [ ] A chapter is deleted from the local disk, requested again, and rebuilt from the vault without a
+      single synthesis call.
+- [ ] The same sentence narrated twice, in two documents, is one segment on disk and one row.
+- [ ] A restore drill pulled a whole document back from R2 and every timeline still lined up.
+- [ ] Harbor, or a shell script standing in for Harbor, narrated a saved link through the public API
+      with a bearer token and nothing else.
 - [ ] `/healthz` returns exactly `status` and `version`, in single-digit milliseconds.
 - [ ] `doctor` names each check and passes on the box.
 - [ ] Meridian tile green, four buttons work, audit log has a receipt.
