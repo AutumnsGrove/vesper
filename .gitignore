@@ -11,6 +11,13 @@ web/build/*
 web/node_modules/
 node_modules/
 
+# Python (the voice box)
+voicebox/.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
 # Local data and secrets
 /data/
 /.env
