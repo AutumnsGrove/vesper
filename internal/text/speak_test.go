@@ -131,11 +131,18 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"He thanked John.\nSt. Paul's was closed.", "He thanked John.\nSaint Paul's was closed."},
 		{"He met Mark.\n\nSt. Louis was next.", "He met Mark.\n\nSaint Louis was next."},
 		{"He met Mark! St. Louis is far.", "He met Mark! Saint Louis is far."},
+		{"He met Mark… St. Louis was next.", "He met Mark, Saint Louis was next."},
 		// Nouns that introduce a place or a person rather than naming a street.
 		{"Mount St. Helens erupted.", "Mount Saint Helens erupted."},
 		{"Port St. Lucie is in Florida.", "Port Saint Lucie is in Florida."},
 		{"Lake St. Clair is calm.", "Lake Saint Clair is calm."},
 		{"Pope St. John wrote it.", "Pope Saint John wrote it."},
+		// The same nouns also open street names, and the next word tells them apart.
+		{"King St. was closed.", "King Street was closed."},
+		{"Lake St. was closed.", "Lake Street was closed."},
+		{"Fort St. was closed.", "Fort Street was closed."},
+		{"Point St. was closed.", "Point Street was closed."},
+		{"Fort St. John is in BC.", "Fort Saint John is in BC."},
 		{"Main St. is closed.", "Main Street is closed."},
 		{"It stands 900 ft. tall.", "It stands 900 feet tall."},
 	}

@@ -126,10 +126,23 @@ func abbreviation(s string, i int) (string, int, bool) {
 	switch key {
 	case "st.":
 		prev, sentenceStart := precedingWord(s, i)
-		if looksNumeric(prev) ||
-			(!sentenceStart && isCapitalised(prev) && !isLeadingWord(prev)) {
+		switch {
+		case looksNumeric(prev):
 			expansion = "Street"
-		} else {
+		case isLeadingWord(prev):
+			// "The St. Louis arch", "On St. Mark's Place", "See St. Mark's".
+			expansion = "Saint"
+			titleLike = true
+		case isSharedNoun(prev) && !isCapitalised(nextWord(s, end)):
+			// "Lake St. was closed" is a street; "Lake St. Clair" is a lake's saint.
+			expansion = "Street"
+		case isSharedNoun(prev):
+			expansion = "Saint"
+			titleLike = true
+		case !sentenceStart && isCapitalised(prev):
+			// "Main St.", "Elm St.": a name that is not introducing anything.
+			expansion = "Street"
+		default:
 			expansion = "Saint"
 			titleLike = true
 		}
@@ -226,7 +239,9 @@ func precedingWord(s string, i int) (word string, sentenceStart bool) {
 		return "", true
 	}
 	between := s[end:i]
-	return word, strings.ContainsAny(between, ".!?") || strings.Count(between, "\n") >= 2
+	// The Unicode ellipsis is a sentence pause here too: Speak turns it into a comma, and a sentence
+	// that ends "Mark… St. Louis" opens a new one.
+	return word, strings.ContainsAny(between, ".!?…") || strings.Count(between, "\n") >= 2
 }
 
 // leadingWords introduce a name rather than being one. "The St. Louis arch" and "See St. Mark's" say the
@@ -240,11 +255,19 @@ var leadingWords = map[string]bool{
 	"behind": true, "beyond": true, "under": true, "over": true, "off": true, "up": true,
 	"down": true, "toward": true, "towards": true, "through": true, "between": true,
 	"into": true, "onto": true,
-	// Nouns that introduce a place or a person rather than naming a street: "Mount St. Helens",
-	// "Port St. Lucie", "Lake St. Clair", "Pope St. John". Beyond these it is the lexicon problem the
-	// slice already scopes out.
+}
+
+// sharedNouns introduce a saint when a name follows and name a street otherwise: "Lake St. Clair" is
+// the lake's saint, "Lake St. was closed" is a street. The next word tells them apart, which is why
+// these cannot live in leadingWords, where every entry is unconditionally a leading word.
+var sharedNouns = map[string]bool{
 	"mount": true, "lake": true, "port": true, "cape": true, "isle": true, "point": true,
 	"pope": true, "king": true, "fort": true,
+}
+
+// isSharedNoun reports whether a word can introduce a saint or name a street depending on what follows.
+func isSharedNoun(word string) bool {
+	return sharedNouns[strings.ToLower(word)]
 }
 
 // isLeadingWord reports whether a word introduces a name, so "St." after it is the saint.
