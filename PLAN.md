@@ -196,6 +196,7 @@ The `openai-speech` driver pointed at different base URLs is three different voi
 
 | Target | Model | Per audio-hour | Timings |
 |---|---|---|---|
+| Voice box on the MacBook Air (Kokoro-FastAPI) | `kokoro` | **$0** | word (advertised; verify at install) |
 | Voice box on the mini (Kokoro-FastAPI) | `kokoro` | **$0** | word (advertised; verify at install) |
 | OpenRouter | `hexgrad/kokoro-82m` | ~$0.06 | none |
 | OpenRouter | `bytedance-seed/seed-tts-3-0` | ~$1.14 | word |
@@ -208,10 +209,14 @@ The `openai-speech` driver pointed at different base URLs is three different voi
 answer:
 
 ```
-1. voice box on the tailnet   (free, best when it is awake)
-2. OpenRouter                 (always there, costs a little)
-3. piper on the potato        (free, works with the internet down, worst voice)
+1. MacBook Air voice box   (M2/16GB, Kokoro already installed, online most often)  $0
+2. mini voice box          (M4/32GB, online far less often)                        $0
+3. OpenRouter              (always there, costs a little)                          ~$0.06/hr
+4. piper on the potato     (free, works with the internet down, worst voice)       $0
 ```
+
+The two Macs are the same thing twice: a Kokoro-FastAPI on the tailnet. They are separate rows only
+because they come and go on different schedules, and the Air is the one that is usually awake.
 
 Each entry gets a health probe with a 500 ms deadline and a **circuit breaker**: three consecutive
 failures skips that entry for five minutes, so a sleeping laptop costs one timeout, not one per
@@ -385,8 +390,12 @@ model, and it is the largest thing on the box. Text, positions and bookmarks are
 - **Free space on the potato is unmeasured.** At 64 kbps an audio-hour is about 28 MiB, so a 10-hour
   book is 280 MiB. Retention (current book plus N recent chapters) needs setting once the disk is
   measured at stage 1.
-- **The mini sleeps.** It is a dependency for the free path only, and the chain falls through to
-  OpenRouter within one timeout. Documented as a known gap, not fixed by changing system sleep policy.
+- **The Macs sleep, and one of them sleeps a lot.** Both are dependencies for the free path only, and
+  the chain falls through to OpenRouter within one timeout each. The mini is online far less often
+  than the MacBook Air, which is why the Air comes first in the chain. Sleep policy is not changed for
+  this; documented as a known gap instead.
+- **Kokoro on the MacBook Air is installed but unprobed.** Finding out which endpoint it serves, on
+  which port, and whether it returns timings is the first task of the next session.
 - **MP3 frame concatenation is exact only at constant bitrate and sample rate.** The chunker must pin
   `output_format` per document and refuse to mix formats within a chapter.
 
