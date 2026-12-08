@@ -125,15 +125,16 @@ func abbreviation(s string, i int) (string, int, bool) {
 	titleLike := false
 	switch key {
 	case "st.":
-		prev := precedingWord(s, i)
-		if looksNumeric(prev) || (isCapitalised(prev) && !isLeadingWord(prev)) {
+		prev, sentenceStart := precedingWord(s, i)
+		if looksNumeric(prev) ||
+			(!sentenceStart && isCapitalised(prev) && !isLeadingWord(prev)) {
 			expansion = "Street"
 		} else {
 			expansion = "Saint"
 			titleLike = true
 		}
 	case "ft.":
-		prev := precedingWord(s, i)
+		prev, _ := precedingWord(s, i)
 		if looksNumeric(prev) || !isCapitalised(nextWord(s, end)) {
 			expansion = "Feet"
 		} else {
@@ -199,8 +200,11 @@ func following(s string, from int) (word string, paragraph, atEnd bool) {
 	return "", false, true
 }
 
-// precedingWord returns the word before i, for the context rules.
-func precedingWord(s string, i int) string {
+// precedingWord returns the word before i and whether the abbreviation opens a sentence. The second
+// answer is what keeps a sentence that ends in a name from turning the next one into a street:
+// "He met Mark. St. Louis was next" has a terminal mark between "Mark" and "St.", so it is a new
+// sentence and the saint, while "Main St." has only a space between them.
+func precedingWord(s string, i int) (word string, sentenceStart bool) {
 	j := i
 	for j > 0 {
 		r, size := utf8.DecodeLastRuneInString(s[:j])
@@ -217,7 +221,12 @@ func precedingWord(s string, i int) string {
 		}
 		j -= size
 	}
-	return s[j:end]
+	word = s[j:end]
+	if word == "" {
+		return "", true
+	}
+	between := s[end:i]
+	return word, strings.ContainsAny(between, ".!?") || strings.Count(between, "\n") >= 2
 }
 
 // leadingWords introduce a name rather than being one. "The St. Louis arch" and "See St. Mark's" say the
@@ -231,6 +240,11 @@ var leadingWords = map[string]bool{
 	"behind": true, "beyond": true, "under": true, "over": true, "off": true, "up": true,
 	"down": true, "toward": true, "towards": true, "through": true, "between": true,
 	"into": true, "onto": true,
+	// Nouns that introduce a place or a person rather than naming a street: "Mount St. Helens",
+	// "Port St. Lucie", "Lake St. Clair", "Pope St. John". Beyond these it is the lexicon problem the
+	// slice already scopes out.
+	"mount": true, "lake": true, "port": true, "cape": true, "isle": true, "point": true,
+	"pope": true, "king": true, "fort": true,
 }
 
 // isLeadingWord reports whether a word introduces a name, so "St." after it is the saint.

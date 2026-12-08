@@ -126,6 +126,16 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"See St. Mark's Ave. Then turn.", "See Saint Mark's Avenue. Then turn."},
 		// A street name at the start of a sentence is still a street.
 		{"He waited. Main St. was closed.", "He waited. Main Street was closed."},
+		// A name ending the previous sentence, then a saint: the terminal mark makes it a new sentence.
+		{"He met Mark. St. Louis was next.", "He met Mark. Saint Louis was next."},
+		{"He thanked John.\nSt. Paul's was closed.", "He thanked John.\nSaint Paul's was closed."},
+		{"He met Mark.\n\nSt. Louis was next.", "He met Mark.\n\nSaint Louis was next."},
+		{"He met Mark! St. Louis is far.", "He met Mark! Saint Louis is far."},
+		// Nouns that introduce a place or a person rather than naming a street.
+		{"Mount St. Helens erupted.", "Mount Saint Helens erupted."},
+		{"Port St. Lucie is in Florida.", "Port Saint Lucie is in Florida."},
+		{"Lake St. Clair is calm.", "Lake Saint Clair is calm."},
+		{"Pope St. John wrote it.", "Pope Saint John wrote it."},
 		{"Main St. is closed.", "Main Street is closed."},
 		{"It stands 900 ft. tall.", "It stands 900 feet tall."},
 	}
