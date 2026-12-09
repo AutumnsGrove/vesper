@@ -178,8 +178,15 @@ jobs:
           # Exactly the two fields, and the build stamp is the one the build was given: a version that
           # never reached -ldflags looks the same as no image at all.
           test "$(curl -fsS http://127.0.0.1:8900/healthz | tr -d ' \n')" = '{"status":"ok","version":"ci"}'
-          # The embedded frontend, and not the placeholder's 404.
-          curl -fsS -o /dev/null http://127.0.0.1:8900/
+          # The identity lock is on, and /healthz is the only thing behind it that answers without a login.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8900/)" = 401
+          # The embedded frontend, and not the placeholder's 404, once the header `tailscale serve` would set
+          # is there. Nothing in front of the container sets it here, so the test sends it itself.
+          login='Tailscale-User-Login: ci@localhost'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "$login" http://127.0.0.1:8900/)" = 200
+          # An index document rather than a listing of the embed, which is what a fallback that asked the
+          # file server for a directory would serve.
+          curl -fsS -H "$login" http://127.0.0.1:8900/ | head -c 15 | grep -qi '^<!doctype html>'
           # The migrations ran at startup, so the database exists in the mounted directory.
           test -f "$data/vesper.db"
           # doctor's five checks pass in the container, which is the stage 3 gate run somewhere other than the box.
