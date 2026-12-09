@@ -650,9 +650,9 @@ builds for both architectures and the box still never compiles.
   the same duration and the same timings but a different waveform. Dedupe is unaffected, because D10
   addresses a segment by `sha256(text + spec)` and never by a hash of the audio. It does mean "the
   audio is reproducible from the text" is false, which is the measured reason D9 holds.
-- **Free space on the potato is unmeasured.** The vault makes this less urgent than it was, because the
-disk is now an 8 GiB working set rather than the whole library, but the cap still has to be set
-against a real number at stage 1.
+- **Free space on the potato is measured as of 2026-12-09.** 233 GB on the eMMC, 189 GB free, so the
+  8 GiB working set is about four percent of what is available and the cap stands as written. The vault
+  makes this less urgent than it was, because the disk is a working set rather than the whole library.
 - **Cold-fetch latency from R2 is unmeasured.** A chapter is about 4 MiB at 128 kbps, which should be a
   couple of seconds from R2, but it happens on the potato's connection and is in the playback path for
   a chapter nobody has opened in a while.
