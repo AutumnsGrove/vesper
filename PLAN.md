@@ -481,7 +481,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | done |
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | done |
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every update run | done |
-| 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | not started |
+| 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | built; `doctor` on the box is the gate |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | not started |
 | 5 | Backups | nightly R2, prune, restore drill | not started |
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
@@ -652,6 +652,17 @@ the watcher something to wait on. And the app-side half of the handshake is deli
 the watcher installs, runs, rolls back and writes its result, while the Settings screen and the endpoints
 that write `check` and `requested` arrive with the API in S1, the same slice that first has a request to
 make. Nothing about the app's inability to touch Docker changes in between.
+
+**D21 — Migrations run at start, and `doctor` only ever reports.** Settled 2026-12-09, with stage 3. The schema
+is applied when the server opens the database, before the listener, so no request is answered against half a
+schema and an update that brings migrations has applied them by the time the health check answers. `doctor` is
+the opposite kind of thing: it opens the database read-only, never migrates, never repairs and makes no network
+calls, so inspecting an installation cannot be the act that changes it, and a report can be pasted into an
+issue without carrying a key. The consequence is that a database whose version is ahead of the build is a
+failure in `doctor` with the remedy in the detail ("start the current image"), rather than a silent
+migration. That case is reachable on purpose: the update watcher can put an older image back beside a newer
+database, which is why it takes the snapshot first and restores it before the older binary starts. The voice
+box probe stays out of `doctor` and belongs to the voice chain in S4, where the code that needs it lives.
 
 ---
 

@@ -43,6 +43,9 @@ origin. If it passes there, CI will pass.
 ```
 cmd/vesper/        the entry point, and nothing else: flags, signals, loopback check
 internal/text/     the canonical string, its spoken sidecar and the map between them
+internal/store/    the only SQLite: open, migrations, snapshot (docs/BUILD.md §9)
+internal/doctor/   the report: data, database, disk, config; read-only and offline
+internal/human/    the byte counts a report and a snapshot both print
 internal/serve/    the one HTTP surface: /healthz and the embedded frontend today
 internal/version/  the build stamp, set by -ldflags
 web/               the SvelteKit app; web/embed.go carries the build into the binary
@@ -159,3 +162,44 @@ honest answer.
   `ENTRYPOINT`, and a distroless `PATH` has no `/app`. `docker compose exec vesper healthcheck` therefore
   fails with exit 127 and reads like a broken container. Spell the path out:
   `docker compose exec vesper /app/vesper healthcheck`.
+
+## 9. The database
+
+The library is one SQLite file, `<data>/vesper.db`, where `<data>` is `VESPER_DATA_DIR` (set to `/data` in
+`docker-compose.yml`, `./data` in a checkout). The file is mode `0600` and its directory `0700`: the text is the
+irreplaceable part, and the box is shared with other services.
+
+- **`modernc.org/sqlite`, never `mattn/go-sqlite3`.** It is pure Go, so `CGO_ENABLED=0` and the distroless
+  image both keep working, and `make nocgo` proves it on every build.
+- **One connection.** The pool is capped at one, which serialises every statement through a single writer. A
+  second concurrent writer under WAL is how "database is locked" becomes a support ticket (AGENTS.md); a read
+  pool is a change to make when an endpoint actually needs one.
+- **WAL, foreign keys on, `synchronous=NORMAL`.** The pragmas are set per connection in the DSN, so a database
+  that arrived from a snapshot or a restore is fixed on open rather than inherited from whatever wrote it.
+- **`STRICT` tables.** The columns are offsets, counts and timestamps; a column that silently accepts `"twelve"`
+  for a word count is a bug found much later. A failed write now is the cheaper failure.
+
+Migrations are `internal/store/migrations/NNNN_name.sql`, embedded in the binary. They are **append-only and
+positional**: the number is the position, `PRAGMA user_version` is how many have run, and an applied file is
+never edited. Changing a column means a new migration that adds one or rebuilds a table, because a database on
+the box has already executed the old text. Each migration and its version bump share one transaction, so a
+failure leaves the previous version intact rather than half a schema.
+
+Two consequences worth knowing:
+
+- **Migrations run when the server starts**, before the listener opens, so no request is ever answered against
+  half a schema. That also means an update that brings migrations has already applied them by the time the
+  health check answers.
+- **A database from a newer build is refused.** The update watcher can put an older image back beside a
+  database a newer one migrated, so opening one whose version is ahead is an error that says so, not a silent
+  write-through. The rollback restores the snapshot before the older binary starts, which is why that is safe.
+
+`vesper snapshot` writes `data/backups/pre-update.db` with `VACUUM INTO` to a temporary file and a rename, so
+the update watcher's rule ("a snapshot file exists only when this run wrote it") holds even if the process is
+killed mid-write. It prints the byte count, because a backup nobody measured is a backup nobody checked. The
+watcher calls it before it pulls a new image.
+
+`vesper doctor` reports on the installation: build, data directory, database (schema, `quick_check`, journal
+mode, mode), disk space, and config presence by name only. It opens the database read-only, never migrates and
+never repairs, makes no network calls, and exits non-zero if any check failed. The voice box check belongs to
+the voice chain (S4), where the code that uses it lives.
