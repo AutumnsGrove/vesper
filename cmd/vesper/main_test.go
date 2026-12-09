@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
+	"net"
 	"strings"
 	"testing"
 
@@ -70,6 +72,33 @@ func TestUnexpectedArgumentIsAnError(t *testing.T) {
 		if !strings.Contains(err.Error(), "extra") {
 			t.Errorf("parseInvocation(%q) error = %q, want it to name the argument", args, err)
 		}
+	}
+}
+
+func TestHealthcheckIsACommandWithTheServersAddress(t *testing.T) {
+	inv, err := parseInvocation([]string{"healthcheck", "-addr", "127.0.0.1:8915"}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.command != commandHealthcheck || inv.addr != "127.0.0.1:8915" {
+		t.Errorf("invocation = %+v, want healthcheck on 127.0.0.1:8915", inv)
+	}
+}
+
+// TestHealthcheckExitsNonZeroWhenNothingAnswers is what makes it usable as a container HEALTHCHECK: a
+// process that is not listening has to be a failure the runtime can see, not a message it can ignore.
+func TestHealthcheckExitsNonZeroWhenNothingAnswers(t *testing.T) {
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	if err := run([]string{"healthcheck", "-addr", addr}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+		t.Fatalf("run(healthcheck -addr %s) = nil, want a failure", addr)
 	}
 }
 

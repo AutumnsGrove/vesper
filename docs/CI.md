@@ -11,12 +11,18 @@ CI runs the same steps so a red run names the same thing a local run names.
 | `web` | placeholder and tracked-output check, `pnpm install --frozen-lockfile`, `svelte-check`, ESLint, Prettier check, build, outside-addresses guard | a type error, a lockfile that disagrees with `package.json`, a font or script from another origin, a committed `web/build` |
 | `scripts` | `node --test scripts/*.test.mjs` | a guard that has stopped guarding |
 | `secrets` | gitleaks over the history | a key pasted into a commit, in a public repository |
+| `image` | build the image for the runner, run it on loopback, curl `/healthz` and `/`, run its own `HEALTHCHECK` | a Dockerfile that does not build, an embedded frontend that did not make it in, a health check that cannot pass |
 
 The `go` job builds with `CGO_ENABLED=0` on a fresh checkout, which is the same check as the embed
 placeholder: if `web/build/.gitkeep` were removed, that build fails here rather than on the box.
 
 `pnpm install --frozen-lockfile` is the lockfile's contract. Locally `make web` uses the same flag, so a
 change that needs a lockfile update fails in both places, and the fix is to commit the lockfile.
+
+The `image` job builds for the runner's own architecture and loads it rather than pushing, so it is a
+test of the Dockerfile and nothing else. It asserts `/healthz` is exactly two fields with the version the
+build was given, that `/` is the built app, and that the image's own `HEALTHCHECK` succeeds. A
+Dockerfile that only breaks on `main` would break the box, which is what this job exists to prevent.
 
 ## 2. Review, not just tests
 
@@ -29,21 +35,34 @@ repository root. It is left as `true` so the reviewer may install the frontend w
 Do not run `pi-review uninstall`: it deletes the settings file and offers to delete the `PI_REVIEW_*`
 secrets, which are live credentials.
 
-## 3. Not yet in CI
+## 3. Publishing the image (`publish`, on `main` only)
+
+After `go`, `web`, `scripts`, `secrets` and `image` pass on a push to `main`, the image is built for
+`linux/amd64` and `linux/arm64` and pushed to `ghcr.io/autumnsgrove/vesper` under `:latest` and
+`:r<commit count>.<short sha>`. That is the only thing that produces an image the box can pull: the box
+never compiles (AGENTS.md).
+
+- `packages: write` is the only extra permission, and only this job has it.
+- The version is counted from full history, so the job checks out with `fetch-depth: 0`.
+- The job has its own `concurrency` group that does not cancel, because an interrupted multi-arch push
+  can leave a partial manifest on GHCR. A push to `main` also no longer cancels its own superseded CI
+  run, for the same reason (`cancel-in-progress` is true only for pull requests).
+- `VESPER_IMAGE` in the box's `.env` is what pins a digest; `deploy/install.sh` writes the digest it
+  pulled (docs/INSTALL.md §2).
+
+## 4. Not yet in CI
 
 These arrive with the slices that need them, not before:
 
-- **Image publishing** (slice 1, stage 1): a multi-arch image to GHCR on a green main, pulled by digest.
-  The box never compiles.
-- **The rollback drill** (slice 2): a deliberately broken image published manually, and a test that the
+- **The rollback drill** (stage 2): a deliberately broken image published manually, and a test that the
   update watcher rolls back to the previous digest.
-- **Nightly backup verification** (slice 5): a restore into an empty directory, compared against counts.
+- **Nightly backup verification** (stage 5): a restore into an empty directory, compared against counts.
 - **Coverage floors.** There is a test-first rule instead. A percentage on a skeleton measures the
   skeleton.
 - **End-to-end browser tests.** They arrive with the player, where the browser is the only place the
   alignment can be observed.
 
-## 4. Public-repository rules
+## 5. Public-repository rules
 
 - `permissions: contents: read` by default. Nothing in CI may write to the repository.
 - Every action is pinned by commit SHA with the version in a trailing comment, so a moved tag cannot
@@ -52,7 +71,7 @@ These arrive with the slices that need them, not before:
   workflow, never echoed.
 - `concurrency` cancels a superseded run on the same ref, so a fast push does not queue three builds.
 
-## 5. When CI disagrees with your machine
+## 6. When CI disagrees with your machine
 
 - `make check` first. If it passes and CI fails, read the job by name: the jobs are split so the failing
   one says what kind of problem it is.

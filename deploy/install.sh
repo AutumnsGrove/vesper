@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Install or update Vesper on the potato.
+#
+# Run it from a checkout of this repository, as the user who will own the install (not root; it uses
+# sudo for nothing yet, but the update watcher in stage 2 will, so the rule starts here):
+#
+#   git clone https://github.com/AutumnsGrove/vesper ~/Vesper
+#   ~/Vesper/deploy/install.sh
+#
+# The box never compiles. The image is built by CI and pulled here, and its digest is written into
+# ~/Vesper/.env so the next start is the same bytes rather than whatever :latest has drifted to.
+#
+#   deploy/install.sh --dry-run    print every step without doing any of it
+#   deploy/install.sh --no-start   prepare .env and the folders, do not start the container
+#
+# Safe to re-run. An existing .env is never overwritten: VESPER_IMAGE is the one line this script owns,
+# and it only rewrites it when the operator has not pinned something themselves.
+set -euo pipefail
+
+INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="$INSTALL_DIR/.env"
+COMPOSE_FILE="$INSTALL_DIR/docker-compose.yml"
+IMAGE_DEFAULT="ghcr.io/autumnsgrove/vesper:latest"
+PORT=8900
+DRY=0
+START=1
+# How long to wait for the container to report healthy. Cold start is a few hundred milliseconds of Go;
+# the budget is for a first image pull finishing its layers and the health check's start period.
+HEALTH_TIMEOUT_S=90
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--dry-run) DRY=1; shift ;;
+	--no-start) START=0; shift ;;
+	-h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+	*) echo "unknown option: $1" >&2; exit 2 ;;
+	esac
+done
+
+say() { echo "==> $*"; }
+run() {
+	if [ "$DRY" -eq 1 ]; then
+		echo "  would run: $*"
+	else
+		"$@"
+	fi
+}
+die() {
+	echo "install: $*" >&2
+	exit 1
+}
+
+# ---- preconditions -----------------------------------------------------
+
+if [ "$(id -u)" -eq 0 ]; then
+	die "run this as your normal user, not root. It is the user that owns ~/Vesper and ./data."
+fi
+[ -f "$COMPOSE_FILE" ] || die "no docker-compose.yml at $COMPOSE_FILE; run this from a checkout"
+command -v docker >/dev/null || die "docker is not installed"
+docker compose version >/dev/null 2>&1 || die "the docker compose plugin is not installed"
+# The group check matters on the potato, where Docker is installed from packages and a missing group
+# membership is a confusing "permission denied" on every command. On a Mac there is no docker group at
+# all (Docker Desktop owns the socket), so the check is skipped rather than failing the dry run.
+if getent group docker >/dev/null 2>&1; then
+	id -nG | tr ' ' '\n' | grep -qx docker ||
+		die "$(id -un) is not in the docker group. Add it (sudo usermod -aG docker $(id -un)), then log out and back in."
+fi
+
+# ---- the port ----------------------------------------------------------
+# The container shares the host's network (docker-compose.yml), so this port has to be free on the
+# host, not merely unpublished. Something already holding it is a clear message now and a bind error
+# from a container that then restarts forever. A re-run is the exception: Vesper itself holds the port,
+# which is why the running container is checked first rather than the port alone.
+RUNNING="$(cd "$INSTALL_DIR" && docker compose ps -q vesper 2>/dev/null || true)"
+port_holder() {
+	if command -v ss >/dev/null 2>&1; then
+		ss -ltn "sport = :$PORT" 2>/dev/null | grep -q ":$PORT"
+	elif command -v lsof >/dev/null 2>&1; then
+		lsof -tiTCP@"127.0.0.1:$PORT" -sTCP:LISTEN >/dev/null 2>&1
+	else
+		return 1
+	fi
+}
+if [ -z "$RUNNING" ] && port_holder; then
+	die "port $PORT is already in use on this box; Vesper needs it free (PLAN.md, intake)"
+fi
+
+# ---- folders -----------------------------------------------------------
+
+say "Folders"
+run mkdir -p "$INSTALL_DIR/data"
+
+# ---- settings ----------------------------------------------------------
+# UID and GID are the only thing written on a first run: the container runs as this user so the files it
+# writes in ./data belong to whoever owns the checkout.
+say "Settings ($ENV_FILE)"
+if [ -f "$ENV_FILE" ]; then
+	echo "  .env exists, leaving it alone"
+else
+	if [ "$DRY" -eq 1 ]; then
+		echo "  would write $ENV_FILE with VESPER_UID=$(id -u), VESPER_GID=$(id -g)"
+	else
+		{
+			echo "VESPER_UID=$(id -u)"
+			echo "VESPER_GID=$(id -g)"
+			echo "# VESPER_IMAGE is written by this script once the image is pulled, and rewritten by the"
+			echo "# update watcher (stage 2) to a digest. Unset, compose falls back to :latest."
+			echo "# The secrets live in this file too, mode 0600, and are never committed (docs/INSTALL.md §3)."
+		} >"$ENV_FILE"
+		chmod 600 "$ENV_FILE"
+		echo "  wrote .env"
+	fi
+fi
+
+# ---- the image ---------------------------------------------------------
+# Pin what was actually pulled. The first start of a fresh install is then the same bytes on every box,
+# and stage 2's watcher has one line to rewrite rather than a policy to invent.
+say "Image"
+# Empty means unpinned: compose falls back to :latest and this script writes the digest it pulled. A
+# value here is either this script's own digest or an operator's deliberate pin, and neither is touched.
+OWN_IMAGE=""
+if [ -f "$ENV_FILE" ]; then
+	OWN_IMAGE="$(sed -n 's/^VESPER_IMAGE=//p' "$ENV_FILE" | tail -n 1)"
+fi
+IMAGE="${OWN_IMAGE:-$IMAGE_DEFAULT}"
+if [ "$DRY" -eq 1 ]; then
+	echo "  would pull $IMAGE and pin its digest in .env"
+else
+	docker pull "$IMAGE" || die "could not pull $IMAGE. If it is the GHCR package, it may be private: make it public on GitHub (Packages, vesper, Package settings)."
+	digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" 2>/dev/null | grep -m 1 '@sha256:' || true)"
+	if [ -n "$digest" ] && [ -z "$OWN_IMAGE" ]; then
+		printf 'VESPER_IMAGE=%s\n' "$digest" >>"$ENV_FILE"
+		echo "  pinned $digest"
+	else
+		echo "  using $IMAGE"
+	fi
+fi
+
+# ---- start -------------------------------------------------------------
+
+if [ "$START" -eq 1 ]; then
+	say "Starting Vesper"
+	if [ "$DRY" -eq 1 ]; then
+		echo "  would run: docker compose up -d (in $INSTALL_DIR)"
+	else
+		(cd "$INSTALL_DIR" && docker compose up -d) || die "docker compose up failed; the log above names why"
+	fi
+fi
+
+# ---- checks ------------------------------------------------------------
+# Health is read from Docker's own view of the container, so this also proves the image's HEALTHCHECK
+# works. The probe is the binary asking itself (there is no curl in a distroless image, and none on the
+# host needed).
+if [ "$START" -eq 1 ]; then
+	say "Checks"
+	if [ "$DRY" -eq 1 ]; then
+		echo "  would wait for the container to report healthy, then print /healthz"
+	else
+		id="$(cd "$INSTALL_DIR" && docker compose ps -q vesper)"
+		state=""
+		for _ in $(seq 1 $((HEALTH_TIMEOUT_S / 2))); do
+			state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null || true)"
+			[ "$state" = "healthy" ] && break
+			[ "$state" = "unhealthy" ] && break
+			sleep 2
+		done
+		printf '  %-34s%s\n' "container health:" "$state"
+		if [ "$state" != "healthy" ]; then
+			(cd "$INSTALL_DIR" && docker compose logs --tail 20 vesper) >&2 || true
+			die "the container did not report healthy within ${HEALTH_TIMEOUT_S} s"
+		fi
+		if command -v curl >/dev/null 2>&1; then
+			printf '  %-34s' "/healthz:"
+			curl -fsS --max-time 5 "http://127.0.0.1:$PORT/healthz" || die "/healthz did not answer on 127.0.0.1:$PORT"
+			echo
+		fi
+	fi
+fi
+
+cat <<NEXT
+
+Next steps
+  1. Make it reachable from the tailnet, from the potato:
+       tailscale serve --bg --https=$PORT http://127.0.0.1:$PORT
+     Then open it from the phone and check it answers.
+  2. Check the voice box can be reached from here (the path stage 1 exists to prove):
+       curl -fsS "\$(sed -n 's/^VESPER_TTS_URL=//p' $ENV_FILE)/health"
+     and, once it answers, one real request:
+       curl -fsS -o /tmp/vesper-probe.mp3 "\$VESPER_TTS_URL/v1/audio/speech" \\
+         -H 'Content-Type: application/json' \\
+         -d '{"model":"kokoro-82m","voice":"af_heart","input":"Vesper is awake."}'
+  3. Fill in the secrets in $ENV_FILE (mode 0600) as the slices that read them arrive.
+NEXT

@@ -17,7 +17,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request cancels its own superseded run. Nothing else does: a push to main may be publishing
+  # the image, and a `workflow_dispatch` on main shares this group, so `!= 'push'` would let a manual run
+  # cancel a publish mid-flight and leave a partial manifest on GHCR (docs/CI.md §3).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GOTOOLCHAIN: local
@@ -116,7 +119,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - run: node --test scripts/*.test.mjs
       - name: shellcheck the deploy scripts
-        run: shellcheck -x voicebox/deploy/install.sh
+        run: shellcheck -x voicebox/deploy/install.sh deploy/install.sh
 
   secrets:
     name: secrets
@@ -130,3 +133,84 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Built for the runner's own architecture and loaded rather than pushed: this job is a test of
+      # the Dockerfile, and the publish job below is the one that produces a manifest.
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: vesper:ci
+          build-args: VERSION=ci
+          cache-from: type=gha,scope=vesper-image
+          cache-to: type=gha,mode=max,scope=vesper-image
+      - name: The image serves the app and reports healthy on loopback
+        run: |
+          set -euo pipefail
+          docker run -d --name vesper --network host vesper:ci
+          trap 'docker rm -f vesper >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:8900/healthz && break
+            sleep 1
+          done
+          # Exactly the two fields, and the build stamp is the one the build was given: a version that
+          # never reached -ldflags looks the same as no image at all.
+          test "$(curl -fsS http://127.0.0.1:8900/healthz | tr -d ' \n')" = '{"status":"ok","version":"ci"}'
+          # The embedded frontend, and not the placeholder's 404.
+          curl -fsS -o /dev/null http://127.0.0.1:8900/
+          # The container's own HEALTHCHECK, which is the only probe available in a distroless image.
+          docker run --rm --network host vesper:ci healthcheck
+          docker logs vesper
+
+  publish:
+    name: publish
+    needs: [go, web, scripts, secrets, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # Never cancel a publish half way: an interrupted push can leave a partial multi-arch manifest on
+    # GHCR. A second push queues behind the first.
+    concurrency:
+      group: docker-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version below counts commits, so the shallow default would give every image the same
+          # wrong number.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version string (r<commit count>.<short sha>)
+        id: vars
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          echo "version=r$(git rev-list --count HEAD).$short_sha" >>"$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ steps.vars.outputs.version }}
+          tags: |
+            ghcr.io/autumnsgrove/vesper:latest
+            ghcr.io/autumnsgrove/vesper:${{ steps.vars.outputs.version }}
+          cache-from: type=gha,scope=vesper-image
+          cache-to: type=gha,mode=max,scope=vesper-image

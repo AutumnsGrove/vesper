@@ -26,8 +26,9 @@ const defaultAddr = "127.0.0.1:8900"
 
 // The commands. serve is the default, because a bare `vesper` is what a systemd unit will run.
 const (
-	commandServe   = "serve"
-	commandVersion = "version"
+	commandServe       = "serve"
+	commandVersion     = "version"
+	commandHealthcheck = "healthcheck"
 )
 
 // invocation is what the arguments asked for, once they have been read.
@@ -58,6 +59,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case commandVersion:
 		fmt.Fprintln(stdout, version.Version)
 		return nil
+	case commandHealthcheck:
+		// The container's HEALTHCHECK: distroless has no shell or curl, so the binary probes itself
+		// (Dockerfile, docs/BUILD.md).
+		return serve.Probe(context.Background(), inv.addr)
 	case commandServe:
 		return serveUntilInterrupted(inv.addr, stderr)
 	default:
@@ -92,11 +97,13 @@ func parseInvocation(args []string, stderr io.Writer) (invocation, error) {
 
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "usage: vesper [serve] [-addr 127.0.0.1:8900]")
+	fmt.Fprintln(w, "       vesper healthcheck [-addr 127.0.0.1:8900]")
 	fmt.Fprintln(w, "       vesper version")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "commands:")
-	fmt.Fprintln(w, "  serve    parse, queue, store and serve (the default)")
-	fmt.Fprintln(w, "  version  print the build stamp and exit")
+	fmt.Fprintln(w, "  serve        parse, queue, store and serve (the default)")
+	fmt.Fprintln(w, "  healthcheck  ask a running Vesper for /healthz; exit non-zero if it does not answer")
+	fmt.Fprintln(w, "  version      print the build stamp and exit")
 }
 
 func serveUntilInterrupted(addr string, stderr io.Writer) error {

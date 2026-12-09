@@ -13,9 +13,11 @@ lists what must never be violated. This file is the working detail those two lea
 | `gofumpt` | 0.12.0 | formatting; `make fmt-check` falls back to `go run` if it is not installed |
 | `staticcheck` | 0.8.2 | `make lint` |
 | `golangci-lint` | 2.15.0 | `make lint`, configured by `.golangci.yml` |
+| Docker | 28 with the compose plugin and buildx | the image, and `deploy/install.sh` on the box |
 
 `staticcheck` and `golangci-lint` must be on `PATH` for `make check`; install both with
-`go install` if they are missing. CI installs them itself, so a local gap only affects you.
+`go install` if they are missing. CI installs them itself, so a local gap only affects you. Docker is
+only needed to build or run the image; nothing in `make check` uses it.
 
 ## 2. The commands
 
@@ -27,6 +29,7 @@ make run            # run from source on 127.0.0.1:8900
 make web            # the frontend alone, into web/build
 make test           # the Go tests under the race detector
 make lint           # staticcheck and golangci-lint
+make docker         # the image for this machine, tagged vesper:local
 make clean          # remove build output, keeping the embed placeholder
 ```
 
@@ -45,7 +48,10 @@ web/               the SvelteKit app; web/embed.go carries the build into the bi
   build/           the built app, gitignored except for .gitkeep
 docs/              this file, standards, testing, CI, install, spikes
 scripts/           repository scripts, each with a test beside it
+deploy/            the installer for the box; the update watcher arrives with stage 2
 voicebox/          the Kokoro service for the Air, a separate process and a separate program
+Dockerfile         the image CI publishes; the box never builds one
+docker-compose.yml  what runs on the potato, pinned by digest through .env
 ```
 
 The dependency rule is inward only: `cmd` may import `internal`, `internal` may import `web`, and `web`
@@ -81,7 +87,35 @@ r<commit count>.<short hash>
 so `bin/vesper version` and `/healthz` name a commit rather than a hand-typed string. A plain
 `go build` says `dev`, which is the honest answer for a binary nobody can place.
 
-## 6. How a slice is worked
+## 6. The image
+
+CI builds `linux/amd64` and `linux/arm64` on a green `main` and publishes both under one manifest at
+`ghcr.io/autumnsgrove/vesper`. The potato pulls a digest; it never compiles (AGENTS.md,
+`docs/INSTALL.md`).
+
+- **Two build stages, none of them emulated.** The frontend build and the Go build both run on
+  `--platform=$BUILDPLATFORM`, because the frontend build is plain JS and Go cross-compiles for the
+target from a variable. Only the small final stage is assembled per architecture, which is what keeps a
+multi-arch build from spending its time under QEMU.
+- **Distroless, and statically linked.** `gcr.io/distroless/static-debian12:nonroot` plus the binary:
+  no shell, no package manager, no libc. `CGO_ENABLED=0` is what makes that possible, so the `nocgo`
+  check and this image are the same invariant.
+- **The health check is the binary.** Distroless has no `curl`, so `HEALTHCHECK` runs
+  `vesper healthcheck`, which asks `127.0.0.1:8900/healthz` and exits non-zero when nothing answers
+  (`internal/serve/probe.go`). The check cannot drift from the endpoint, because it is the same code.
+- **The container shares the host's network.** The process binds loopback and refuses anything else, so
+  a published port would mean binding `0.0.0.0` inside the container. `network_mode: host` keeps the
+  listener on the host's loopback and leaves `tailscale serve` as the only way in.
+- **`.env` never reaches a layer.** `COPY . .` runs in the image build, so `.dockerignore` excludes
+  `.env`, `.env.*`, `data/` and the rest of the local state. A secrets file in a layer is a secrets file
+  in a registry.
+
+`make docker` builds for the machine you are on and tags it `vesper:local`. It is the only build that
+runs without CI, and it says `dev-docker` or the local `r<count>.<sha>` rather than pretending to be a
+release. `docker run --rm vesper:local healthcheck` fails until a server is listening, which is the
+honest answer.
+
+## 7. How a slice is worked
 
 1. Read the slice row in `PLAN.md` and the docs for it. If the plan and the code disagree, the plan wins
    and the code gets fixed in the same change.
@@ -94,7 +128,7 @@ so `bin/vesper version` and `/healthz` name a commit rather than a hand-typed st
 5. Nothing is left uncommitted, and nothing is merged by an agent unless Autumn has said so for that pull
    request.
 
-## 7. Traps this repository has already paid for
+## 8. Traps this repository has already paid for
 
 - `go:embed` needs the directory to exist at compile time, which is why `web/build/.gitkeep` is
   committed. Deleting it breaks the build for everyone who has not run `make web`.
@@ -114,3 +148,13 @@ so `bin/vesper version` and `/healthz` name a commit rather than a hand-typed st
 - A string that looks like a URL is not a request. The outside-addresses guard only looks at attributes,
   `url()`, `@import`, imports and `fetch`, so SvelteKit's own error-message URLs do not fail the build
   and teach everyone to ignore the check.
+- Node 25 stopped shipping `corepack`, so a frontend build that runs `corepack enable` fails with
+  `corepack: not found` inside a current Node image. The image installs `pnpm` by version instead.
+- `docker compose` with `network_mode: host` rejects a `ports:` entry, and Docker Desktop on a Mac does
+  not expose host-mode listeners to macOS. The image is verified in the container's own network (the
+  health check, the served page); testing it from the Mac needs a published port, which this service
+  must not have.
+- `docker compose exec` is `docker exec`: it runs the command directly and ignores the image's
+  `ENTRYPOINT`, and a distroless `PATH` has no `/app`. `docker compose exec vesper healthcheck` therefore
+  fails with exit 127 and reads like a broken container. Spell the path out:
+  `docker compose exec vesper /app/vesper healthcheck`.

@@ -1,0 +1,31 @@
+# What the image build does not get to see.
+#
+# `.env` is the reason this file exists: the build copies the tree, and a real secrets file must never
+# reach a layer, a build cache or a pushed image. Everything else here is either build output that the
+# Dockerfile builds for itself or a local toolchain the image does not need.
+
+.git
+.github
+.env
+.env.*
+data
+bin
+scratch
+HANDOFF.md
+
+# Frontend: installed and built inside the image from web/package.json and web/pnpm-lock.yaml
+web/node_modules
+web/build
+web/.svelte-kit
+
+# The voice box is a separate Python program on a separate machine (PLAN.md, D14)
+voicebox/.venv
+voicebox/**/__pycache__
+voicebox/**/*.pyc
+
+# Docs and spikes are not part of the runtime
+docs
+PLAN.md
+AGENTS.md
+README.md
+LICENSE

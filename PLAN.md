@@ -6,8 +6,9 @@ Vesper turns any medium into clean text, narrates it in a voice you chose, and m
 each word as the audio plays. You read and listen at the same time, which is the thing that makes
 reading possible on a bad attention day.
 
-**Status:** stage 0, the skeleton, is built: one Go binary, the frontend embedded, `/healthz`, a
-`Makefile`, lint and CI. The plan is still the source of truth for **what** and **why**.
+**Status:** stage 1, a way in, is built: CI publishes a multi-arch image, the box pulls it by digest and
+serves it behind `tailscale serve`, and stage 0's skeleton is what runs. The plan is still the source of
+truth for **what** and **why**.
 **Repo:** [github.com/AutumnsGrove/vesper](https://github.com/AutumnsGrove/vesper), public, MIT
 **Port:** 8900, reserved 2026-12-07. Loopback only; `tailscale serve` is the only way in.
 **Box doc:** [homelab/docs/vesper.md](https://github.com/AutumnsGrove/homelab/blob/main/docs/vesper.md)
@@ -478,7 +479,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 |---|---|---|---|
 | X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | done |
 | 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | done |
-| 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | not started |
+| 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | done |
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | not started |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | not started |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | not started |
@@ -624,6 +625,18 @@ never edited to carry direction, because a tag changes both `sha256(text + spec)
 character offset in the document. Direction lives beside the text as a per-sentence annotation that
 a capable driver may use and an incapable one may ignore, exactly like the timings capability. Not
 built, and not in v1.
+
+**D19 — The container shares the host's network, and the install pins a digest.** Settled 2026-12-09,
+with stage 1. The process refuses to bind anything but loopback, and that refusal is in code rather than
+in an install document, so a published port is not available: mapping one would mean the process binding
+`0.0.0.0` inside the container, which is the exact shape of the accident the check exists to prevent. The
+compose file therefore runs with `network_mode: host`, the listener stays on the host's loopback, and
+`tailscale serve` is still the only way in. The image is distroless, so there is no shell and no `curl` to
+probe with: the health check is `vesper healthcheck`, a subcommand that asks `/healthz` and exits
+non-zero when nothing answers, which also means the check cannot drift from the endpoint. And the
+installer pins what it actually pulled, writing the digest into `VESPER_IMAGE` in `.env`, so a first
+start is reproducible and stage 2's watcher has one line to rewrite rather than a policy to invent. CI
+builds for both architectures and the box still never compiles.
 
 ---
 

@@ -8,8 +8,9 @@ highlight over each word as the audio plays, so you can read and listen at the s
 It is a personal tool, not a service. One library, one reader, on a small box in the corner, reachable
 over Tailscale.
 
-**Status:** stage 0, the skeleton. The binary serves a placeholder page and a `/healthz`; the reading
-pane is the next thing built. `PLAN.md` is the source of truth for what and why.
+**Status:** stage 1, a way in. CI publishes the image, the box pulls it by digest, and `tailscale serve`
+is the way in from the tailnet. The binary serves a placeholder page and a `/healthz`; the reading pane
+is the next thing built. `PLAN.md` is the source of truth for what and why.
 
 ## Why
 
@@ -36,6 +37,9 @@ make build     # the frontend, embedded, into bin/vesper
 make run       # 127.0.0.1:8900
 ```
 
+On the box it is a container instead: `deploy/install.sh` pulls the image CI published and starts it on
+`127.0.0.1:8900` behind `tailscale serve` (`docs/INSTALL.md`).
+
 The frontend is a SvelteKit app built with `adapter-static` and carried inside the binary, so there is
 no Node at runtime and no second process. `make check` is the command to remember; `docs/BUILD.md` has
 the rest.
@@ -49,7 +53,10 @@ internal/          the work: text (the canonical string and its spoken sidecar),
 web/               SvelteKit, adapter-static, built into the binary
 docs/              build, standards, testing, CI, install, spikes
 scripts/           repository scripts, each with a test beside it
+deploy/            the installer for the box
 voicebox/          the Kokoro service for the Air, a separate program on a separate machine
+Dockerfile         the image CI publishes; the box never builds one
+docker-compose.yml  what runs on the potato
 PLAN.md            what and why, the intake sheet, the decisions log
 ```
 
