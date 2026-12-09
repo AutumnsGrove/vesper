@@ -158,7 +158,7 @@ func TestAVersionOneDatabaseUpgradesAndKeepsItsRows(t *testing.T) {
 	if len(names) < 2 {
 		t.Skip("there is no second migration to upgrade to")
 	}
-	if err := os.MkdirAll(dir, DirMode); err != nil {
+	if err = os.MkdirAll(dir, DirMode); err != nil {
 		t.Fatal(err)
 	}
 	old, err := sql.Open("sqlite", "file:"+filepath.Join(dir, Name)+"?_pragma=foreign_keys(1)")
@@ -175,7 +175,7 @@ func TestAVersionOneDatabaseUpgradesAndKeepsItsRows(t *testing.T) {
 		`INSERT INTO jobs (id, doc_id, state) VALUES ('j1', 'd1', 'queued')`,
 		`PRAGMA user_version = 1`,
 	} {
-		if _, err := old.ExecContext(ctx, stmt); err != nil {
+		if _, err = old.ExecContext(ctx, stmt); err != nil {
 			t.Fatalf("build the old database: %v", err)
 		}
 	}

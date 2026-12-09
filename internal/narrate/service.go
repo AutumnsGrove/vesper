@@ -148,21 +148,21 @@ func (s *Service) finish(ctx context.Context, job store.Job, err error) {
 	record := context.WithoutCancel(ctx)
 	switch {
 	case err == nil:
-		if err := s.Store.FinishJob(record, job.ID, s.now()); err != nil {
-			s.log().Error("could not finish job", "job", job.ID, "error", err)
+		if recErr := s.Store.FinishJob(record, job.ID, s.now()); recErr != nil {
+			s.log().Error("could not finish job", "job", job.ID, "error", recErr)
 		}
 		s.log().Info("narration finished", "job", job.ID, "doc", job.DocID)
 	case ctx.Err() != nil:
 		s.log().Info("narration interrupted", "job", job.ID)
 	case errors.Is(err, voice.ErrRejected) || errors.Is(err, ErrInvalid) || job.Attempts >= maxAttempts:
-		if err := s.Store.FailJob(record, job.ID, err.Error(), time.Time{}, s.now()); err != nil {
-			s.log().Error("could not record failure", "job", job.ID, "error", err)
+		if recErr := s.Store.FailJob(record, job.ID, err.Error(), time.Time{}, s.now()); recErr != nil {
+			s.log().Error("could not record failure", "job", job.ID, "error", recErr)
 		}
 		s.log().Error("narration failed", "job", job.ID, "doc", job.DocID, "attempts", job.Attempts, "error", err)
 	default:
 		retryAt := s.now().Add(backoff(job.Attempts))
-		if err := s.Store.FailJob(record, job.ID, err.Error(), retryAt, s.now()); err != nil {
-			s.log().Error("could not record retry", "job", job.ID, "error", err)
+		if recErr := s.Store.FailJob(record, job.ID, err.Error(), retryAt, s.now()); recErr != nil {
+			s.log().Error("could not record retry", "job", job.ID, "error", recErr)
 		}
 		s.log().Warn("narration will retry", "job", job.ID, "attempts", job.Attempts, "at", retryAt, "error", err)
 	}
@@ -241,7 +241,7 @@ func (s *Service) render(ctx context.Context, k store.Chunk, spec Spec, segSpec,
 	timing, _ := json.Marshal(words)
 
 	rel := filepath.Join(AudioDir, id[:2], id+".mp3")
-	if err := writeFile(filepath.Join(s.DataDir, rel), res.Audio); err != nil {
+	if err = writeFile(filepath.Join(s.DataDir, rel), res.Audio); err != nil {
 		return err
 	}
 	_, err = s.Store.PutSegment(ctx, store.Segment{
@@ -342,8 +342,8 @@ func (s *Service) Narrate(ctx context.Context, docID string, spec Spec) (store.J
 		return store.Job{}, false, err
 	}
 	if len(chunks) == 0 {
-		if _, err := s.Store.Document(ctx, docID); err != nil {
-			return store.Job{}, false, err
+		if _, docErr := s.Store.Document(ctx, docID); docErr != nil {
+			return store.Job{}, false, docErr
 		}
 		return store.Job{}, false, fmt.Errorf("%w: chapter %d has no text", ErrInvalid, spec.Chapter)
 	}

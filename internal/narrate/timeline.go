@@ -102,7 +102,7 @@ func (s *Service) Timeline(ctx context.Context, docID string, chapterIdx int, sp
 			return Timeline{}, ErrMixedFormats
 		}
 		var timing []Timing
-		if err := json.Unmarshal([]byte(seg.TimingJSON), &timing); err != nil {
+		if err = json.Unmarshal([]byte(seg.TimingJSON), &timing); err != nil {
 			return Timeline{}, fmt.Errorf("segment %s has unreadable timing: %w", seg.ID, err)
 		}
 		for n, w := range timing {

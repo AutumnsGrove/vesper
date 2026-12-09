@@ -432,9 +432,9 @@ func (s *Store) MarkPlayed(ctx context.Context, ids []string, now time.Time) err
 		for _, id := range part {
 			args = append(args, id)
 		}
-		if _, err := s.db.ExecContext(ctx,
-			`UPDATE segments SET play_count = play_count + 1, last_played_at = ? WHERE id IN (?`+strings.Repeat(",?", len(part)-1)+`)`,
-			args...); err != nil {
+		query := `UPDATE segments SET play_count = play_count + 1, last_played_at = ? WHERE id IN (?` + //nolint:gosec // only "?" placeholders are joined in; every value is bound
+			strings.Repeat(",?", len(part)-1) + `)`
+		if _, err := s.db.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("mark segments played: %w", err)
 		}
 	}

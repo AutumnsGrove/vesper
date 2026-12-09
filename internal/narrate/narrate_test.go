@@ -173,7 +173,7 @@ func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
 }
 
 func TestPasteRefusesTextThereIsNothingToRead(t *testing.T) {
-	for _, raw := range []string{"", "   \n\n\t ", " ​"} {
+	for _, raw := range []string{"", "   \n\n\t ", "\u00a0\u200b"} {
 		if _, err := Paste("", raw); !errors.Is(err, ErrEmpty) {
 			t.Errorf("Paste(%q) = %v, want ErrEmpty", raw, err)
 		}
@@ -470,11 +470,11 @@ func TestAMissingRecordingIsReportedNotSynthesisedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(r.dir, seg.AudioPath)); err != nil {
+	if err = os.Remove(filepath.Join(r.dir, seg.AudioPath)); err != nil {
 		t.Fatal(err)
 	}
 	// Nothing cached either: the chapter has to be rebuilt from a segment that is not there.
-	if err := os.RemoveAll(filepath.Join(r.dir, AssemblyDir)); err != nil {
+	if err = os.RemoveAll(filepath.Join(r.dir, AssemblyDir)); err != nil {
 		t.Fatal(err)
 	}
 
