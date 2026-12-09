@@ -280,6 +280,32 @@ check "no pull" not_contains "$SB/calls.log" "compose pull"
 check "pin untouched" test "$(env_pin)" = "$REPO@$D1"
 teardown
 
+echo "snapshot exits 0 but writes nothing, and an earlier run left a snapshot behind"
+setup
+echo "VESPER_IMAGE=$REPO@$D1" >"$INST/.env"
+echo "OLD-DATABASE" >"$INST/data/vesper.db"
+mkdir -p "$INST/data/backups"; echo "STALE-SNAPSHOT" >"$INST/data/backups/pre-update.db"
+FAKE_SNAPSHOT_NOOP=1; export FAKE_SNAPSHOT_NOOP
+run_watcher
+check "result is failed" test "$(result_status)" = "failed"
+check "names the missing snapshot file" contains "$INST/update-signal/result" "wrote nothing"
+check "the stale snapshot was cleared, not trusted" test ! -e "$INST/data/backups/pre-update.db"
+check "the live database is untouched" test "$(cat "$INST/data/vesper.db")" = "OLD-DATABASE"
+check "no pull" not_contains "$SB/calls.log" "compose pull"
+check "pin untouched" test "$(env_pin)" = "$REPO@$D1"
+teardown
+
+echo "a stale snapshot from an earlier run is never restored over the live database"
+setup
+echo "VESPER_IMAGE=$REPO@$D1" >"$INST/.env"
+echo "OLD-DATABASE" >"$INST/data/vesper.db"
+mkdir -p "$INST/data/backups"; echo "STALE-SNAPSHOT" >"$INST/data/backups/pre-update.db"
+FAKE_HEALTH_AFTER_UP=unhealthy; export FAKE_HEALTH_AFTER_UP
+run_watcher
+check "result is failed" test "$(result_status)" = "failed"
+check "the rollback restored this run's snapshot, not the old one" test "$(cat "$INST/data/vesper.db")" = "SNAP"
+teardown
+
 echo "the new version is unhealthy and the rollback never becomes healthy either"
 setup
 echo "VESPER_IMAGE=$REPO@$D1" >"$INST/.env"

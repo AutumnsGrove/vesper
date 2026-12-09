@@ -303,6 +303,11 @@ echo "updating vesper: $(short "$CURRENT") -> $(short "$digest")"
 # stopped app cannot take one (the update may be the fix). A snapshot that fails while both are present
 # stops the update before anything has changed, because half a rollback is worse than a late update.
 if service_running && [ -f "$DB_FILE" ]; then
+	# Delete the previous run's snapshot first. The file is never removed otherwise, so a leftover from
+	# an earlier update would satisfy the check below and then be restored over the live database by a
+	# rollback, turning a missing snapshot into a stale one. After this, the file existing means this run
+	# wrote it.
+	rm -f "$SNAPSHOT_FILE"
 	if timeout 60 docker compose exec -T "$SERVICE" /app/vesper snapshot 2>&1 | tee "$CMD_LOG"; then
 		# The exit status is not the promise: the rollback restores this exact file, so a command that
 		# says it succeeded and wrote somewhere else must stop the update now rather than leave a silent

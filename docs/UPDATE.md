@@ -94,7 +94,10 @@ It skips the step in two cases, on purpose:
   matches Warbler: an unhealthy box can still be updated.
 
 A snapshot that fails while the app *is* running with a database stops the update before anything has
-changed. Half a rollback is worse than a late update.
+changed. Half a rollback is worse than a late update. The watcher also deletes the previous run's
+`data/backups/pre-update.db` before asking for a new one: the file outlives the run, so without that
+deletion a snapshot command that quietly wrote nothing would pass the existence check and a rollback would
+restore an older database over the live one.
 
 `snapshot` is a stage 3 subcommand. Until then the guard is what keeps this honest, and the watcher names
 `data/vesper.db` in one variable at the top of the script for the schema to confirm.
