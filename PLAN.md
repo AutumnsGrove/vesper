@@ -480,7 +480,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | done |
 | 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | done |
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | done |
-| 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | not started |
+| 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | built; the rollback drill is the gate |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | not started |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | not started |
 | 5 | Backups | nightly R2, prune, restore drill | not started |
@@ -637,6 +637,21 @@ non-zero when nothing answers, which also means the check cannot drift from the 
 installer pins what it actually pulled, writing the digest into `VESPER_IMAGE` in `.env`, so a first
 start is reproducible and stage 2's watcher has one line to rewrite rather than a policy to invent. CI
 builds for both architectures and the box still never compiles.
+
+**D20 — The watcher is Warbler's, with the snapshot guarded and the busy wait dropped.** Settled
+2026-12-09, with stage 2. The script is a copy rather than a fresh design because the risky part of an
+update is the order of the steps, and that order has already been drilled once on this box. Three things
+change. The snapshot only happens when there is a database file to snapshot, because stage 2 lands before
+the data layer exists: the guard is the file, not the version of the binary, so the same script is
+correct on both sides of stage 3 and a snapshot that fails while both are present still stops the update
+before anything has changed. The busy wait is gone: Warbler waits for an upload, and Vesper has no
+uploads, keeps its text in the database, and addresses audio by its text (D10), so an interrupted queue
+run costs a re-synthesis that is already paid for. The one real cost of a badly timed restart is a
+chapter rendered through a paid provider (D15), so the operator chooses the moment until the queue gives
+the watcher something to wait on. And the app-side half of the handshake is deliberately not built here:
+the watcher installs, runs, rolls back and writes its result, while the Settings screen and the endpoints
+that write `check` and `requested` arrive with the API in S1, the same slice that first has a request to
+make. Nothing about the app's inability to touch Docker changes in between.
 
 ---
 

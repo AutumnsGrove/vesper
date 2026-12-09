@@ -23,8 +23,8 @@ real thing only in an operator run, and no paid model in a test.
 | Frontend types and lint | `make web-check` | the app compiles, and the copy does not break the rules |
 | Built-output guard | `make web-check` | the app loads nothing from another origin |
 | Image | CI only (Docker on Linux) | the Dockerfile builds, the embedded frontend is served, and the container's own `HEALTHCHECK` passes |
-| Script tests | `make scripts` | the guards themselves fail when they should |
-| Live checks | by hand, on the box | the real voice box, a real provider, a real epub |
+| Script tests | `make scripts`, `make watcher-test` | the guards themselves fail when they should, and every path of the update watcher writes the result it promises |
+| Live checks | by hand, on the box | the real voice box, a real provider, a real epub, the rollback drill |
 
 Everything in the first five runs on a clean clone with no account, no key and no network beyond the
 package registries. That is the line: if it needs a credential, it is a live check. The image is the
@@ -70,7 +70,9 @@ down in `docs/` rather than asserted in CI:
 - OpenRouter's catalogue still advertises `timestamp_granularities` and still returns words for the
   models that claim it (the shootout);
 - a real chapter, not a paragraph: timings start at zero, are monotonic, and cover the audio. Short
-  inputs hid a chunk-offset bug once, which is why the chapter is the unit.
+  inputs hid a chunk-offset bug once, which is why the chapter is the unit;
+- the rollback drill: a deliberately broken image, rolled back to the previous digest, with a `result`
+  written (`docs/UPDATE.md` §6).
 
 When one of these changes, it is a decision in `PLAN.md`, not a quiet edit to a test.
 

@@ -9,7 +9,7 @@ CI runs the same steps so a red run names the same thing a local run names.
 |---|---|---|
 | `go` | gofumpt check, `go vet`, `staticcheck`, `golangci-lint`, `go test -race`, cgo-off build, no-cgo dependency check | formatting drift, real bugs, a dependency that would break the single static binary |
 | `web` | placeholder and tracked-output check, `pnpm install --frozen-lockfile`, `svelte-check`, ESLint, Prettier check, build, outside-addresses guard | a type error, a lockfile that disagrees with `package.json`, a font or script from another origin, a committed `web/build` |
-| `scripts` | `node --test scripts/*.test.mjs` | a guard that has stopped guarding |
+| `scripts` | `node --test scripts/*.test.mjs`, `shellcheck -x` over the deploy scripts, `bash deploy/watcher/test.sh` | a guard that has stopped guarding, a shell script that breaks on an unquoted word, an update path that no longer writes a result |
 | `secrets` | gitleaks over the history | a key pasted into a commit, in a public repository |
 | `image` | build the image for the runner, run it on loopback, curl `/healthz` and `/`, run its own `HEALTHCHECK` | a Dockerfile that does not build, an embedded frontend that did not make it in, a health check that cannot pass |
 
@@ -23,6 +23,12 @@ The `image` job builds for the runner's own architecture and loads it rather tha
 test of the Dockerfile and nothing else. It asserts `/healthz` is exactly two fields with the version the
 build was given, that `/` is the built app, and that the image's own `HEALTHCHECK` succeeds. A
 Dockerfile that only breaks on `main` would break the box, which is what this job exists to prevent.
+
+The `scripts` job is also the one that tests `deploy/watcher/update.sh`, because the watcher is a shell
+program rather than Go. Its tests run against fake `docker`, `curl`, `timeout` and `sleep` commands first
+on the `PATH`, so every branch (pull failure, unhealthy start, a refused request, a malformed digest, a
+snapshot that will not take, two runs at once) is exercised without a registry, a container or money. On
+the Linux runner the `flock` test runs; on a Mac it is skipped, because `flock` is not there.
 
 ## 2. Review, not just tests
 
@@ -54,8 +60,10 @@ never compiles (AGENTS.md).
 
 These arrive with the slices that need them, not before:
 
-- **The rollback drill** (stage 2): a deliberately broken image published manually, and a test that the
-  update watcher rolls back to the previous digest.
+- **The rollback drill** (stage 2): a deliberately broken image published by hand, and a check that the
+  update watcher rolls back to the previous digest with a result written. It is a runbook in
+  `docs/UPDATE.md` §6 rather than a CI job, because it needs the real box and a real registry. CI's part
+  is the watcher's own tests, above.
 - **Nightly backup verification** (stage 5): a restore into an empty directory, compared against counts.
 - **Coverage floors.** There is a test-first rule instead. A percentage on a skeleton measures the
   skeleton.

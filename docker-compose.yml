@@ -1,8 +1,9 @@
 # Vesper on the potato. This file sits at the repository root because it is the install: `deploy/install.sh`
 # clones the repository to ~/Vesper, writes ~/Vesper/.env, and runs `docker compose up -d` here.
 #
-# The image is pinned by digest through VESPER_IMAGE in .env, which the host update watcher rewrites
-# (stage 2). Unset, it falls back to the floating :latest tag, which is fine for a first start.
+# The image is pinned by digest through VESPER_IMAGE in .env, which the host update watcher rewrites when
+# it moves to a new digest (docs/UPDATE.md). Unset, it falls back to the floating :latest tag, which is
+# fine for a first start.
 #
 # The process listens on 127.0.0.1:8900 and refuses any other address at startup (cmd/vesper, checkLoopback).
 # That is why the container joins the host's network instead of being port-mapped: publishing a port would

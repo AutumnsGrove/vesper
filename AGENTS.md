@@ -10,7 +10,7 @@ disagree, `PLAN.md` wins and this file gets corrected in the same commit.
 2. This file
 3. `homelab/docs/project-start.md` in the homelab repo, for the house shape
 4. `docs/BUILD.md` (the tree and the toolchain), then `docs/STANDARDS.md`, `docs/TESTING.md`,
-   `docs/CI.md` and `docs/INSTALL.md`
+   `docs/CI.md`, `docs/INSTALL.md` and `docs/UPDATE.md`
 
 ## The invariants
 
