@@ -142,3 +142,60 @@ func openInternal(t *testing.T) *Store {
 	t.Cleanup(func() { _ = s.Close() })
 	return s
 }
+
+// A database on the box ran 0001 long ago and holds documents. Opening it with a build that has 0002 has to
+// add the columns and lose nothing, which is the only way to learn that a migration is safe short of running
+// it on the box.
+func TestAVersionOneDatabaseUpgradesAndKeepsItsRows(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "data")
+
+	// Make the database as the previous release left it: only 0001 applied, one document, one job.
+	names, err := migrationNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) < 2 {
+		t.Skip("there is no second migration to upgrade to")
+	}
+	if err := os.MkdirAll(dir, DirMode); err != nil {
+		t.Fatal(err)
+	}
+	old, err := sql.Open("sqlite", "file:"+filepath.Join(dir, Name)+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := migrations.ReadFile("migrations/" + names[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		string(first),
+		`INSERT INTO docs (id, source_kind, text, text_hash, word_count, created_at) VALUES ('d1', 'paste', 'Hi.', 'h', 1, '2026-12-09T00:00:00.000Z')`,
+		`INSERT INTO jobs (id, doc_id, state) VALUES ('j1', 'd1', 'queued')`,
+		`PRAGMA user_version = 1`,
+	} {
+		if _, err := old.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("build the old database: %v", err)
+		}
+	}
+	_ = old.Close()
+
+	s, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatalf("open the old database: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+
+	if applied, known, _ := s.SchemaVersion(ctx); applied != known {
+		t.Errorf("schema version %d of %d after the upgrade", applied, known)
+	}
+	doc, err := s.Document(ctx, "d1")
+	if err != nil || doc.Text != "Hi." {
+		t.Errorf("document after the upgrade = %+v, %v", doc, err)
+	}
+	job, err := s.Job(ctx, "j1")
+	if err != nil || job.State != JobQueued || job.SpecJSON != "" || job.Total != 0 {
+		t.Errorf("job after the upgrade = %+v, %v; want the old row with the new columns defaulted", job, err)
+	}
+}
