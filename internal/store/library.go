@@ -440,3 +440,33 @@ func (s *Store) MarkPlayed(ctx context.Context, ids []string, now time.Time) err
 	}
 	return nil
 }
+
+// AssembliesOf lists a chapter's cached files, newest first, so the caller can keep a few and drop the rest.
+func (s *Store) AssembliesOf(ctx context.Context, chapterID string) ([]Assembly, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT chapter_id, spec_set_hash, path, bytes FROM assemblies WHERE chapter_id = ? ORDER BY built_at DESC, spec_set_hash`,
+		chapterID)
+	if err != nil {
+		return nil, fmt.Errorf("list assemblies of %s: %w", chapterID, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Assembly
+	for rows.Next() {
+		var a Assembly
+		if err := rows.Scan(&a.ChapterID, &a.Hash, &a.Path, &a.Bytes); err != nil {
+			return nil, fmt.Errorf("read assembly row: %w", err)
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// DeleteAssembly forgets one cached file's row. The file is the caller's to remove, after it has checked that
+// no other row points at it.
+func (s *Store) DeleteAssembly(ctx context.Context, chapterID, hash string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM assemblies WHERE chapter_id = ? AND spec_set_hash = ?`, chapterID, hash); err != nil {
+		return fmt.Errorf("forget assembly %s: %w", hash, err)
+	}
+	return nil
+}
