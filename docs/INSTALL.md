@@ -57,6 +57,14 @@ that moved the box from `r50.0969b91` to `r61.e057aeb` (`sha256:8105cdbd…`) wi
 `systemctl start`, 10 s of it the pull, which is what the handshake looks like when nothing is wrong.
 `docs/UPDATE.md` §6 has the rollback drill that ran straight afterwards.
 
+Stage 3 was the first update that created anything: the watcher moved the box from `r61.e057aeb` to
+`r74.2a5b5ce` (`sha256:9798e60c…`), the server migrated `~/Vesper/data/vesper.db` to schema 1 on open,
+and `doctor` named all five checks as `ok`. The snapshot path that a rollback depends on was then
+checked by hand, once, on the box: `vesper snapshot` wrote `data/backups/pre-update.db` (120.0 KiB), the
+container was stopped, the file copied over `data/vesper.db`, the container started, and it came back
+healthy with `doctor` still green. That is the only exercise this path has had with a database in it;
+the drill in `docs/UPDATE.md` §6 was run before a database existed, so it skipped the step.
+
 ## 3. The voice box, from the box
 
 This was the one path verified by hand in both directions separately and never end to end. It works,
@@ -103,10 +111,11 @@ VESPER_TTS_KEY=
 VESPER_TOKEN_<CONSUMER>=
 ```
 
-Nothing reads them yet: the voice chain arrives with S4 and `doctor` with stage 3, and each slice adds
-the variable to `docker-compose.yml` in the same commit that first reads it, so the container holds
-exactly what the binary uses. `doctor` reports each entry as `present`, `empty` or `missing` and never a
-value.
+Nothing reads them yet: the voice chain arrives with S4, and each slice adds the variable to
+`docker-compose.yml` in the same commit that first reads it, so the container holds exactly what the
+binary uses. `doctor` reports each entry as `present`, `empty` or `missing`, and never a value: a
+variable that is absent says `missing (not used yet)`, which is not a failure while nothing reads it,
+and a blank line says `empty` and is a warning, because someone wrote the name and left it empty.
 
 ## 5. Updating
 
