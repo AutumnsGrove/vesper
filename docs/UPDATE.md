@@ -146,6 +146,29 @@ health is `healthy` again; and `/healthz` reports the version that was running b
 `AND rollback`, the drill failed: the previous image was put back and did not become healthy either, so
 read `docker compose logs` and fix the watcher before going on.
 
+**Last drilled:** 2026-12-09, on the potato, as the gate for stage 2. It ran from
+`r61.e057aeb` (`sha256:8105cdbd…`) against a broken arm64 image (`sha256:f3e04fd0…`, `:broken-test`) whose
+only change was the `CMD` above. What happened, in order, from the journal (times UTC; the box's journal
+prints them in local time):
+
+| Time | What |
+|---|---|
+| 20:06:03 | `vesper-update.service` starts |
+| 20:06:13 | the broken image is pulled (7 s) |
+| 20:06:23 | the new container starts; it logs `listening addr=127.0.0.1:8999`, health `starting` |
+| 20:07:36 | health flips to `unhealthy` 73 s later: a 10 s start period with its first probe counted as a failure, then two more 30 s apart, which is about 70 s, plus the watcher's 3 s poll |
+| 20:07:38 | the watcher recreates the previous image |
+| 20:07:45 | the previous container is healthy (7 s) and `result` is written |
+
+End to end the failed update took 102 s, and the box was serving `r61.e057aeb` again by 20:07:45. `result`
+was `failed` with *the new version started but never reported healthy (status: unhealthy)* and the broken
+digest as its target; `VESPER_IMAGE` was back on `sha256:8105cdbd…`; the snapshot step was skipped
+because there is no database yet, which is the guard doing its job. The `:broken-test` tag was deleted
+afterwards and `.env` restored from the copy.
+
+The first real update earlier the same day, `c4de9f0b…` to `8105cdbd6e40`, took 24 s from
+`systemctl start` to `result: ok`, 10 s of it the pull.
+
 **Clean up.**
 
 ```bash
