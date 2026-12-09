@@ -102,7 +102,7 @@ app never updates itself, and this section will be rewritten with the commands t
 cd ~/Vesper
 docker compose ps                    # is it up, and what does health say
 docker compose logs --tail 50 vesper
-docker compose exec vesper healthcheck   # the same probe the image's HEALTHCHECK runs
+docker compose exec vesper /app/vesper healthcheck   # the same probe the image's HEALTHCHECK runs
 ```
 
 - **It exits immediately with "address ... is not loopback"**: something passed a non-loopback address.

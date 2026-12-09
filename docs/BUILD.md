@@ -154,3 +154,7 @@ honest answer.
   not expose host-mode listeners to macOS. The image is verified in the container's own network (the
   health check, the served page); testing it from the Mac needs a published port, which this service
   must not have.
+- `docker compose exec` is `docker exec`: it runs the command directly and ignores the image's
+  `ENTRYPOINT`, and a distroless `PATH` has no `/app`. `docker compose exec vesper healthcheck` therefore
+  fails with exit 127 and reads like a broken container. Spell the path out:
+  `docker compose exec vesper /app/vesper healthcheck`.

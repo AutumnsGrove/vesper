@@ -17,9 +17,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A pull request cancels its own superseded run. A push to main does not: it may be publishing the
-  # image, and a cancelled multi-arch push can leave a partial manifest on GHCR (docs/CI.md §3).
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # A pull request cancels its own superseded run. Nothing else does: a push to main may be publishing
+  # the image, and a `workflow_dispatch` on main shares this group, so `!= 'push'` would let a manual run
+  # cancel a publish mid-flight and leave a partial manifest on GHCR (docs/CI.md §3).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GOTOOLCHAIN: local
@@ -194,7 +195,6 @@ jobs:
         id: vars
         run: |
           short_sha="${GITHUB_SHA::7}"
-          echo "short_sha=$short_sha" >>"$GITHUB_OUTPUT"
           echo "version=r$(git rev-list --count HEAD).$short_sha" >>"$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -211,6 +211,6 @@ jobs:
           build-args: VERSION=${{ steps.vars.outputs.version }}
           tags: |
             ghcr.io/autumnsgrove/vesper:latest
-            ghcr.io/autumnsgrove/vesper:${{ steps.vars.outputs.short_sha }}
+            ghcr.io/autumnsgrove/vesper:${{ steps.vars.outputs.version }}
           cache-from: type=gha,scope=vesper-image
           cache-to: type=gha,mode=max,scope=vesper-image
