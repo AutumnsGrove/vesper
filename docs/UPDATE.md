@@ -156,7 +156,7 @@ prints them in local time):
 | 20:06:03 | `vesper-update.service` starts |
 | 20:06:13 | the broken image is pulled (7 s) |
 | 20:06:23 | the new container starts; it logs `listening addr=127.0.0.1:8999`, health `starting` |
-| 20:07:36 | health flips to `unhealthy`, 73 s later, which is the image's own start period of 10 s plus three 30 s retries |
+| 20:07:36 | health flips to `unhealthy` 73 s later: a 10 s start period with its first probe counted as a failure, then two more 30 s apart, which is about 70 s, plus the watcher's 3 s poll |
 | 20:07:38 | the watcher recreates the previous image |
 | 20:07:45 | the previous container is healthy (7 s) and `result` is written |
 
