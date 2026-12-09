@@ -197,6 +197,12 @@ func fit(s string, sentence Span) []Span {
 	var out []Span
 	cur := Span{Start: sentence.Start, End: sentence.Start}
 	for _, clause := range clauses(s, sentence) {
+		// Clause spans tile the sentence, so the one after a comma begins at the space that follows it. Trimmed
+		// here, or a cut at that comma appends a chunk whose text begins with a space.
+		clause = trim(s, clause)
+		if clause.End <= clause.Start {
+			continue
+		}
 		if cur.End > cur.Start && !within(s, Span{cur.Start, clause.End}) {
 			out = append(out, cur)
 			cur = Span{Start: clause.Start, End: clause.Start}
@@ -229,8 +235,10 @@ func clauses(s string, sentence Span) []Span {
 	return append(out, Span{start, sentence.End})
 }
 
-// hardSplit is the last resort: cut at spaces, and where a single word is longer than the byte bound, at a
-// rune boundary. The last piece is returned unfinished, so the caller can go on appending to it.
+// hardSplit is the last resort: cut between words, and where a single word is longer than the byte bound, at a
+// rune boundary. Any whitespace separates words, as it does for strings.Fields in within: the canonical text
+// has only spaces and blank lines, but the bound Split promises is the function's own. The last piece is
+// returned unfinished, so the caller can go on appending to it.
 func hardSplit(s string, span Span) []Span {
 	var out []Span
 	start := span.Start
@@ -244,12 +252,13 @@ func hardSplit(s string, span Span) []Span {
 		words := 0
 		for i := start; i < span.End; {
 			j := i
-			for j < span.End && s[j] == ' ' {
-				j++
+			for w := spaceWidth(s, j, span.End); w > 0; w = spaceWidth(s, j, span.End) {
+				j += w
 			}
 			wordEnd := j
-			for wordEnd < span.End && s[wordEnd] != ' ' {
-				wordEnd++
+			for wordEnd < span.End && spaceWidth(s, wordEnd, span.End) == 0 {
+				_, size := utf8.DecodeRuneInString(s[wordEnd:span.End])
+				wordEnd += size
 			}
 			if wordEnd-start > MaxBytes || words+1 > MaxWords {
 				break
@@ -267,13 +276,26 @@ func hardSplit(s string, span Span) []Span {
 		}
 		out = append(out, trim(s, Span{start, cut}))
 		start = cut
-		for start < span.End && s[start] == ' ' {
-			start++
+		for w := spaceWidth(s, start, span.End); w > 0; w = spaceWidth(s, start, span.End) {
+			start += w
 		}
 		if start >= span.End {
 			return out
 		}
 	}
+}
+
+// spaceWidth is the width of the whitespace rune at i, or zero when there is no rune there or it is not
+// whitespace.
+func spaceWidth(s string, i, end int) int {
+	if i >= end {
+		return 0
+	}
+	r, size := utf8.DecodeRuneInString(s[i:end])
+	if !unicode.IsSpace(r) {
+		return 0
+	}
+	return size
 }
 
 func within(s string, span Span) bool {

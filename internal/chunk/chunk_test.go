@@ -132,6 +132,41 @@ func TestALongSentenceIsCutAtItsClauses(t *testing.T) {
 	}
 }
 
+func TestACutAtAClauseCarriesNoSpaceIntoTheChunk(t *testing.T) {
+	// Clause spans tile a sentence, so the clause after a comma starts at the space that follows it. A cut
+	// there must not take the space with it: a chunk's text is what SegmentID hashes, so the same words would
+	// be a different segment from the ones at the start of a chunk.
+	clause := "the quick brown fox jumped over the lazy old dog,"
+	s := strings.Repeat(clause+" ", 9) + "and then it slept."
+
+	spans := Split(s)
+	if len(spans) < 2 {
+		t.Fatalf("a %d-word sentence came back as %d chunk(s)", len(strings.Fields(s)), len(spans))
+	}
+	for _, chunk := range pieces(s, spans) {
+		if first, _ := utf8.DecodeRuneInString(chunk); unicode.IsSpace(first) {
+			t.Errorf("chunk starts on whitespace: %q", chunk)
+		}
+		if last, _ := utf8.DecodeLastRuneInString(chunk); unicode.IsSpace(last) {
+			t.Errorf("chunk ends on whitespace: %q", chunk)
+		}
+	}
+}
+
+func TestWordsOnSeparateLinesAreStillCut(t *testing.T) {
+	// A single newline is whitespace like any other, and the word count is the one strings.Fields makes.
+	// Cutting only at spaces would answer a hundred words on a hundred lines with one over-bound chunk.
+	s := strings.Repeat("word\n", 100) + "end."
+	for _, chunk := range pieces(s, Split(s)) {
+		if n := len(strings.Fields(chunk)); n > MaxWords {
+			t.Errorf("chunk has %d words, want at most %d: %q", n, MaxWords, chunk)
+		}
+		if len(chunk) > MaxBytes {
+			t.Errorf("chunk is %d bytes, want at most %d", len(chunk), MaxBytes)
+		}
+	}
+}
+
 func TestAClauselessSentenceIsCutAtWords(t *testing.T) {
 	s := strings.TrimSpace(strings.Repeat("word ", 130)) + "."
 	spans := Split(s)
