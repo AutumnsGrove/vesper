@@ -55,7 +55,9 @@ This was the one path verified by hand in both directions separately and never e
 and it was measured on the potato on 2026-12-09: a 103-character sentence came back as 89,088 bytes of
 MPEG-2 Layer III, exactly 232 frames at 384 bytes, which at 24 kHz mono and 128 kbps is **5.568 s of
 audio** synthesised in **1.6 s** inside a **1.9 s round trip** (RTF about 0.29).
-`/v1/audio/speech/timed` returned the same 5.568 s with 17 word timings that slice the input exactly.
+`/v1/audio/speech/timed`, same sentence, returned `duration_s` 5.568 and `speak_ms` 1597 with 17 word
+timings that slice the input exactly. (An earlier probe of a four-word sentence is what produced
+1.896 s and 387 ms; those numbers belong to that sentence, not this one.)
 From the potato, with `VESPER_TTS_URL` in `~/Vesper/.env`:
 
 ```bash
