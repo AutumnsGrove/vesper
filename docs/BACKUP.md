@@ -123,7 +123,7 @@ The database is the only thing that needs a procedure. Audio needs none: a missi
 ```bash
 cd ~/Vesper
 sudo systemctl stop vesper-backup.timer            # keep a restore from racing a backup
-rclone copy r2vesper:vesper-backups/db/vesper-2026-12-09.db /tmp/vesper.db   # the file must be named vesper.db
+rclone copyto r2vesper:vesper-backups/db/vesper-2026-12-09.db /tmp/vesper.db  # copyto renames; copy does not
 rclone copyto r2vesper:vesper-backups/audio data/audio                       # only if you want the working set warm
 docker compose stop vesper
 cp data/vesper.db data/vesper.db.before-restore    # keep the broken one until the new one is proven
