@@ -24,6 +24,10 @@ __pycache__/
 .env.local
 secrets.json
 
+# The update watcher's handshake with the running app: box state, never source
+/update-signal/
+/.update-watcher.lock
+
 # Editors and OS
 .DS_Store
 .idea/
