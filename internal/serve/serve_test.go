@@ -143,7 +143,7 @@ func TestAnUnbuiltTreeIsNotFound(t *testing.T) {
 func TestNilStaticFallsBackToTheEmbeddedBuild(t *testing.T) {
 	// The default is the binary's own copy, which on a fresh clone holds only .gitkeep. The contract is
 	// only that a request works without a panic, because embedding is a build concern, not a routing one.
-	rec := get(t, New(Options{Version: testStamp}), "/")
+	rec := getAs(t, New(Options{Version: testStamp}), "/", testLogin)
 
 	if rec.Code != http.StatusNotFound && rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 404 (nothing built) or 200 (built)", rec.Code)

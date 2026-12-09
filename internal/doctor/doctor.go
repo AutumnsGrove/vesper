@@ -60,6 +60,9 @@ type Options struct {
 // measured 189 GB free, so this is a warning line rather than a planned limit.
 const defaultMinFree = 2 << 30 // 2 GiB
 
+// voiceBoxVar is the address list of the voice boxes (docs/INSTALL.md), the first config the binary reads.
+const voiceBoxVar = "VESPER_TTS_URL"
+
 // secretVars are the names doctor reports presence for, in the order they appear. A value is never printed.
 var secretVars = []string{
 	"VESPER_TTS_URL",
@@ -267,6 +270,15 @@ func checkConfig(env map[string]string) Check {
 	for _, name := range names {
 		value, ok := env[name]
 		switch {
+		case !ok && name == voiceBoxVar:
+			// The one variable something reads today. Without it the library still opens and reads, but nothing
+			// can be narrated, which is worth a warning and not a failure: the box may be read-only on purpose.
+			parts = append(parts, name+" missing (no voice box, so nothing can be narrated)")
+			if status == OK {
+				status = Warn
+			}
+		case !ok && name == "VESPER_TTS_KEY":
+			parts = append(parts, name+" missing (optional: no key is sent to the voice boxes)")
 		case !ok:
 			parts = append(parts, name+" missing (not used yet)")
 		case strings.TrimSpace(value) == "":

@@ -1,0 +1,643 @@
+package serve
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/AutumnsGrove/vesper/internal/narrate"
+	"github.com/AutumnsGrove/vesper/internal/store"
+	"github.com/AutumnsGrove/vesper/internal/voice"
+)
+
+// The request bounds (PLAN.md, intake). A document is the one request that carries a book's worth of text, so
+// it gets room for MaxText once JSON has escaped it; everything else is a few short fields.
+const (
+	maxSmallBody    = 64 << 10
+	maxDocumentBody = 2 * narrate.MaxText
+	defaultPage     = 50
+	maxPage         = 100
+)
+
+var (
+	voiceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+	modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_./:-]{0,95}$`)
+	hexID     = regexp.MustCompile(`^[0-9a-f]{16,64}$`)
+)
+
+// Catalogue is the voice chain as the API sees it: what it can serve and what voices it has.
+type Catalogue interface {
+	Catalogue() []voice.Model
+	Voices(ctx context.Context, model string) ([]string, error)
+}
+
+// API is what the /api/v1 handlers need. It is plain values and interfaces, so a test builds the world it
+// wants with a temporary database and a fake voice and no listener.
+type API struct {
+	Store   *store.Store
+	Narrate *narrate.Service
+	Voices  Catalogue
+	Logger  *slog.Logger
+	// Now is a seam for tests. Nil is the clock.
+	Now func() time.Time
+}
+
+func (a *API) now() time.Time {
+	if a.Now != nil {
+		return a.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (a *API) log() *slog.Logger {
+	if a.Logger != nil {
+		return a.Logger
+	}
+	return slog.New(slog.DiscardHandler)
+}
+
+// register adds the v1 routes. Method-qualified patterns make the mux answer 405 with an Allow header for a
+// right path and a wrong method, which is the honest answer and costs nothing to write.
+func (a *API) register(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/documents", a.createDocument)
+	mux.HandleFunc("GET /api/v1/documents", a.listDocuments)
+	mux.HandleFunc("GET /api/v1/documents/{id}", a.getDocument)
+	mux.HandleFunc("DELETE /api/v1/documents/{id}", a.deleteDocument)
+	mux.HandleFunc("POST /api/v1/documents/{id}/narrate", a.narrate)
+	mux.HandleFunc("GET /api/v1/documents/{id}/timeline", a.timeline)
+	mux.HandleFunc("PUT /api/v1/documents/{id}/progress", a.putProgress)
+	mux.HandleFunc("GET /api/v1/jobs/{id}", a.getJob)
+	mux.HandleFunc("GET /api/v1/voices", a.voices)
+	mux.HandleFunc("GET /api/v1/segments/{id}", a.getSegment)
+	mux.HandleFunc("GET /audio/assembly/{hash}", a.assemblyAudio)
+	mux.HandleFunc("GET /audio/segment/{id}", a.segmentAudio)
+	// What is left over under /api/ is either a real path with the wrong method, which is a 405 that says what
+	// is allowed, or a path that is not there, which is a JSON 404. Left to the mux, this catch-all would turn
+	// every wrong method into a "no such endpoint", and the player's own fallback would answer in HTML.
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		var allowed []string
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
+			probe := r.Clone(r.Context())
+			probe.Method = method
+			if _, pattern := mux.Handler(probe); pattern != "/api/" && pattern != "/" && pattern != "" {
+				allowed = append(allowed, method)
+			}
+		}
+		if len(allowed) > 0 {
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			writeError(w, http.StatusMethodNotAllowed, "this endpoint does not take "+r.Method+"; it takes "+strings.Join(allowed, ", "))
+			return
+		}
+		writeError(w, http.StatusNotFound, "there is no such endpoint: "+r.URL.Path)
+	})
+}
+
+// ---- JSON plumbing --------------------------------------------------------------------------------------
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// decode reads one JSON object from the body, bounded, strict about unknown fields, and with nothing after
+// it. It writes the error response itself and reports whether the caller should go on.
+func decode(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		var tooBig *http.MaxBytesError
+		switch {
+		case errors.As(err, &tooBig):
+			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the request is larger than %d KiB; send less at a time", limit>>10))
+		case errors.Is(err, io.EOF):
+			writeError(w, http.StatusBadRequest, "the request has no body; send a JSON object")
+		default:
+			writeError(w, http.StatusBadRequest, "the request is not the JSON this endpoint takes: "+err.Error())
+		}
+		return false
+	}
+	if dec.More() {
+		writeError(w, http.StatusBadRequest, "the request has more than one JSON value; send exactly one object")
+		return false
+	}
+	return true
+}
+
+// fail maps an error to the response a client can act on. Anything unexpected is a 500 that says only that,
+// with the detail in the log: an internal error's text is for the operator, not for whoever is asking.
+func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
+	case errors.Is(err, narrate.ErrEmpty):
+		writeError(w, http.StatusBadRequest, "there is no text to read once it is cleaned up; paste some words")
+	case errors.Is(err, narrate.ErrTooLong):
+		writeError(w, http.StatusRequestEntityTooLarge, err.Error()+"; split it into parts")
+	case errors.Is(err, narrate.ErrInvalid):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, narrate.ErrMixedFormats):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, narrate.ErrAudioMissing), errors.Is(err, voice.ErrNoVoice):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	case r.Context().Err() != nil:
+		// The client went away. There is nobody to tell.
+	default:
+		a.log().Error("request failed", "method", r.Method, "path", r.URL.Path, "login", Identity(r.Context()), "error", err)
+		writeError(w, http.StatusInternalServerError, "something went wrong on the box; the log has the detail")
+	}
+}
+
+func stamp(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return store.Stamp(t)
+}
+
+// ---- documents ------------------------------------------------------------------------------------------
+
+type chapterJSON struct {
+	Idx   int    `json:"idx"`
+	Title string `json:"title"`
+	Level int    `json:"level"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+}
+
+type progressJSON struct {
+	Chunk     int    `json:"chunk"`
+	Word      int    `json:"word"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type documentJSON struct {
+	ID        string        `json:"id"`
+	Title     string        `json:"title"`
+	Source    string        `json:"source"`
+	WordCount int           `json:"word_count"`
+	Chunks    int           `json:"chunks"`
+	CreatedAt string        `json:"created_at"`
+	Chapters  []chapterJSON `json:"chapters"`
+	Progress  *progressJSON `json:"progress"`
+	// Text is the canonical text every offset in the API points into, as UTF-8 bytes. A browser indexes
+	// strings in UTF-16 code units, so a client converts once per document, not once per word.
+	Text string `json:"text"`
+}
+
+func (a *API) document(ctx context.Context, id string) (documentJSON, error) {
+	d, err := a.Store.Document(ctx, id)
+	if err != nil {
+		return documentJSON{}, err
+	}
+	chapters, err := a.Store.Chapters(ctx, id)
+	if err != nil {
+		return documentJSON{}, err
+	}
+	foot, err := a.Store.Footprint(ctx, id)
+	if err != nil {
+		return documentJSON{}, err
+	}
+	out := documentJSON{
+		ID: d.ID, Title: d.Title, Source: d.SourceKind, WordCount: d.WordCount, Chunks: foot.Chunks,
+		CreatedAt: stamp(d.CreatedAt), Text: d.Text, Chapters: make([]chapterJSON, 0, len(chapters)),
+	}
+	for _, c := range chapters {
+		out.Chapters = append(out.Chapters, chapterJSON{Idx: c.Idx, Title: c.Title, Level: c.Level, Start: c.Start, End: c.End})
+	}
+	switch p, err := a.Store.Position(ctx, id); {
+	case err == nil:
+		out.Progress = &progressJSON{Chunk: p.ChunkIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
+	case !errors.Is(err, store.ErrNotFound):
+		return documentJSON{}, err
+	}
+	return out, nil
+}
+
+func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Title string `json:"title"`
+		Text  string `json:"text"`
+		URL   string `json:"url"`
+	}
+	if !decode(w, r, maxDocumentBody, &in) {
+		return
+	}
+	if in.URL != "" {
+		writeError(w, http.StatusNotImplemented, "saving a link arrives with the ingest slice; paste the text for now")
+		return
+	}
+	nd, err := narrate.Paste(in.Title, in.Text)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	id, created, err := a.Store.AddDocument(r.Context(), nd, a.now())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	doc, err := a.document(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	w.Header().Set("Location", "/api/v1/documents/"+id)
+	writeJSON(w, status, doc)
+}
+
+func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
+	limit := defaultPage
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > maxPage {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("limit must be a number from 1 to %d", maxPage))
+			return
+		}
+		limit = n
+	}
+	var afterTime time.Time
+	afterID := ""
+	if raw := r.URL.Query().Get("cursor"); raw != "" {
+		decoded, err := base64.RawURLEncoding.DecodeString(raw)
+		stampText, id, found := strings.Cut(string(decoded), "|")
+		if err != nil || !found || id == "" {
+			writeError(w, http.StatusBadRequest, "that cursor is not one this server gave out; start again without it")
+			return
+		}
+		at, err := time.Parse("2006-01-02T15:04:05.000Z", stampText)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "that cursor is not one this server gave out; start again without it")
+			return
+		}
+		afterTime, afterID = at, id
+	}
+
+	// One more than asked for tells us whether there is a next page without a second query.
+	rows, err := a.Store.Documents(r.Context(), limit+1, afterTime, afterID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	next := ""
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[len(rows)-1]
+		next = base64.RawURLEncoding.EncodeToString([]byte(store.Stamp(last.CreatedAt) + "|" + last.ID))
+	}
+	type item struct {
+		ID        string `json:"id"`
+		Title     string `json:"title"`
+		WordCount int    `json:"word_count"`
+		Chapters  int    `json:"chapters"`
+		CreatedAt string `json:"created_at"`
+	}
+	items := make([]item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, item{ID: row.ID, Title: row.Title, WordCount: row.WordCount, Chapters: row.Chapters, CreatedAt: stamp(row.CreatedAt)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"documents": items, "next_cursor": nilIfEmpty(next)})
+}
+
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func (a *API) getDocument(w http.ResponseWriter, r *http.Request) {
+	doc, err := a.document(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, doc)
+}
+
+// deleteDocument is the irreversible one. Without confirm=1 it changes nothing and says what it would remove,
+// which is the byte count first that AGENTS.md asks for. The recordings are never part of it (D9).
+func (a *API) deleteDocument(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	foot, err := a.Store.Footprint(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if r.URL.Query().Get("confirm") != "1" {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": "nothing was deleted: this removes the document, its position and its jobs, and cannot be undone. " +
+				"Repeat the request with ?confirm=1 to go ahead. The recordings stay in the vault.",
+			"would_remove": map[string]int{"chunks": foot.Chunks, "words": foot.Words, "text_bytes": foot.TextBytes},
+		})
+		return
+	}
+	if err := a.Store.DeleteDocument(r.Context(), id); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.log().Info("document deleted", "doc", id, "login", Identity(r.Context()), "words", foot.Words)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- narration ------------------------------------------------------------------------------------------
+
+type jobJSON struct {
+	ID         string  `json:"id"`
+	Document   string  `json:"document"`
+	State      string  `json:"state"`
+	Model      string  `json:"model"`
+	Voice      string  `json:"voice"`
+	Chapter    *int    `json:"chapter"`
+	Attempts   int     `json:"attempts"`
+	Done       int     `json:"done"`
+	Total      int     `json:"total"`
+	LastError  string  `json:"last_error"`
+	CreatedAt  string  `json:"created_at"`
+	FinishedAt *string `json:"finished_at"`
+	RetryAt    *string `json:"retry_at"`
+}
+
+func jobView(j store.Job) jobJSON {
+	out := jobJSON{
+		ID: j.ID, Document: j.DocID, State: j.State, Attempts: j.Attempts, Done: j.Done, Total: j.Total,
+		LastError: j.LastError, CreatedAt: stamp(j.CreatedAt),
+	}
+	if spec, err := narrate.ParseSpec(j.SpecJSON); err == nil {
+		out.Model, out.Voice = spec.Model, spec.Voice
+		if spec.Chapter != narrate.AllChapters {
+			out.Chapter = &spec.Chapter
+		}
+	}
+	if !j.FinishedAt.IsZero() {
+		s := stamp(j.FinishedAt)
+		out.FinishedAt = &s
+	}
+	if j.State == store.JobQueued && !j.NotBefore.IsZero() {
+		s := stamp(j.NotBefore)
+		out.RetryAt = &s
+	}
+	return out
+}
+
+// specFrom validates the model and voice a client named, filling in the defaults for what it left out.
+func specFrom(model, voiceID string, chapter *int) (narrate.Spec, error) {
+	spec := narrate.Spec{Model: model, Voice: voiceID, Chapter: narrate.AllChapters}
+	if spec.Model == "" {
+		spec.Model = narrate.DefaultModel
+	}
+	if spec.Voice == "" {
+		spec.Voice = narrate.DefaultVoice
+	}
+	if !modelName.MatchString(spec.Model) {
+		return spec, fmt.Errorf("%w: %q is not a model name", narrate.ErrInvalid, spec.Model)
+	}
+	if !voiceName.MatchString(spec.Voice) {
+		return spec, fmt.Errorf("%w: %q is not a voice name", narrate.ErrInvalid, spec.Voice)
+	}
+	if chapter != nil {
+		if *chapter < 0 {
+			return spec, fmt.Errorf("%w: chapter %d is not a chapter", narrate.ErrInvalid, *chapter)
+		}
+		spec.Chapter = *chapter
+	}
+	return spec, nil
+}
+
+func (a *API) narrate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Voice   string `json:"voice"`
+		Model   string `json:"model"`
+		Chapter *int   `json:"chapter"`
+	}
+	// An empty body is a request for the defaults, so a client that has nothing to choose can send nothing.
+	if r.ContentLength != 0 && !decode(w, r, maxSmallBody, &in) {
+		return
+	}
+	spec, err := specFrom(in.Model, in.Voice, in.Chapter)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	job, created, err := a.Narrate.Narrate(r.Context(), r.PathValue("id"), spec)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusAccepted
+		a.log().Info("narration queued", "doc", job.DocID, "voice", spec.Voice, "model", spec.Model, "login", Identity(r.Context()))
+	}
+	w.Header().Set("Location", "/api/v1/jobs/"+job.ID)
+	writeJSON(w, status, map[string]any{"job": jobView(job), "created": created})
+}
+
+func (a *API) getJob(w http.ResponseWriter, r *http.Request) {
+	job, err := a.Store.Job(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, jobView(job))
+}
+
+func (a *API) timeline(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	chapter := 0
+	if raw := q.Get("chapter"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeError(w, http.StatusBadRequest, "chapter must be a number from 0")
+			return
+		}
+		chapter = n
+	}
+	spec, err := specFrom(q.Get("model"), q.Get("voice"), &chapter)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	tl, err := a.Narrate.Timeline(r.Context(), r.PathValue("id"), chapter, spec)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+
+	// Words are arrays, not objects: a long chapter has tens of thousands of them, and field names repeated
+	// that often are most of the bytes. The order is [start, end, start_ms, end_ms, chunk, index].
+	words := make([][6]int, len(tl.Words))
+	for i, word := range tl.Words {
+		words[i] = [6]int{word.Start, word.End, word.StartMS, word.EndMS, word.Chunk, word.Index}
+	}
+	var audio any
+	if tl.Audio != "" {
+		audio = "/audio/assembly/" + tl.Audio
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"chapter":     chapterJSON{Idx: tl.Chapter.Idx, Title: tl.Chapter.Title, Level: tl.Chapter.Level, Start: tl.Chapter.Start, End: tl.Chapter.End},
+		"model":       spec.Model,
+		"voice":       spec.Voice,
+		"chunks":      tl.Chunks,
+		"narrated":    tl.Narrated,
+		"ready":       tl.Ready(),
+		"duration_ms": tl.DurationMS,
+		"audio":       audio,
+		"audio_bytes": tl.AudioBytes,
+		"words":       words,
+	})
+}
+
+func (a *API) putProgress(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Chunk *int `json:"chunk"`
+		Word  *int `json:"word"`
+	}
+	if !decode(w, r, maxSmallBody, &in) {
+		return
+	}
+	if in.Chunk == nil || in.Word == nil || *in.Chunk < 0 || *in.Word < 0 {
+		writeError(w, http.StatusBadRequest, `send {"chunk": N, "word": N}, both from 0`)
+		return
+	}
+	if err := a.Store.SavePosition(r.Context(), r.PathValue("id"), *in.Chunk, *in.Word, a.now()); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "that document, or that sentence of it, does not exist")
+			return
+		}
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, progressJSON{Chunk: *in.Chunk, Word: *in.Word, UpdatedAt: stamp(a.now())})
+}
+
+// ---- the catalogue --------------------------------------------------------------------------------------
+
+func (a *API) voices(w http.ResponseWriter, r *http.Request) {
+	type entry struct {
+		Name      string  `json:"name"`
+		Failures  int     `json:"failures"`
+		OpenUntil *string `json:"open_until"`
+		LastError string  `json:"last_error"`
+	}
+	type model struct {
+		ID           string   `json:"id"`
+		Timings      string   `json:"timings"`
+		CostPerHour  float64  `json:"cost_per_audio_hour_usd"`
+		DefaultVoice string   `json:"default_voice"`
+		Voices       []string `json:"voices"`
+		VoicesError  string   `json:"voices_error,omitempty"`
+		Entries      []entry  `json:"entries"`
+	}
+	out := []model{}
+	for _, m := range a.Voices.Catalogue() {
+		row := model{
+			ID: m.ID, Timings: m.Capability.Timings, CostPerHour: m.Capability.CostPerAudioHourUSD,
+			DefaultVoice: narrate.DefaultVoice, Voices: []string{}, Entries: []entry{},
+		}
+		for _, e := range m.Entries {
+			ent := entry{Name: e.Name, Failures: e.Failures, LastError: e.LastError}
+			if !e.OpenUntil.IsZero() {
+				s := stamp(e.OpenUntil)
+				ent.OpenUntil = &s
+			}
+			row.Entries = append(row.Entries, ent)
+		}
+		// The list comes from a box that may be asleep. A failure is part of the answer, not a failed answer:
+		// the player can still offer the default voice and say why the rest are missing.
+		if voices, err := a.Voices.Voices(r.Context(), m.ID); err != nil {
+			row.VoicesError = err.Error()
+		} else {
+			row.Voices = voices
+		}
+		out = append(out, row)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": out})
+}
+
+func (a *API) getSegment(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !hexID.MatchString(id) {
+		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
+		return
+	}
+	g, err := a.Store.Segment(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id": g.ID, "spec": json.RawMessage(g.SpecJSON), "bytes": g.Bytes, "duration_ms": g.DurationMS,
+		"sample_rate": g.SampleRate, "bitrate_kbps": g.Bitrate, "timing": g.TimingKind,
+		"created_at": stamp(g.CreatedAt), "play_count": g.PlayCount,
+	})
+}
+
+// ---- audio ----------------------------------------------------------------------------------------------
+
+func (a *API) assemblyAudio(w http.ResponseWriter, r *http.Request) {
+	hash := r.PathValue("hash")
+	if !hexID.MatchString(hash) {
+		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
+		return
+	}
+	asm, err := a.Store.AssemblyByHash(r.Context(), hash)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.serveAudio(w, r, asm.Path)
+}
+
+func (a *API) segmentAudio(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !hexID.MatchString(id) {
+		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
+		return
+	}
+	g, err := a.Store.Segment(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.serveAudio(w, r, g.AudioPath)
+}
+
+// serveAudio answers with ranges, so seeking inside a long chapter is a byte offset and not a download
+// (PLAN.md, "Playback"). The name in the URL is a content hash, so the file behind it never changes and the
+// browser may keep it; "private" because it is behind a login and no shared cache should hold it.
+func (a *API) serveAudio(w http.ResponseWriter, r *http.Request, rel string) {
+	f, err := a.Narrate.OpenAudio(rel)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "audio/mpeg")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	http.ServeContent(w, r, "", info.ModTime(), f)
+}

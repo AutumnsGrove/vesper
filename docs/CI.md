@@ -11,7 +11,7 @@ CI runs the same steps so a red run names the same thing a local run names.
 | `web` | placeholder and tracked-output check, `pnpm install --frozen-lockfile`, `svelte-check`, ESLint, Prettier check, build, outside-addresses guard | a type error, a lockfile that disagrees with `package.json`, a font or script from another origin, a committed `web/build` |
 | `scripts` | `node --test scripts/*.test.mjs`, `shellcheck -x` over the deploy scripts, `bash deploy/watcher/test.sh` | a guard that has stopped guarding, a shell script that breaks on an unquoted word, an update path that no longer writes a result |
 | `secrets` | gitleaks over the history | a key pasted into a commit, in a public repository |
-| `image` | build the image for the runner, run it on loopback with a data directory mounted, curl `/healthz` and `/`, check the database was migrated into it, run `doctor` and the image's own `HEALTHCHECK` | a Dockerfile that does not build, an embedded frontend that did not make it in, a health check that cannot pass, a schema that does not apply in the container |
+| `image` | build the image for the runner, run it on loopback with a data directory mounted, curl `/healthz`, then `/` with no login (401) and with one (the app), check the database was migrated into it, run `doctor` and the image's own `HEALTHCHECK` | a Dockerfile that does not build, an embedded frontend that did not make it in, a route that escapes the identity lock, a health check that cannot pass, a schema that does not apply in the container |
 
 The `go` job builds with `CGO_ENABLED=0` on a fresh checkout, which is the same check as the embed
 placeholder: if `web/build/.gitkeep` were removed, that build fails here rather than on the box.
@@ -21,8 +21,10 @@ change that needs a lockfile update fails in both places, and the fix is to comm
 
 The `image` job builds for the runner's own architecture and loads it rather than pushing, so it is a
 test of the Dockerfile and nothing else. It asserts `/healthz` is exactly two fields with the version the
-build was given, that `/` is the built app, that the migrations created `vesper.db` in the mounted data
-directory, that `doctor` passes inside the image, and that the image's own `HEALTHCHECK` succeeds. The data
+build was given, that `/` answers 401 without a login and serves the index document once the
+`Tailscale-User-Login` header `tailscale serve` sets is there, that the migrations created `vesper.db` in the
+mounted data directory, that `doctor` passes inside the image, and that the image's own `HEALTHCHECK`
+succeeds. The data
 directory is mounted because the server opens the database before it listens, so a container without one is a
 shape nobody deploys. A
 Dockerfile that only breaks on `main` would break the box, which is what this job exists to prevent.

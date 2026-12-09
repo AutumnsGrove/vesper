@@ -279,3 +279,33 @@ func TestSnapshotOutDefaultsToTheWatchersName(t *testing.T) {
 		t.Errorf("snapshotOut = %q, want %q", inv.snapshotOut, store.SnapshotName)
 	}
 }
+
+func TestTheVoiceChainFollowsTheOrderOfTheAddresses(t *testing.T) {
+	chain, err := voiceChain(map[string]string{
+		"VESPER_TTS_URL": " https://air.example.ts.net:8880 , ,https://mini.example.ts.net:8880/ ",
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, status := range chain.Statuses() {
+		names = append(names, status.Name)
+	}
+	if got := strings.Join(names, ","); got != "air.example.ts.net:8880,mini.example.ts.net:8880" {
+		t.Errorf("chain order = %s, want the order the operator wrote, blanks skipped", got)
+	}
+}
+
+func TestNoVoiceAddressIsAnEmptyChainAndABadOneIsAnError(t *testing.T) {
+	for _, env := range []map[string]string{{}, {"VESPER_TTS_URL": ""}, {"VESPER_TTS_URL": " , "}} {
+		chain, err := voiceChain(env, nil)
+		if err != nil || chain.Len() != 0 {
+			t.Errorf("voiceChain(%v) = %d entries, %v; want an empty chain and no error", env, chain.Len(), err)
+		}
+	}
+	_, err := voiceChain(map[string]string{"VESPER_TTS_URL": "https://ok.example:8880,not-an-address"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "VESPER_TTS_URL") {
+		t.Errorf("a malformed address gave %v, want an error naming the variable", err)
+	}
+}
