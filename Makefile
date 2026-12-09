@@ -10,12 +10,12 @@ LDFLAGS     := -s -w -X $(VERSION_PKG).Version=$(VERSION)
 GOFUMPT     ?= $(shell command -v gofumpt 2>/dev/null || echo "$(GO) run mvdan.cc/gofumpt@v0.12.0")
 
 .DEFAULT_GOAL := help
-.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts web web-check build run docker clean voicebox-install voicebox-test
+.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts watcher-test web web-check build run docker clean voicebox-install voicebox-test
 
 help: ## List the commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n", $$1, $$2}'
 
-check: fmt-check vet lint test nocgo scripts web-check ## Everything CI requires, locally
+check: fmt-check vet lint test nocgo scripts watcher-test web-check ## Everything CI requires, locally
 	@echo "check: all green"
 
 check-fast: fmt-check vet test ## The pre-commit subset: no lint, no frontend build, no scripts
@@ -47,6 +47,9 @@ nocgo: ## The invariant: our code and every dependency build with cgo off
 
 scripts: ## Tests for the repository's own scripts
 	node --test scripts/*.test.mjs
+
+watcher-test: ## The update watcher's paths, against fake docker, curl and timeout commands
+	bash deploy/watcher/test.sh
 
 web: ## Build the frontend into web/build
 	cd $(WEB_DIR) && $(PNPM) install --frozen-lockfile
