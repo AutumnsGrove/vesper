@@ -28,6 +28,8 @@ func (f *fake) Model() string {
 	return f.model
 }
 
+func (f *fake) Capability() Capability { return Capability{Timings: "word"} }
+
 func (f *fake) Probe(context.Context) error {
 	f.probes++
 	return f.probeErr
@@ -263,5 +265,49 @@ func TestOnlyEntriesThatServeTheModelAreTried(t *testing.T) {
 	}
 	if !chain.Serves(ModelKokoro) || chain.Serves("nobody-has-this") {
 		t.Error("Serves disagrees with the configured entries")
+	}
+}
+
+// voicer is a fake that can also list voices.
+type voicer struct {
+	fake
+	voices []string
+	err    error
+}
+
+func (v *voicer) Voices(context.Context) ([]string, error) { return v.voices, v.err }
+
+func TestTheCatalogueGroupsEntriesUnderTheirModelInChainOrder(t *testing.T) {
+	chain := NewChain([]Driver{
+		&fake{name: "air"},
+		&fake{name: "paid", model: "other-model"},
+		&fake{name: "mini"},
+	}, Options{Now: newClock().Now})
+
+	got := chain.Catalogue()
+
+	if len(got) != 2 || got[0].ID != ModelKokoro || got[1].ID != "other-model" {
+		t.Fatalf("catalogue = %+v, want kokoro then other-model", got)
+	}
+	if len(got[0].Entries) != 2 || got[0].Entries[0].Name != "air" || got[0].Entries[1].Name != "mini" {
+		t.Errorf("kokoro entries = %+v, want air then mini", got[0].Entries)
+	}
+	if got[0].Capability.Timings != "word" {
+		t.Errorf("capability = %+v", got[0].Capability)
+	}
+}
+
+func TestVoicesComeFromTheFirstEntryThatCanSay(t *testing.T) {
+	asleep := &voicer{fake: fake{name: "air"}, err: errors.New("timeout")}
+	awake := &voicer{fake: fake{name: "mini"}, voices: []string{"af_heart"}}
+	chain := NewChain([]Driver{asleep, awake}, Options{Now: newClock().Now})
+
+	got, err := chain.Voices(t.Context(), ModelKokoro)
+
+	if err != nil || len(got) != 1 || got[0] != "af_heart" {
+		t.Fatalf("Voices = %v, %v; want the second entry's list", got, err)
+	}
+	if _, err := chain.Voices(t.Context(), "nobody-has-this"); !errors.Is(err, ErrNoVoice) {
+		t.Errorf("a model no entry serves gave %v, want ErrNoVoice", err)
 	}
 }

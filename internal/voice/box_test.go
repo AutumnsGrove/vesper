@@ -240,3 +240,28 @@ func TestNewBoxRejectsAddressesItCannotUse(t *testing.T) {
 		t.Errorf("Name = %q, want the host and nothing else", box.Name())
 	}
 }
+
+func TestVoicesAreTheOnesTheBoxHasCached(t *testing.T) {
+	box := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audio/voices" {
+			t.Errorf("asked %s, want the voices endpoint", r.URL.Path)
+		}
+		timed(map[string]any{"voices": []map[string]string{{"id": "af_heart"}, {"id": "am_adam"}}}, http.StatusOK)(w, r)
+	})
+
+	got, err := box.Voices(t.Context())
+
+	if err != nil || len(got) != 2 || got[0] != "af_heart" || got[1] != "am_adam" {
+		t.Fatalf("Voices = %v, %v", got, err)
+	}
+	if c := box.Capability(); c.Timings != "word" || c.CostPerAudioHourUSD != 0 {
+		t.Errorf("capability = %+v, want native word timings at no cost", c)
+	}
+}
+
+func TestVoicesReportsABoxThatCannotSay(t *testing.T) {
+	box := serve(t, timed(map[string]string{"detail": "model is still loading"}, http.StatusServiceUnavailable))
+	if _, err := box.Voices(t.Context()); err == nil {
+		t.Error("a 503 produced a voice list")
+	}
+}

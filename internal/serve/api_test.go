@@ -1,0 +1,489 @@
+package serve
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/AutumnsGrove/vesper/internal/narrate"
+	"github.com/AutumnsGrove/vesper/internal/store"
+	"github.com/AutumnsGrove/vesper/internal/voice"
+)
+
+// fakeBox is a voice.Driver that answers without a network: the "audio" is the text in brackets and each
+// space-separated word takes a hundred milliseconds.
+type fakeBox struct {
+	mu      sync.Mutex
+	spoken  []string
+	asleep  bool
+	voices  []string
+	voiceEr error
+}
+
+func (f *fakeBox) Name() string                             { return "fake-box" }
+func (f *fakeBox) Model() string                            { return voice.ModelKokoro }
+func (f *fakeBox) Capability() voice.Capability             { return voice.Capability{Timings: "word"} }
+func (f *fakeBox) Voices(context.Context) ([]string, error) { return f.voices, f.voiceEr }
+
+func (f *fakeBox) Probe(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.asleep {
+		return errors.New("connection refused")
+	}
+	return nil
+}
+
+func (f *fakeBox) Speak(_ context.Context, req voice.Request) (voice.Result, error) {
+	f.mu.Lock()
+	f.spoken = append(f.spoken, req.Text)
+	f.mu.Unlock()
+	var words []voice.Word
+	at := 0
+	for i := 0; i < len(req.Text); {
+		for i < len(req.Text) && req.Text[i] == ' ' {
+			i++
+		}
+		j := i
+		for j < len(req.Text) && req.Text[j] != ' ' {
+			j++
+		}
+		if j > i {
+			words = append(words, voice.Word{Start: i, End: j, StartMS: at, EndMS: at + 100})
+			at += 100
+		}
+		i = j
+	}
+	return voice.Result{
+		Audio: []byte("[" + req.Text + "]"), Words: words, Engine: "fake", Model: req.Model, Voice: req.Voice,
+		SampleRate: 24000, Channels: 1, BitrateKbps: 128, DurationMS: at, Source: "fake-box",
+	}, nil
+}
+
+type world struct {
+	handler http.Handler
+	store   *store.Store
+	box     *fakeBox
+	dir     string
+}
+
+// newWorld builds the whole stack behind the handler, with the workers running.
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "data")
+	db, err := store.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	box := &fakeBox{voices: []string{"af_heart", "am_adam"}}
+	chain := voice.NewChain([]voice.Driver{box}, voice.Options{})
+	svc := narrate.New(narrate.Config{Store: db, Speaker: chain, DataDir: dir})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); _ = svc.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	api := &API{Store: db, Narrate: svc, Voices: chain}
+	return &world{handler: New(Options{Version: testStamp, Static: testBuild(), API: api}), store: db, box: box, dir: dir}
+}
+
+func (w *world) do(t *testing.T, method, path, body string, header ...string) *httptest.ResponseRecorder {
+	t.Helper()
+	var rd *strings.Reader
+	if body != "" {
+		rd = strings.NewReader(body)
+	} else {
+		rd = strings.NewReader("")
+	}
+	req := httptest.NewRequestWithContext(t.Context(), method, path, rd)
+	if body == "" {
+		req.ContentLength = 0
+	}
+	req.Header.Set(identityHeader, testLogin)
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	rec := httptest.NewRecorder()
+	w.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func decodeBody[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("body is not the JSON expected: %v\n%s", err, rec.Body.String())
+	}
+	return v
+}
+
+func wantStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
+	t.Helper()
+	if rec.Code != want {
+		t.Fatalf("status = %d, want %d\n%s", rec.Code, want, rec.Body.String())
+	}
+}
+
+const sampleText = "The curb was wet. The bus was already pulling away.\n\nShe ran anyway."
+
+func (w *world) paste(t *testing.T, text string) map[string]any {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"text": text})
+	rec := w.do(t, http.MethodPost, "/api/v1/documents", string(body))
+	if rec.Code != http.StatusCreated && rec.Code != http.StatusOK {
+		t.Fatalf("paste status = %d\n%s", rec.Code, rec.Body.String())
+	}
+	return decodeBody[map[string]any](t, rec)
+}
+
+// narrateAndWait queues a narration with the given body and waits for its job to finish.
+func (w *world) narrateAndWait(t *testing.T, id, body string) map[string]any {
+	t.Helper()
+	rec := w.do(t, http.MethodPost, "/api/v1/documents/"+id+"/narrate", body)
+	if rec.Code != http.StatusAccepted && rec.Code != http.StatusOK {
+		t.Fatalf("narrate status = %d\n%s", rec.Code, rec.Body.String())
+	}
+	job := decodeBody[struct {
+		Job map[string]any `json:"job"`
+	}](t, rec).Job
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		got := decodeBody[map[string]any](t, w.do(t, http.MethodGet, "/api/v1/jobs/"+job["id"].(string), ""))
+		if got["state"] == "done" || got["state"] == "failed" {
+			return got
+		}
+	}
+	t.Fatalf("job %v never finished", job["id"])
+	return nil
+}
+
+func TestTheAPIIsBehindTheLogin(t *testing.T) {
+	w := newWorld(t)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/documents", nil)
+	rec := httptest.NewRecorder()
+	w.handler.ServeHTTP(rec, req)
+	wantStatus(t, rec, http.StatusUnauthorized)
+
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/audio/assembly/"+strings.Repeat("a", 64), nil)
+	rec = httptest.NewRecorder()
+	w.handler.ServeHTTP(rec, req)
+	wantStatus(t, rec, http.StatusUnauthorized)
+}
+
+func TestSavingTheSameTextTwiceReturnsTheSameDocument(t *testing.T) {
+	w := newWorld(t)
+	body, _ := json.Marshal(map[string]string{"title": "Willows", "text": sampleText})
+
+	first := w.do(t, http.MethodPost, "/api/v1/documents", string(body))
+	wantStatus(t, first, http.StatusCreated)
+	second := w.do(t, http.MethodPost, "/api/v1/documents", string(body))
+	wantStatus(t, second, http.StatusOK)
+
+	a, b := decodeBody[map[string]any](t, first), decodeBody[map[string]any](t, second)
+	if a["id"] != b["id"] {
+		t.Errorf("ids %v and %v: saving twice created a second document", a["id"], b["id"])
+	}
+	if loc := first.Header().Get("Location"); loc != "/api/v1/documents/"+a["id"].(string) {
+		t.Errorf("Location = %q", loc)
+	}
+	if a["title"] != "Willows" || a["word_count"] != float64(13) || a["chunks"] != float64(3) || a["progress"] != nil {
+		t.Errorf("document = %v", a)
+	}
+	if chapters := a["chapters"].([]any); len(chapters) != 1 {
+		t.Errorf("%d chapters, want 1", len(chapters))
+	}
+	if a["text"] != sampleText {
+		t.Errorf("text = %q, want the normalised text back", a["text"])
+	}
+}
+
+func TestBadDocumentRequestsAreRefusedWithAReasonToActOn(t *testing.T) {
+	w := newWorld(t)
+	tests := []struct {
+		name   string
+		body   string
+		status int
+		inBody string
+	}{
+		{"no body", "", http.StatusBadRequest, "no body"},
+		{"not JSON", "hello", http.StatusBadRequest, "not the JSON"},
+		{"a field nobody knows", `{"txt": "hi"}`, http.StatusBadRequest, "unknown field"},
+		{"two objects", `{"text":"Hi."}{"text":"Yo."}`, http.StatusBadRequest, "more than one"},
+		{"nothing to read", `{"text": "   "}`, http.StatusBadRequest, "no text to read"},
+		{"a link", `{"url": "https://example.com"}`, http.StatusNotImplemented, "paste the text"},
+		{"too large", `{"text": "` + strings.Repeat("a ", 5<<20) + `"}`, http.StatusRequestEntityTooLarge, "larger than"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := w.do(t, http.MethodPost, "/api/v1/documents", tt.body)
+			wantStatus(t, rec, tt.status)
+			if msg := decodeBody[map[string]string](t, rec)["error"]; !strings.Contains(msg, tt.inBody) {
+				t.Errorf("error = %q, want it to mention %q", msg, tt.inBody)
+			}
+		})
+	}
+}
+
+func TestListingPagesThroughEveryDocumentOnce(t *testing.T) {
+	w := newWorld(t)
+	for _, text := range []string{"Alpha one.", "Bravo two.", "Charlie three.", "Delta four.", "Echo five."} {
+		w.paste(t, text)
+		time.Sleep(2 * time.Millisecond) // distinct created-at stamps, which is what the cursor orders by
+	}
+
+	var titles []string
+	path := "/api/v1/documents?limit=2"
+	for range 5 {
+		page := decodeBody[struct {
+			Documents  []map[string]any `json:"documents"`
+			NextCursor *string          `json:"next_cursor"`
+		}](t, w.do(t, http.MethodGet, path, ""))
+		for _, d := range page.Documents {
+			titles = append(titles, d["title"].(string))
+		}
+		if page.NextCursor == nil {
+			break
+		}
+		path = "/api/v1/documents?limit=2&cursor=" + *page.NextCursor
+	}
+
+	if got := strings.Join(titles, ","); got != "Echo five.,Delta four.,Charlie three.,Bravo two.,Alpha one." {
+		t.Errorf("paged through %s, want all five newest first, each once", got)
+	}
+	for _, bad := range []string{"limit=0", "limit=101", "limit=x", "cursor=!!", "cursor=" + "bm90LWEtY3Vyc29y"} {
+		wantStatus(t, w.do(t, http.MethodGet, "/api/v1/documents?"+bad, ""), http.StatusBadRequest)
+	}
+}
+
+func TestDeletingNeedsConfirmationAndSaysWhatItWouldRemove(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+
+	rec := w.do(t, http.MethodDelete, "/api/v1/documents/"+id, "")
+	wantStatus(t, rec, http.StatusConflict)
+	body := decodeBody[map[string]any](t, rec)
+	if would := body["would_remove"].(map[string]any); would["chunks"] != float64(3) || would["words"] != float64(13) {
+		t.Errorf("would_remove = %v", would)
+	}
+	wantStatus(t, w.do(t, http.MethodGet, "/api/v1/documents/"+id, ""), http.StatusOK)
+
+	wantStatus(t, w.do(t, http.MethodDelete, "/api/v1/documents/"+id+"?confirm=1", ""), http.StatusNoContent)
+	wantStatus(t, w.do(t, http.MethodGet, "/api/v1/documents/"+id, ""), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodDelete, "/api/v1/documents/"+id+"?confirm=1", ""), http.StatusNotFound)
+}
+
+func TestNarrateTakesDefaultsAndRefusesWhatCouldNeverWork(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	path := "/api/v1/documents/" + id + "/narrate"
+
+	// No body at all, and an empty object, both mean "the default voice".
+	first := w.do(t, http.MethodPost, path, "")
+	wantStatus(t, first, http.StatusAccepted)
+	job := decodeBody[struct {
+		Job     map[string]any `json:"job"`
+		Created bool           `json:"created"`
+	}](t, first)
+	if job.Job["voice"] != narrate.DefaultVoice || job.Job["model"] != narrate.DefaultModel || !job.Created {
+		t.Errorf("job = %v, want the defaults and created", job)
+	}
+	if loc := first.Header().Get("Location"); loc != "/api/v1/jobs/"+job.Job["id"].(string) {
+		t.Errorf("Location = %q", loc)
+	}
+
+	for name, tt := range map[string]struct {
+		path, body string
+		status     int
+	}{
+		"a model nobody serves":     {path, `{"model":"nobody"}`, http.StatusBadRequest},
+		"a voice name with a slash": {path, `{"voice":"../etc"}`, http.StatusBadRequest},
+		"a negative chapter":        {path, `{"chapter":-1}`, http.StatusBadRequest},
+		"a chapter that is not":     {path, `{"chapter":4}`, http.StatusBadRequest},
+		"an unknown field":          {path, `{"speed":2}`, http.StatusBadRequest},
+		"a missing document":        {"/api/v1/documents/0123456789abcdef/narrate", `{}`, http.StatusNotFound},
+	} {
+		if rec := w.do(t, http.MethodPost, tt.path, tt.body); rec.Code != tt.status {
+			t.Errorf("%s: status = %d, want %d (%s)", name, rec.Code, tt.status, rec.Body.String())
+		}
+	}
+}
+
+func TestFromTextToAudioYouCanSeekInto(t *testing.T) {
+	w := newWorld(t)
+	doc := w.paste(t, sampleText)
+	id := doc["id"].(string)
+
+	job := w.narrateAndWait(t, id, `{}`)
+	if job["state"] != "done" || job["done"] != float64(3) || job["total"] != float64(3) {
+		t.Fatalf("job = %v", job)
+	}
+	// Asking again after it finished queues a fresh job, which finds every sentence in the vault and spends
+	// nothing.
+	spent := len(w.box.spoken)
+	w.narrateAndWait(t, id, `{}`)
+	if len(w.box.spoken) != spent {
+		t.Errorf("narrating a finished document again made %d more synthesis calls", len(w.box.spoken)-spent)
+	}
+
+	rec := w.do(t, http.MethodGet, "/api/v1/documents/"+id+"/timeline", "")
+	wantStatus(t, rec, http.StatusOK)
+	tl := decodeBody[struct {
+		Ready      bool        `json:"ready"`
+		Narrated   int         `json:"narrated"`
+		Chunks     int         `json:"chunks"`
+		DurationMS int         `json:"duration_ms"`
+		Audio      string      `json:"audio"`
+		AudioBytes int         `json:"audio_bytes"`
+		Words      [][6]int    `json:"words"`
+		Chapter    chapterJSON `json:"chapter"`
+	}](t, rec)
+	if !tl.Ready || tl.Narrated != 3 || tl.Chunks != 3 || len(tl.Words) != 13 || tl.DurationMS != 1300 {
+		t.Fatalf("timeline = %+v", tl)
+	}
+	// The word arrays slice the document's own text.
+	var words []string
+	for _, word := range tl.Words {
+		words = append(words, sampleText[word[0]:word[1]])
+	}
+	if got := strings.Join(words, " "); got != strings.Join(strings.Fields(sampleText), " ") {
+		t.Errorf("words = %q", got)
+	}
+	if tl.Words[12][3] != 1300 {
+		t.Errorf("the last word ends at %d ms, want 1300", tl.Words[12][3])
+	}
+
+	// The audio is the chapter, served with ranges: a seek is a byte offset, not a download.
+	const whole = "[The curb was wet.][The bus was already pulling away.][She ran anyway.]"
+	full := w.do(t, http.MethodGet, tl.Audio, "")
+	wantStatus(t, full, http.StatusOK)
+	if full.Body.String() != whole || tl.AudioBytes != len(whole) {
+		t.Errorf("audio = %q (%d bytes), want %q", full.Body.String(), tl.AudioBytes, whole)
+	}
+	if got := full.Header().Get("Content-Type"); got != "audio/mpeg" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if got := full.Header().Get("Accept-Ranges"); got != "bytes" {
+		t.Errorf("Accept-Ranges = %q, want bytes", got)
+	}
+	if got := full.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") || !strings.Contains(got, "private") {
+		t.Errorf("Cache-Control = %q, want private and immutable for a content-addressed file", got)
+	}
+	part := w.do(t, http.MethodGet, tl.Audio, "", "Range", "bytes=19-30")
+	wantStatus(t, part, http.StatusPartialContent)
+	if part.Body.String() != whole[19:31] {
+		t.Errorf("range = %q, want %q", part.Body.String(), whole[19:31])
+	}
+}
+
+func TestThePositionIsKeptAndShownWithTheDocument(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	path := "/api/v1/documents/" + id + "/progress"
+
+	wantStatus(t, w.do(t, http.MethodPut, path, `{"chunk":1,"word":4}`), http.StatusOK)
+	wantStatus(t, w.do(t, http.MethodPut, path, `{"chunk":2,"word":0}`), http.StatusOK)
+
+	doc := decodeBody[map[string]any](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id, ""))
+	progress := doc["progress"].(map[string]any)
+	if progress["chunk"] != float64(2) || progress["word"] != float64(0) {
+		t.Errorf("progress = %v, want the last save", progress)
+	}
+	for name, body := range map[string]string{"no chunk": `{"word":1}`, "negative": `{"chunk":-1,"word":0}`, "not a number": `{"chunk":"a","word":0}`} {
+		if rec := w.do(t, http.MethodPut, path, body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, rec.Code)
+		}
+	}
+	wantStatus(t, w.do(t, http.MethodPut, path, `{"chunk":99,"word":0}`), http.StatusNotFound)
+}
+
+func TestTheCatalogueSaysWhatIsAvailableAndWhyWhenTheBoxIsAsleep(t *testing.T) {
+	w := newWorld(t)
+
+	rec := w.do(t, http.MethodGet, "/api/v1/voices", "")
+	wantStatus(t, rec, http.StatusOK)
+	cat := decodeBody[struct {
+		Models []struct {
+			ID           string   `json:"id"`
+			Timings      string   `json:"timings"`
+			DefaultVoice string   `json:"default_voice"`
+			Voices       []string `json:"voices"`
+			Entries      []struct {
+				Name string `json:"name"`
+			} `json:"entries"`
+		} `json:"models"`
+	}](t, rec)
+	if len(cat.Models) != 1 || cat.Models[0].ID != "kokoro-82m" || cat.Models[0].Timings != "word" ||
+		cat.Models[0].DefaultVoice != "af_heart" || len(cat.Models[0].Voices) != 2 || cat.Models[0].Entries[0].Name != "fake-box" {
+		t.Fatalf("catalogue = %+v", cat)
+	}
+
+	w.box.voiceEr = errors.New("connection refused")
+	rec = w.do(t, http.MethodGet, "/api/v1/voices", "")
+	wantStatus(t, rec, http.StatusOK)
+	if !bytes.Contains(rec.Body.Bytes(), []byte("voices_error")) {
+		t.Errorf("a box that cannot list its voices left no reason in the answer: %s", rec.Body.String())
+	}
+}
+
+func TestUnknownRoutesAnswerInTheLanguageTheClientIsSpeaking(t *testing.T) {
+	w := newWorld(t)
+
+	rec := w.do(t, http.MethodGet, "/api/v1/nonsense", "")
+	wantStatus(t, rec, http.StatusNotFound)
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q: an API client got the player's HTML", got)
+	}
+	rec = w.do(t, http.MethodPatch, "/api/v1/documents", "")
+	wantStatus(t, rec, http.StatusMethodNotAllowed)
+	if rec.Header().Get("Allow") == "" {
+		t.Error("a 405 without an Allow header")
+	}
+	wantStatus(t, w.do(t, http.MethodGet, "/audio/assembly/not-hex", ""), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodGet, "/audio/assembly/"+strings.Repeat("0", 64), ""), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodGet, "/audio/segment/"+strings.Repeat("0", 64), ""), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodGet, "/api/v1/jobs/nope", ""), http.StatusNotFound)
+}
+
+func TestASegmentCanBeInspectedAndHeard(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, "One sentence only.")["id"].(string)
+	w.narrateAndWait(t, id, `{}`)
+
+	segID := narrate.SegmentID("One sentence only.", narrate.SegmentSpecJSON(narrate.DefaultModel, narrate.DefaultVoice))
+	rec := w.do(t, http.MethodGet, "/api/v1/segments/"+segID, "")
+	wantStatus(t, rec, http.StatusOK)
+	got := decodeBody[map[string]any](t, rec)
+	spec := got["spec"].(map[string]any)
+	if got["duration_ms"] != float64(300) || got["timing"] != "word" || spec["voice"] != "af_heart" || spec["format"] != "mp3" {
+		t.Errorf("segment = %v", got)
+	}
+	audio := w.do(t, http.MethodGet, "/audio/segment/"+segID, "")
+	wantStatus(t, audio, http.StatusOK)
+	if audio.Body.String() != "[One sentence only.]" {
+		t.Errorf("segment audio = %q", audio.Body.String())
+	}
+}
+
+func TestInternalErrorsDoNotLeakTheirDetail(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	// Close the database under the handler: the next query fails for a reason that is the operator's to read.
+	_ = w.store.Close()
+
+	rec := w.do(t, http.MethodGet, "/api/v1/documents/"+id, "")
+
+	wantStatus(t, rec, http.StatusInternalServerError)
+	if msg := decodeBody[map[string]string](t, rec)["error"]; strings.Contains(msg, "sql") || strings.Contains(msg, "closed") {
+		t.Errorf("the 500 leaked internals: %q", msg)
+	}
+}

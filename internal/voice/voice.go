@@ -48,6 +48,15 @@ type Result struct {
 	Source string
 }
 
+// Capability is what a model can do and costs: the catalogue row (D3). The pipeline reads it; it never asks
+// which model it is looking at.
+type Capability struct {
+	// Timings is how the model reports word times: "word", "char" or "none".
+	Timings string
+	// CostPerAudioHourUSD is zero for a box we own.
+	CostPerAudioHourUSD float64
+}
+
 // Driver is one place text can be turned into speech.
 type Driver interface {
 	// Name identifies the entry in logs and in the chain's report. It is a host, never a secret.
@@ -55,6 +64,8 @@ type Driver interface {
 	// Model is the model this entry serves. The chain skips an entry whose model is not the one requested, so
 	// a different model is a different catalogue row rather than a branch on a name (D3, D17).
 	Model() string
+	// Capability is the catalogue row for the model this entry serves.
+	Capability() Capability
 	// Probe is a cheap question that answers "would a request succeed right now". It must not do any
 	// synthesis, and the chain bounds it with a short deadline.
 	Probe(ctx context.Context) error

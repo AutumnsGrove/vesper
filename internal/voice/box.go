@@ -54,6 +54,40 @@ func (b *Box) Name() string { return b.base.Host }
 // Model is the model the box serves.
 func (b *Box) Model() string { return b.model }
 
+// Capability is the box's catalogue row: native word times, and free (D14, D17).
+func (b *Box) Capability() Capability { return Capability{Timings: "word", CostPerAudioHourUSD: 0} }
+
+// Voices lists the voices the box has cached, which is what it can speak right now and not merely what the
+// model knows. The list is the box's own answer, so a voice downloaded later appears without a release.
+func (b *Box) Voices(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base.String()+"/v1/audio/voices", nil)
+	if err != nil {
+		return nil, err
+	}
+	b.authorise(req)
+	resp, err := b.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("list voices on %s: %w", b.Name(), err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("list voices on %s: HTTP %d", b.Name(), resp.StatusCode)
+	}
+	var out struct {
+		Voices []struct {
+			ID string `json:"id"`
+		} `json:"voices"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return nil, fmt.Errorf("list voices on %s: %w", b.Name(), err)
+	}
+	ids := make([]string, 0, len(out.Voices))
+	for _, v := range out.Voices {
+		ids = append(ids, v.ID)
+	}
+	return ids, nil
+}
+
 // Probe asks /health, which answers while the model is still loading, so the chain can tell "not ready" from
 // a closed port. Only status "ok" counts as ready.
 func (b *Box) Probe(ctx context.Context) error {

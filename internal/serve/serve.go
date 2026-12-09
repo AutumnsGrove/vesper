@@ -37,6 +37,10 @@ type Options struct {
 
 	// Logger takes the listen line and the server's own errors. Nil discards both.
 	Logger *slog.Logger
+
+	// API is the library behind /api/v1 and /audio. Nil serves only the player and /healthz, which is what the
+	// routing tests want and what a build with no database would be.
+	API *API
 }
 
 // New returns the handler. It is a plain http.Handler, so tests drive it without a listener and the
@@ -48,6 +52,9 @@ func New(opts Options) http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", Healthz(opts.Version))
+	if opts.API != nil {
+		opts.API.register(mux)
+	}
 	mux.Handle("/", spa(build))
 	// Wrapped last and as a whole: everything registered above is behind the lock unless healthPath says
 	// otherwise, including the player itself.
