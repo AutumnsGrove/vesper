@@ -508,6 +508,47 @@ func TestSegmentsOfDifferentFormatsAreNotJoined(t *testing.T) {
 	}
 }
 
+func TestManyConcurrentTimelinesOfOneChapterAllSucceed(t *testing.T) {
+	r := newRig(t)
+	r.start(t)
+	var text strings.Builder
+	for i := 0; i < 20; i++ {
+		fmt.Fprintf(&text, "Line %d, and it goes on a little. ", i)
+	}
+	doc := r.add(t, text.String())
+	job, _, _ := r.svc.Narrate(t.Context(), doc.ID, defaultSpec)
+	r.await(t, job.ID, store.JobDone)
+
+	// Nothing has asked for the audio yet, so every caller finds the assembly uncached and builds it. A single
+	// fixed temp name beside the destination meant one caller's rename took the file the others were about to
+	// move, and they came back with ENOENT, which the player saw as a 500.
+	const callers = 32
+	var wg sync.WaitGroup
+	hashes := make([]string, callers)
+	errs := make([]error, callers)
+	start := make(chan struct{})
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			tl, err := r.svc.Timeline(t.Context(), doc.ID, 0, defaultSpec)
+			hashes[i], errs[i] = tl.Audio, err
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("caller %d of %d: %v", i+1, callers, err)
+		}
+		if hashes[i] != hashes[0] {
+			t.Errorf("caller %d assembled %s, want %s: one set of segments is one file", i+1, hashes[i], hashes[0])
+		}
+	}
+}
+
 func TestAJobCountsARepeatedSentenceAtEachPlaceItAppears(t *testing.T) {
 	r := newRig(t)
 	r.start(t)

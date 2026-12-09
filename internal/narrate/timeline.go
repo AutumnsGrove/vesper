@@ -161,14 +161,18 @@ func (s *Service) assemble(ctx context.Context, chapter store.Chapter, segs []st
 
 // join concatenates the segments' files, which is the whole of D5: no decoder, no encoder, no ffmpeg.
 func (s *Service) join(dest string, segs []store.Segment) (int, error) {
-	if err := os.MkdirAll(filepath.Dir(dest), audioDirMode); err != nil {
-		return 0, fmt.Errorf("create %s: %w", filepath.Dir(dest), err)
+	dir := filepath.Dir(dest)
+	if err := os.MkdirAll(dir, audioDirMode); err != nil {
+		return 0, fmt.Errorf("create %s: %w", dir, err)
 	}
-	tmp := dest + ".tmp"
-	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, audioMode)
+	// One temp file per call, not a fixed name beside the destination: two requests for a chapter that is not
+	// cached yet build the same file at the same time, and whichever renames the shared temp first makes the
+	// other's rename fail with ENOENT. The name is kept in the same directory so the rename stays atomic.
+	out, err := os.CreateTemp(dir, filepath.Base(dest)+".*.tmp")
 	if err != nil {
-		return 0, fmt.Errorf("create %s: %w", tmp, err)
+		return 0, fmt.Errorf("create a temp file in %s: %w", dir, err)
 	}
+	tmp := out.Name()
 	cleanup := func(err error) (int, error) {
 		_ = out.Close()
 		_ = os.Remove(tmp)
