@@ -2,7 +2,7 @@
 # Install or update Vesper on the potato.
 #
 # Run it from a checkout of this repository, as the user who will own the install (not root; it uses sudo
-# for one thing, installing the update watcher's systemd units, and nothing else):
+# for one thing, installing the host's systemd units, and nothing else):
 #
 #   git clone https://github.com/AutumnsGrove/vesper ~/Vesper
 #   ~/Vesper/deploy/install.sh
@@ -166,6 +166,37 @@ else
 	sudo systemctl enable --now vesper-update.path vesper-tick.timer
 fi
 
+# ---- the nightly backup ------------------------------------------------
+# The backup is a host job, not a container one: the image is distroless with no rclone and no shell, and
+# the credentials belong in the deploy user's rclone config rather than in the image (docs/BACKUP.md).
+# Installing the units here means a re-install is the whole update story for them too.
+say "Nightly backup (systemd units)"
+BACKUP_UNITS="vesper-backup.service vesper-backup.timer"
+if [ "$DRY" -eq 1 ]; then
+	echo "  would install $BACKUP_UNITS for $(id -un), then enable vesper-backup.timer"
+elif ! command -v systemctl >/dev/null 2>&1; then
+	echo "  no systemd here (a Mac, or a container): skipping; the backup is a box thing"
+else
+	if command -v rclone >/dev/null 2>&1; then
+		if ! rclone listremotes 2>/dev/null | grep -qx 'r2vesper:'; then
+			echo "  warning: rclone has no r2vesper remote; the job will fail until docs/BACKUP.md §2 is done"
+		fi
+	else
+		echo "  warning: rclone is not installed on this host; the nightly job will fail until it is"
+	fi
+	for unit in $BACKUP_UNITS; do
+		sed -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@USER@|$(id -un)|g" \
+			"$INSTALL_DIR/deploy/backup/$unit" >"$units_dir/$unit"
+		if command -v systemd-analyze >/dev/null 2>&1; then
+			systemd-analyze verify "$units_dir/$unit" 2>&1 | grep -F "$unit" || true
+		fi
+		sudo install -m 644 "$units_dir/$unit" "/etc/systemd/system/$unit"
+	done
+	chmod +x "$INSTALL_DIR/deploy/backup/backup.sh"
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now vesper-backup.timer
+fi
+
 # ---- start -------------------------------------------------------------
 
 if [ "$START" -eq 1 ]; then
@@ -226,4 +257,7 @@ Next steps
        sudo systemctl start vesper-update.service
      and read what happened in $INSTALL_DIR/update-signal/result (docs/UPDATE.md).
   4. Fill in the secrets in $ENV_FILE (mode 0600) as the slices that read them arrive.
+  5. The nightly backup runs at 03:50 and needs rclone's r2vesper remote (docs/BACKUP.md §2). Run it once
+     by hand to prove it before trusting the timer:
+       sudo systemctl start vesper-backup.service && journalctl -u vesper-backup.service -n 3
 NEXT

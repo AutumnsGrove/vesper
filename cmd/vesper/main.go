@@ -50,6 +50,10 @@ type invocation struct {
 	command string
 	addr    string
 	dataDir string
+	// snapshotOut is the file `vesper snapshot` writes, relative to the data directory. The update
+	// watcher restores store.SnapshotName by name, so that stays the default; the nightly backup asks
+	// for its own file rather than writing into the name a rollback depends on.
+	snapshotOut string
 }
 
 func main() {
@@ -79,7 +83,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		// (Dockerfile, docs/BUILD.md).
 		return serve.Probe(context.Background(), inv.addr)
 	case commandSnapshot:
-		return snapshot(context.Background(), inv.dataDir, stdout)
+		return snapshot(context.Background(), inv.dataDir, inv.snapshotOut, stdout)
 	case commandDoctor:
 		return runDoctor(context.Background(), inv.dataDir, stdout)
 	case commandServe:
@@ -110,26 +114,45 @@ func parseInvocation(args []string, stderr io.Writer) (invocation, error) {
 		defaultDir = defaultDataDir
 	}
 	flags.StringVar(&inv.dataDir, "data", defaultDir, "directory holding the database (or VESPER_DATA_DIR)")
+	flags.StringVar(&inv.snapshotOut, "out", store.SnapshotName, "file `vesper snapshot` writes, relative to -data")
 	if err := flags.Parse(rest); err != nil {
 		return invocation{}, err
 	}
 	if extra := flags.Args(); len(extra) > 0 {
 		return invocation{}, fmt.Errorf("unexpected argument %q after %s", extra[0], inv.command)
 	}
+	if inv.command == commandSnapshot {
+		out, err := cleanSnapshotOut(inv.snapshotOut)
+		if err != nil {
+			return invocation{}, err
+		}
+		inv.snapshotOut = out
+	}
 	return inv, nil
+}
+
+// cleanSnapshotOut keeps -out inside the data directory. A backup file that landed somewhere else would
+// either overwrite something the app owns or be invisible to the restore that expects it, and both are
+// worse than refusing the flag.
+func cleanSnapshotOut(out string) (string, error) {
+	cleaned := filepath.Clean(out)
+	if out == "" || filepath.IsAbs(cleaned) || cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("snapshot: -out must be a path inside the data directory, got %q", out)
+	}
+	return cleaned, nil
 }
 
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "usage: vesper [serve] [-addr 127.0.0.1:8900] [-data DIR]")
 	fmt.Fprintln(w, "       vesper healthcheck [-addr 127.0.0.1:8900]")
-	fmt.Fprintln(w, "       vesper snapshot [-data DIR]")
+	fmt.Fprintln(w, "       vesper snapshot [-data DIR] [-out FILE]")
 	fmt.Fprintln(w, "       vesper doctor [-data DIR]")
 	fmt.Fprintln(w, "       vesper version")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "commands:")
 	fmt.Fprintln(w, "  serve        parse, queue, store and serve (the default)")
 	fmt.Fprintln(w, "  healthcheck  ask a running Vesper for /healthz; exit non-zero if it does not answer")
-	fmt.Fprintln(w, "  snapshot     write a consistent copy of the database to data/backups/pre-update.db")
+	fmt.Fprintln(w, "  snapshot     write a consistent copy of the database to data/backups/pre-update.db, or to -out")
 	fmt.Fprintln(w, "  doctor       report on the data directory, the database, the disk and the config, then exit")
 	fmt.Fprintln(w, "  version      print the build stamp and exit")
 }
@@ -161,14 +184,14 @@ func serveUntilInterrupted(addr, dataDir string, stderr io.Writer) error {
 
 // snapshot is the subcommand the update watcher calls before it replaces the image. It writes
 // data/backups/pre-update.db and prints the size, so the watcher's log and the operator's eye agree.
-func snapshot(ctx context.Context, dataDir string, stdout io.Writer) error {
+func snapshot(ctx context.Context, dataDir, out string, stdout io.Writer) error {
 	db, err := store.Open(ctx, dataDir)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = db.Close() }()
 
-	path := filepath.Join(dataDir, store.SnapshotName)
+	path := filepath.Join(dataDir, out)
 	size, err := db.Snapshot(ctx, path)
 	if err != nil {
 		return err

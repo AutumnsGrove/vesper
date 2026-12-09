@@ -1,0 +1,20 @@
+[Unit]
+Description=Vesper nightly backup (database snapshot and audio vault to R2)
+After=network-online.target
+Wants=network-online.target
+# A nightly timer that fires while the previous run is still going should skip, not stack. The default
+# start limit would disable the unit after a few failures, and a backup that stopped running silently is
+# the worst failure this box can have; the journal and the timer's own state are the alarm instead.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The deploy user, in the docker group, deliberately not root: the script runs one fixed, reviewable
+# sequence, and rclone's config is that user's file.
+User=@USER@
+WorkingDirectory=@INSTALL_DIR@
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=@INSTALL_DIR@/deploy/backup/backup.sh
+# The script's own timeouts: snapshot 120 + snapshot upload 300 + audio 1800 + retention 60 each. The
+# audio copy is the long one on a cold vault, so this has to exceed the sum rather than the usual case.
+TimeoutStartSec=3600

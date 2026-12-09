@@ -30,6 +30,7 @@ make web            # the frontend alone, into web/build
 make test           # the Go tests under the race detector
 make lint           # staticcheck and golangci-lint
 make watcher-test   # the update watcher's paths, against fake docker, curl and timeout commands
+make backup-test    # the nightly backup's paths, against fake docker and rclone commands
 make docker         # the image for this machine, tagged vesper:local
 make clean          # remove build output, keeping the embed placeholder
 ```
@@ -52,7 +53,8 @@ web/               the SvelteKit app; web/embed.go carries the build into the bi
   build/           the built app, gitignored except for .gitkeep
 docs/              this file, standards, testing, CI, install, spikes
 scripts/           repository scripts, each with a test beside it
-deploy/            the installer for the box, and deploy/watcher/ where the update handshake lives
+deploy/            the installer for the box, deploy/watcher/ where the update handshake lives, and
+                   deploy/backup/ where the nightly backup lives
 voicebox/          the Kokoro service for the Air, a separate process and a separate program
 Dockerfile         the image CI publishes; the box never builds one
 docker-compose.yml  what runs on the potato, pinned by digest through .env

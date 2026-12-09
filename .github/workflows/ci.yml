@@ -119,11 +119,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - run: node --test scripts/*.test.mjs
       - name: shellcheck the deploy scripts
-        run: shellcheck -x voicebox/deploy/install.sh deploy/install.sh deploy/watcher/update.sh deploy/watcher/test.sh
+        run: shellcheck -x voicebox/deploy/install.sh deploy/install.sh deploy/watcher/update.sh deploy/watcher/test.sh deploy/backup/backup.sh deploy/backup/test.sh
       - name: the update watcher's paths
         # Every branch of update.sh against fake docker, curl and timeout commands. Linux here, so the
         # flock test runs instead of being skipped.
         run: bash deploy/watcher/test.sh
+      - name: the backup's paths
+        # Every branch of backup.sh against fake docker and rclone commands, including the one that
+        # matters most: the audio vault is copied, never synced.
+        run: bash deploy/backup/test.sh
 
   secrets:
     name: secrets
