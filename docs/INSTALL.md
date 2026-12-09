@@ -1,8 +1,9 @@
 # Installing Vesper
 
-Stage 1 is "a way in": a published image, a compose file and an installer. What runs is the same
-skeleton as stage 0, now on the box, behind `tailscale serve`, with a container health check that is the
-binary asking itself. The reading pane still does not exist; `PLAN.md` has the order.
+Stage 1 was "a way in": a published image, a compose file and an installer. Stage 2 added the update
+watcher, so the box moves to a new image without a shell session. What runs is still the skeleton on the
+box, behind `tailscale serve`, with a container health check that is the binary asking itself. The reading
+pane does not exist yet; `PLAN.md` has the order.
 
 Nothing here compiles. CI builds the image for `linux/amd64` and `linux/arm64` on a green `main` and
 pushes it to GHCR; the potato pulls a finished digest (AGENTS.md, `docs/CI.md`).
@@ -12,7 +13,8 @@ pushes it to GHCR; the potato pulls a finished digest (AGENTS.md, `docs/CI.md`).
 | Thing | Where |
 |---|---|
 | `ghcr.io/autumnsgrove/vesper` | the image, two architectures, `:latest` and `:r<count>.<sha>` |
-| `~/Vesper` | the checkout the installer runs from, and where `data/` and `.env` live |
+| `~/Vesper` | the checkout the installer runs from, and where `data/`, `update-signal/` and `.env` live |
+| `vesper-update.path`, `vesper-tick.timer` | the host's update watcher, outside every container (`docs/UPDATE.md`) |
 | `127.0.0.1:8900` | the only listener, on the host's loopback |
 | `tailscale serve` | the only way in from the tailnet |
 
@@ -32,9 +34,10 @@ git clone https://github.com/AutumnsGrove/vesper ~/Vesper
 ```
 
 `deploy/install.sh` checks docker, the compose plugin and the `docker` group, checks port 8900 is free,
-creates `~/Vesper/data`, writes `~/Vesper/.env` (mode `0600`, never overwritten), pulls the image,
-**writes the pulled digest back into `VESPER_IMAGE`**, starts it, and waits for the container to report
-healthy. `--dry-run` prints every step; `--no-start` prepares and stops.
+creates `~/Vesper/data` and `~/Vesper/update-signal`, writes `~/Vesper/.env` (mode `0600`, never
+overwritten), pulls the image, **writes the pulled digest back into `VESPER_IMAGE`**, installs and enables
+the watcher's systemd units, starts the container, and waits for it to report healthy. `--dry-run` prints
+every step; `--no-start` prepares and stops. The units are the only thing it needs sudo for.
 
 Then make it reachable, from the potato:
 
@@ -47,7 +50,8 @@ and nothing else, so the version in the response names the commit the image was 
 
 Installed this way on the potato on 2026-12-09, as `r50.0969b91`, digest
 `sha256:c4de9f0b…` pinned in `~/Vesper/.env`, serving
-`https://lepotato.taild95077.ts.net:8900` to the tailnet only.
+`https://lepotato.taild95077.ts.net:8900` to the tailnet only. That install predates the watcher; running
+`deploy/install.sh` again on the box adds the units and leaves the pin, `.env` and the container alone.
 
 ## 3. The voice box, from the box
 
@@ -102,20 +106,30 @@ value.
 
 ## 5. Updating
 
-Today, by hand:
+From the box, without touching anything by hand:
 
 ```bash
-cd ~/Vesper && git pull
-docker compose pull && docker compose up -d
+sudo systemctl start vesper-update.service
+cat ~/Vesper/update-signal/result
 ```
 
-`VESPER_IMAGE` is pinned to a digest, so `docker compose pull` fetches that digest; to move to a newer
-image, delete the `VESPER_IMAGE` line in `.env` and run `deploy/install.sh` again, which pulls
-`:latest` and pins whatever it got.
+The watcher resolves `:latest` on GHCR, pins the digest it found in `.env`, pulls, recreates the
+container, waits up to 120 s for it to report healthy, and writes a result on every path an update can
+take. If the new image
+never becomes healthy, the previous digest and the database snapshot go back and the result says what
+happened. Signal files, the snapshot rule, the rollback drill and the journal commands are in
+`docs/UPDATE.md`.
 
-**Stage 2 replaces this.** The app will write an update request file, and a host-side systemd oneshot
-will do the pull, the snapshot, the recreate and the rollback, and write a `result` on every path. The
-app never updates itself, and this section will be rewritten with the commands that actually worked.
+Two things still done by hand:
+
+- **Rolling back deliberately** is the same unit with `VESPER_UPDATE_TAG` set to another tag in the same
+  repository; the drill in `docs/UPDATE.md` §6 is the worked example.
+- **A first start with no watcher**, on a machine without systemd, is the old sequence: `git pull`,
+  `docker compose pull && docker compose up -d`.
+
+`VESPER_IMAGE` is pinned to a digest, so `docker compose pull` fetches that digest; to move to a newer
+image by hand, delete the `VESPER_IMAGE` line in `.env` and run `deploy/install.sh` again, which pulls
+`:latest` and pins whatever it got.
 
 ## 6. When something is wrong
 
@@ -134,3 +148,8 @@ docker compose exec vesper /app/vesper healthcheck   # the same probe the image'
   binary means it is not listening at all. Read the log.
 - **The image will not pull**: the GHCR package is private. Make it public on GitHub (Packages,
   `vesper`, Package settings), or authenticate the box to GHCR.
+- **An update did nothing**: read `~/Vesper/update-signal/result` first. `"skipped"` means the box was
+  already on that digest. A `failed` detail names the step, and `journalctl -u vesper-update.service` has
+  the full log of it. `docs/UPDATE.md` §4 has the path by path behaviour.
+- **The watcher is not installed**: `systemctl is-active vesper-update.path`. If it is `inactive` or the
+  unit is missing, run `deploy/install.sh` again on the box; that step is idempotent.

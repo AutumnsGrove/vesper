@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Install or update Vesper on the potato.
 #
-# Run it from a checkout of this repository, as the user who will own the install (not root; it uses
-# sudo for nothing yet, but the update watcher in stage 2 will, so the rule starts here):
+# Run it from a checkout of this repository, as the user who will own the install (not root; it uses sudo
+# for one thing, installing the update watcher's systemd units, and nothing else):
 #
 #   git clone https://github.com/AutumnsGrove/vesper ~/Vesper
 #   ~/Vesper/deploy/install.sh
@@ -11,7 +11,7 @@
 # ~/Vesper/.env so the next start is the same bytes rather than whatever :latest has drifted to.
 #
 #   deploy/install.sh --dry-run    print every step without doing any of it
-#   deploy/install.sh --no-start   prepare .env and the folders, do not start the container
+#   deploy/install.sh --no-start   prepare .env, the folders and the watcher, do not start the container
 #
 # Safe to re-run. An existing .env is never overwritten: VESPER_IMAGE is the one line this script owns,
 # and it only rewrites it when the operator has not pinned something themselves.
@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--dry-run) DRY=1; shift ;;
 	--no-start) START=0; shift ;;
-	-h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+	-h | --help) sed -n '2,/^[^#]/p' "$0" | sed '$d'; exit 0 ;;
 	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
 done
@@ -88,7 +88,7 @@ fi
 # ---- folders -----------------------------------------------------------
 
 say "Folders"
-run mkdir -p "$INSTALL_DIR/data"
+run mkdir -p "$INSTALL_DIR/data" "$INSTALL_DIR/update-signal"
 
 # ---- settings ----------------------------------------------------------
 # UID and GID are the only thing written on a first run: the container runs as this user so the files it
@@ -104,7 +104,8 @@ else
 			echo "VESPER_UID=$(id -u)"
 			echo "VESPER_GID=$(id -g)"
 			echo "# VESPER_IMAGE is written by this script once the image is pulled, and rewritten by the"
-			echo "# update watcher (stage 2) to a digest. Unset, compose falls back to :latest."
+			echo "# update watcher to the digest it moved to (docs/UPDATE.md). Unset, compose falls back to"
+			echo "# :latest."
 			echo "# The secrets live in this file too, mode 0600, and are never committed (docs/INSTALL.md §3)."
 		} >"$ENV_FILE"
 		chmod 600 "$ENV_FILE"
@@ -114,7 +115,7 @@ fi
 
 # ---- the image ---------------------------------------------------------
 # Pin what was actually pulled. The first start of a fresh install is then the same bytes on every box,
-# and stage 2's watcher has one line to rewrite rather than a policy to invent.
+# and the update watcher has one line to rewrite rather than a policy to invent.
 say "Image"
 # Empty means unpinned: compose falls back to :latest and this script writes the digest it pulled. A
 # value here is either this script's own digest or an operator's deliberate pin, and neither is touched.
@@ -134,6 +135,35 @@ else
 	else
 		echo "  using $IMAGE"
 	fi
+fi
+
+# ---- the update handshake ----------------------------------------------
+# The watcher is the host side of the update handshake (docs/UPDATE.md): the app asks by writing a file,
+# and this script resolves the newest digest, snapshots, pulls, recreates, polls health and rolls back,
+# writing a result on every path. Installing it here is what makes an update routine instead of a session
+# at a shell. The units are templates: @INSTALL_DIR@ and @USER@ are filled in below.
+say "Update watcher (systemd units)"
+WATCHER_UNITS="vesper-update.path vesper-update.service vesper-tick.service vesper-tick.timer"
+if [ "$DRY" -eq 1 ]; then
+	echo "  would install $WATCHER_UNITS for $(id -un), then enable vesper-update.path and vesper-tick.timer"
+elif ! command -v systemctl >/dev/null 2>&1; then
+	echo "  no systemd here (a Mac, or a container): skipping; the watcher is a box thing"
+else
+	command -v flock >/dev/null || die "flock (util-linux) is required by the update watcher"
+	units_dir="$(mktemp -d)"
+	trap 'rm -rf "$units_dir"' EXIT
+	for unit in $WATCHER_UNITS; do
+		sed -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@USER@|$(id -un)|g" \
+			"$INSTALL_DIR/deploy/watcher/$unit" >"$units_dir/$unit"
+		if command -v systemd-analyze >/dev/null 2>&1; then
+			# Only report problems with this unit, not with everything else on the machine.
+			systemd-analyze verify "$units_dir/$unit" 2>&1 | grep -F "$unit" || true
+		fi
+		sudo install -m 644 "$units_dir/$unit" "/etc/systemd/system/$unit"
+	done
+	chmod +x "$INSTALL_DIR/deploy/watcher/update.sh"
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now vesper-update.path vesper-tick.timer
 fi
 
 # ---- start -------------------------------------------------------------
@@ -165,6 +195,9 @@ if [ "$START" -eq 1 ]; then
 			sleep 2
 		done
 		printf '  %-34s%s\n' "container health:" "$state"
+		if command -v systemctl >/dev/null 2>&1; then
+			printf '  %-34s%s\n' "update watcher:" "$(systemctl is-active vesper-update.path vesper-tick.timer 2>/dev/null | tr '\n' ' ' || true)"
+		fi
 		if [ "$state" != "healthy" ]; then
 			(cd "$INSTALL_DIR" && docker compose logs --tail 20 vesper) >&2 || true
 			die "the container did not report healthy within ${HEALTH_TIMEOUT_S} s"
@@ -189,5 +222,8 @@ Next steps
        curl -fsS -o /tmp/vesper-probe.mp3 "\$VESPER_TTS_URL/v1/audio/speech" \\
          -H 'Content-Type: application/json' \\
          -d '{"model":"kokoro-82m","voice":"af_heart","input":"Vesper is awake."}'
-  3. Fill in the secrets in $ENV_FILE (mode 0600) as the slices that read them arrive.
+  3. Update it from now on without a shell session, once CI has published a newer image:
+       sudo systemctl start vesper-update.service
+     and read what happened in $INSTALL_DIR/update-signal/result (docs/UPDATE.md).
+  4. Fill in the secrets in $ENV_FILE (mode 0600) as the slices that read them arrive.
 NEXT
