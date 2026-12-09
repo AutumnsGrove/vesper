@@ -1,0 +1,11 @@
+[Unit]
+Description=Vesper nightly backup at 03:50
+
+[Timer]
+OnCalendar=*-*-* 03:50:00
+# A box that was off at 03:50 takes the backup when it comes back, rather than skipping the night.
+Persistent=true
+Unit=vesper-backup.service
+
+[Install]
+WantedBy=timers.target

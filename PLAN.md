@@ -483,7 +483,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every update run | done |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
-| 5 | Backups | nightly R2, prune, restore drill | not started |
+| 5 | Backups | nightly R2, prune, restore drill | built; the restore drill on the box is the gate |
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
@@ -663,6 +663,29 @@ failure in `doctor` with the remedy in the detail ("start the current image"), r
 migration. That case is reachable on purpose: the update watcher can put an older image back beside a newer
 database, which is why it takes the snapshot first and restores it before the older binary starts. The voice
 box probe stays out of `doctor` and belongs to the voice chain in S4, where the code that needs it lives.
+
+**D22 — The backup is a host job, it copies the vault and never syncs it, and the bucket is the project's
+own.** Settled 2026-12-09, with stage 5. Three choices, each cheap to overturn.
+
+*On the host, not in the app.* The image is distroless: no rclone, no shell, and no business holding
+credentials that can write to the vault. So the job is a systemd timer beside the update watcher, running
+the same two things a person would by hand: the app's own `snapshot` subcommand, then rclone. The app gains
+nothing, which also means a compromised app cannot reach the bucket at all.
+
+*Copy, never sync.* The local audio tree is an LRU working set and R2 is the authority (the vault section),
+so `rclone sync` would delete from the bucket every segment the box had evicted. `copy` is the only verb
+that is safe in that direction, and `deploy/backup/test.sh` fails if the word `sync` appears.
+
+*Its own bucket, its own token.* `vesper-backups`, and an R2 token scoped to that one bucket, per the
+house rule that a project does not share a prefix. The consequence worth knowing: `rclone lsf r2vesper:`
+lists buckets and therefore answers 403, because listing buckets needs an account-wide permission the token
+does not have. Every path names the bucket. The keys live in the deploy user's rclone config rather than
+`~/Vesper/.env`, because the container does not read them; when S5 needs the app to fetch a cold segment,
+that is a second, read-only credential with its own line, not this one.
+
+*Thirty daily snapshots, and no retention on audio.* The text changes and the audio does not: keeping every
+version of a database that is mostly rows for documents already in the vault buys nothing, while deleting a
+rendition cannot be undone by re-running anything. So `db/` keeps 30 and `audio/` keeps everything.
 
 ---
 

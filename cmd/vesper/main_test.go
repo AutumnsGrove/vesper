@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/version"
 )
 
@@ -230,5 +231,51 @@ func TestDoctorFailsOnAMissingInstall(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "fail  data") {
 		t.Errorf("output = %q, want a failed data check", stdout.String())
+	}
+}
+
+// TestSnapshotOutWritesWhereTheBackupAsks is the other half of the same contract: the nightly backup must
+// not write into data/backups/pre-update.db, because the watcher treats that file existing as proof that
+// *its* snapshot command ran, and a rollback would then restore a backup rather than a pre-update copy.
+func TestSnapshotOutWritesWhereTheBackupAsks(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	var stdout, stderr bytes.Buffer
+
+	if err := run([]string{"snapshot", "-data", dir, "-out", "backups/nightly.db"}, &stdout, &stderr); err != nil {
+		t.Fatalf("run(snapshot -out): %v\n%s", err, stderr.String())
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "backups", "nightly.db")); err != nil {
+		t.Fatalf("nightly snapshot: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "backups", "pre-update.db")); !os.IsNotExist(err) {
+		t.Errorf("pre-update.db exists (%v), want the -out path only", err)
+	}
+}
+
+// TestSnapshotOutStaysInsideTheDataDirectory refuses the flag values that would write outside the data
+// directory, which is the one thing an operator-supplied path can do that a default cannot.
+func TestSnapshotOutStaysInsideTheDataDirectory(t *testing.T) {
+	for _, out := range []string{"", "/tmp/elsewhere.db", "../elsewhere.db", "backups/../../elsewhere.db"} {
+		inv, err := parseInvocation([]string{"snapshot", "-out", out}, io.Discard)
+		if err == nil {
+			t.Errorf("-out %q was accepted as %q, want an error", out, inv.snapshotOut)
+			continue
+		}
+		if !strings.Contains(err.Error(), "-out") {
+			t.Errorf("-out %q: error %q does not name the flag", out, err)
+		}
+	}
+}
+
+// TestSnapshotOutDefaultsToTheWatchersName keeps the flag from quietly changing what the update watcher
+// restores: with no -out, the path is exactly the one store.SnapshotName names.
+func TestSnapshotOutDefaultsToTheWatchersName(t *testing.T) {
+	inv, err := parseInvocation([]string{"snapshot"}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.snapshotOut != store.SnapshotName {
+		t.Errorf("snapshotOut = %q, want %q", inv.snapshotOut, store.SnapshotName)
 	}
 }
