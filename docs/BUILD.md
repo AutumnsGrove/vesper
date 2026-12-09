@@ -38,6 +38,7 @@ origin. If it passes there, CI will pass.
 
 ```
 cmd/vesper/        the entry point, and nothing else: flags, signals, loopback check
+internal/text/     the canonical string, its spoken sidecar and the map between them
 internal/serve/    the one HTTP surface: /healthz and the embedded frontend today
 internal/version/  the build stamp, set by -ldflags
 web/               the SvelteKit app; web/embed.go carries the build into the binary
