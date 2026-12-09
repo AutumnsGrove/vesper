@@ -53,9 +53,10 @@ Installed this way on the potato on 2026-12-09, as `r50.0969b91`, digest
 
 This was the one path verified by hand in both directions separately and never end to end. It works,
 and it was measured on the potato on 2026-12-09: a 103-character sentence came back as 89,088 bytes of
-MPEG-2 Layer III (24 kHz mono, 128 kbps, the format D13 records) in **1.9 s**, and
-`/v1/audio/speech/timed` returned word timings that slice the input exactly. From the potato, with
-`VESPER_TTS_URL` in `~/Vesper/.env`:
+MPEG-2 Layer III, exactly 232 frames at 384 bytes, which at 24 kHz mono and 128 kbps is **5.568 s of
+audio** synthesised in **1.6 s** inside a **1.9 s round trip** (RTF about 0.29).
+`/v1/audio/speech/timed` returned the same 5.568 s with 17 word timings that slice the input exactly.
+From the potato, with `VESPER_TTS_URL` in `~/Vesper/.env`:
 
 ```bash
 set -a && . ~/Vesper/.env && set +a
@@ -70,9 +71,12 @@ ls -l /tmp/vesper-probe.mp3    # tens of KB of MP3, not an HTML error page
 AdGuard on `127.0.0.1`, so `autumns-macbook-air-2.taild95077.ts.net` is a `curl: (6) Could not resolve
 host` until something answers for it. The potato carries a pin in `/etc/hosts`
 (`100.94.193.102 autumns-macbook-air-2.taild95077.ts.net`), which is enough because tailnet addresses are
-stable and TLS still verifies against the name. The tidier fix is a `.ts.net` rewrite in AdGuard; until
-then, a new `VESPER_TTS_URL` host needs a pin, or the voice chain fails with a DNS error instead of
-falling through.
+stable and TLS still verifies against the name. The tidier fix is a `.ts.net` rewrite in AdGuard.
+
+Until then, a new `VESPER_TTS_URL` host needs a pin for a reason worth being precise about: the failure
+is **not** a loud one. The chain probes each entry with a 500 ms deadline and a circuit breaker, so an
+entry that cannot be resolved is skipped as unhealthy and synthesis falls through to OpenRouter. A
+missing pin therefore costs the free path and spends money quietly, which is worse than an error.
 
 `voicebox/README.md` has the other side: the launchd job on the Air and the tailnet address it serves.
 Vesper's install only points `VESPER_TTS_URL` at it (`docs/spikes/2026-12-08-kokoro-probe.md`).
