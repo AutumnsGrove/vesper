@@ -53,8 +53,9 @@ a chapter that does not exist; `404` for a document that does not.
 
 `queued` with a `retry_at` and a `last_error` means the voice boxes could not be reached and the job will try
 again then (growing waits, eight attempts). `failed` is final and `last_error` says why: a voice the box does
-not have, or the eighth failed attempt. `done` and `total` count speakable sentences; a line of asterisks has
-nothing to say and is not counted.
+not have, or the eighth failed attempt. `done` and `total` count speakable sentences, and a sentence that
+repeats counts once for each place it appears, so a finished job always reads `done` of `total`. A line of
+asterisks has nothing to say and is not counted.
 
 ## 4. The timeline and the audio
 

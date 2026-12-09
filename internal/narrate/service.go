@@ -202,8 +202,12 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		return err
 	}
 
-	done := len(have)
-	if err := s.Store.SetJobProgress(ctx, job.ID, done, len(todo)); err != nil {
+	// Progress counts positions in the chapter, cached or freshly narrated, so a repeated sentence counts once
+	// for each place it appears. Starting at the number of distinct segments under-reports a chapter that repeats
+	// itself, and a finished job would read "2 of 3", which the player draws as a bar that never fills.
+	done := 0
+	total := len(todo)
+	if err := s.Store.SetJobProgress(ctx, job.ID, done, total); err != nil {
 		return err
 	}
 	for i, k := range todo {
@@ -213,12 +217,13 @@ func (s *Service) run(ctx context.Context, job store.Job) error {
 		if err := s.flight.do(ids[i], func() error { return s.render(ctx, k, spec, segSpec, ids[i]) }); err != nil {
 			return fmt.Errorf("sentence %d of %q: %w", k.Idx+1, job.DocID, err)
 		}
-		done++
-		if err := s.Store.SetJobProgress(ctx, job.ID, done, len(todo)); err != nil {
+		done = i + 1
+		if err := s.Store.SetJobProgress(ctx, job.ID, done, total); err != nil {
 			return err
 		}
 	}
-	return nil
+	// The last positions may all have been cached already, so the loop can end below the total.
+	return s.Store.SetJobProgress(ctx, job.ID, total, total)
 }
 
 // render makes one segment: speak the chunk, map the engine's word offsets back to the canonical text, write

@@ -508,6 +508,36 @@ func TestSegmentsOfDifferentFormatsAreNotJoined(t *testing.T) {
 	}
 }
 
+func TestAJobCountsARepeatedSentenceAtEachPlaceItAppears(t *testing.T) {
+	r := newRig(t)
+	r.start(t)
+	doc := r.add(t, "Yes. No. Yes.")
+
+	first, _, err := r.svc.Narrate(t.Context(), doc.ID, defaultSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.await(t, first.ID, store.JobDone, store.JobFailed)
+	// The second "Yes." is the first one's recording, so three sentences cost two calls.
+	if n := len(r.voice.spoken()); n != 2 {
+		t.Fatalf("%d synthesis calls, want 2", n)
+	}
+
+	// Asking again is a new job over a chapter that is entirely cached: three positions, two distinct
+	// segments. Counting the segments makes it finish at "2 of 3", a bar the player would never fill.
+	second, created, err := r.svc.Narrate(t.Context(), doc.ID, defaultSpec)
+	if err != nil || !created {
+		t.Fatalf("second Narrate = %+v, %v, %v; want a new job", second, created, err)
+	}
+	done := r.await(t, second.ID, store.JobDone, store.JobFailed)
+	if done.State != store.JobDone || done.Done != 3 || done.Total != 3 {
+		t.Fatalf("job = %d of %d (%s), want 3 of 3", done.Done, done.Total, done.State)
+	}
+	if n := len(r.voice.spoken()); n != 2 {
+		t.Errorf("%d synthesis calls after the second job, want 2: a cached sentence costs nothing", n)
+	}
+}
+
 func TestNarrateRefusesWhatCouldNeverWork(t *testing.T) {
 	r := newRig(t)
 	doc := r.add(t, story)
