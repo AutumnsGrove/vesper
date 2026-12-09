@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -112,6 +113,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if n > 0 {
 		s.log().Info("requeued jobs a previous run left running", "jobs", n)
 	}
+	s.sweepTemps()
 
 	var wg sync.WaitGroup
 	for range Concurrency {
@@ -119,6 +121,35 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	wg.Wait()
 	return ctx.Err()
+}
+
+// sweepTemps removes the assembly temp files a previous process left half-written. Each join builds its own
+// temp so two requests cannot collide on one, which also means a process killed mid-join (every update sends
+// SIGTERM) leaves its temp behind and nothing else ever looks at it. Only one process writes to the data
+// directory, so anything here at startup is a leftover rather than a build in progress.
+func (s *Service) sweepTemps() {
+	dir := filepath.Join(s.DataDir, AssemblyDir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			s.log().Warn("could not look for half-written assemblies", "dir", dir, "error", err)
+		}
+		return
+	}
+	removed := 0
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".tmp") {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.log().Warn("could not remove a half-written assembly", "file", entry.Name(), "error", err)
+			continue
+		}
+		removed++
+	}
+	if removed > 0 {
+		s.log().Info("removed half-written assemblies a previous run left", "files", removed)
+	}
 }
 
 func (s *Service) work(ctx context.Context) {

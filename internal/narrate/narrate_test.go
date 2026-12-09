@@ -579,6 +579,38 @@ func TestAJobCountsARepeatedSentenceAtEachPlaceItAppears(t *testing.T) {
 	}
 }
 
+func TestAStartSweepsHalfWrittenAssembliesAndNothingElse(t *testing.T) {
+	r := newRig(t)
+	dir := filepath.Join(r.dir, AssemblyDir)
+	if err := os.MkdirAll(dir, audioDirMode); err != nil {
+		t.Fatal(err)
+	}
+	// What a process killed mid-join leaves: the name os.CreateTemp made for that build.
+	left := filepath.Join(dir, "deadbeef.mp3.123456.txt.tmp")
+	whole := filepath.Join(dir, "deadbeef.mp3")
+	for path, body := range map[string]string{left: "half a chapter", whole: "a whole chapter"} {
+		if err := os.WriteFile(path, []byte(body), audioMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.start(t)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(left); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a half-written assembly survived a start, and nothing will ever remove it")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := os.Stat(whole); err != nil {
+		t.Errorf("the sweep took a finished assembly with it: %v", err)
+	}
+}
+
 func TestNarrateRefusesWhatCouldNeverWork(t *testing.T) {
 	r := newRig(t)
 	doc := r.add(t, story)
