@@ -41,7 +41,7 @@ setup() {
 	: >"$SB/calls.log"
 	: >"$SB/remote-db.txt"
 	export SB INST
-	export FAKE_SNAPSHOT_FAIL=0 FAKE_SNAPSHOT_NOOP=0 FAKE_UPLOAD_FAIL=0 FAKE_AUDIO_FAIL=0
+	export FAKE_SNAPSHOT_FAIL=0 FAKE_SNAPSHOT_NOOP=0 FAKE_UPLOAD_FAIL=0 FAKE_AUDIO_FAIL=0 FAKE_LSF_FAIL=0
 	export FAKE_REMOTE_LIST="" FAKE_HAVE_AUDIO=0
 
 	cat >"$SB/bin/timeout" <<'T'
@@ -74,6 +74,7 @@ copy)
 	[ "$FAKE_AUDIO_FAIL" = "1" ] && { echo "connection reset"; exit 1; }
 	exit 0 ;;
 lsf)
+	[ "$FAKE_LSF_FAIL" = "1" ] && { echo "403 AccessDenied"; exit 1; }
 	printf '%s\n' "$FAKE_REMOTE_LIST"
 	exit 0 ;;
 deletefile)
@@ -159,6 +160,33 @@ export FAKE_AUDIO_FAIL=1
 run_backup
 check "exits non-zero" test "$RC" -ne 0
 check "no summary claiming success" not_contains "$SB/out.log" "backup ok:"
+teardown
+
+echo "a failed listing fails the run instead of quietly skipping retention"
+setup
+export FAKE_REMOTE_LIST="vesper-2026-12-08.db
+vesper-2026-12-09.db"
+export FAKE_LSF_FAIL=1
+run_backup
+check "exits non-zero" test "$RC" -ne 0
+check "says retention did not run" contains "$SB/out.log" "retention did not run"
+check "the rclone error is passed through" contains "$SB/out.log" "403 AccessDenied"
+check "no summary claiming success" not_contains "$SB/out.log" "backup ok:"
+teardown
+
+echo "last night's snapshot is not uploaded as tonight's"
+setup
+run_backup
+check "the first night exits 0" test "$RC" -eq 0
+check "the first night uploaded" test -e "$SB/state/uploaded.txt"
+# The file from the successful run above is still in place, which is exactly the state a box is in on its
+# second night. A snapshot command that now exits 0 without writing must not let it through.
+export FAKE_SNAPSHOT_NOOP=1
+: >"$SB/state/uploaded.txt"
+run_backup
+check "the second night exits non-zero" test "$RC" -ne 0
+check "the stale file is refused, not uploaded" test ! -s "$SB/state/uploaded.txt"
+check "names the missing file" contains "$SB/out.log" "empty or missing"
 teardown
 
 echo "retention keeps the newest N and deletes the oldest first"

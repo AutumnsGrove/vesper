@@ -45,7 +45,12 @@ command -v rclone >/dev/null || {
 
 # The snapshot goes through the container's own subcommand. `docker compose exec` ignores the image's
 # ENTRYPOINT, so the path is spelled out (docs/BUILD.md §8).
+#
+# Delete last night's file first. The file outlives the run, so without this a snapshot command that exits 0
+# and writes nothing leaves yesterday's database in place, the check below passes, and tonight's object is
+# yesterday's data under today's name. The update watcher deletes `pre-update.db` for the same reason.
 mkdir -p "$DATA/backups"
+rm -f "$DATA/backups/nightly.db"
 snapshot_log="$(mktemp)"
 trap 'rm -f "$snapshot_log"' EXIT
 if ! timeout 120 docker compose exec -T "$SERVICE" /app/vesper snapshot -data /data -out backups/nightly.db \
@@ -72,8 +77,19 @@ if [ -d "$DATA/audio" ]; then
 fi
 
 # Retention: the names sort by date, so the oldest are the ones at the front.
+#
+# The listing's exit status is captured explicitly. Fed to `mapfile` through a process substitution, a
+# failed `rclone lsf` would vanish and retention would quietly do nothing while the run reported a clean
+# night, which is how a bucket grows forever with nothing in `systemctl --failed`.
 removed=0
-mapfile -t snapshots < <(timeout 60 rclone lsf "$REMOTE/db" | sort)
+if ! listing="$(timeout 60 rclone lsf "$REMOTE/db" | sort)"; then
+	echo "backup: could not list $REMOTE/db, so retention did not run: $listing" >&2
+	exit 1
+fi
+snapshots=()
+if [ -n "$listing" ]; then
+	mapfile -t snapshots <<<"$listing"
+fi
 excess=$((${#snapshots[@]} - KEEP))
 if [ "$excess" -gt 0 ]; then
 	for old in "${snapshots[@]:0:$excess}"; do
