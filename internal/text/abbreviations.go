@@ -284,8 +284,12 @@ var saintNames = map[string]bool{
 	"peter": true, "joseph": true, "mary": true, "george": true, "james": true, "michael": true,
 }
 
-// isSaintName reports whether the word after "St." continues a known saint's name.
+// isSaintName reports whether the word after "St." continues a known saint's name. A possessive is the
+// same name: "St. Clair's shore" is the saint's shore, and nextWord hands "Clair's" over whole.
 func isSaintName(next string) bool {
+	if i := strings.IndexAny(next, "'’"); i >= 0 {
+		next = next[:i]
+	}
 	return saintNames[strings.ToLower(next)]
 }
 

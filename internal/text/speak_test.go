@@ -143,6 +143,10 @@ func TestSpeakDecidesStAndFtByContext(t *testing.T) {
 		{"Fort St. was closed.", "Fort Street was closed."},
 		{"Point St. was closed.", "Point Street was closed."},
 		{"Fort St. John is in BC.", "Fort Saint John is in BC."},
+		// A possessive is the same name, not a new word.
+		{"Lake St. Clair's shore is calm.", "Lake Saint Clair's shore is calm."},
+		{"Mount St. Helens's peak is high.", "Mount Saint Helens's peak is high."},
+		{"King St. Mary's Road was closed.", "King Saint Mary's Road was closed."},
 		// A shared noun before a capital is a street by default: a new sentence is far more likely
 		// than an unusual place name, and only a known saint name counts as one.
 		{"We drove to King St. Then we left.", "We drove to King Street. Then we left."},
