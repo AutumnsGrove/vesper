@@ -45,10 +45,17 @@ tailscale serve --bg --https=8900 http://127.0.0.1:8900
 and open it from a phone on the tailnet. `/healthz` answers `{"status":"ok","version":"r<count>.<sha>"}`
 and nothing else, so the version in the response names the commit the image was built from.
 
-## 3. The voice box, checked from the box
+Installed this way on the potato on 2026-12-09, as `r50.0969b91`, digest
+`sha256:c4de9f0b…` pinned in `~/Vesper/.env`, serving
+`https://lepotato.taild95077.ts.net:8900` to the tailnet only.
 
-This is the one path that was verified by hand and never end to end: the potato has never asked the Air
-for audio. After the install, from the potato, with `VESPER_TTS_URL` in `~/Vesper/.env`:
+## 3. The voice box, from the box
+
+This was the one path verified by hand in both directions separately and never end to end. It works,
+and it was measured on the potato on 2026-12-09: a 103-character sentence came back as 89,088 bytes of
+MPEG-2 Layer III (24 kHz mono, 128 kbps, the format D13 records) in **1.9 s**, and
+`/v1/audio/speech/timed` returned word timings that slice the input exactly. From the potato, with
+`VESPER_TTS_URL` in `~/Vesper/.env`:
 
 ```bash
 set -a && . ~/Vesper/.env && set +a
@@ -56,8 +63,16 @@ curl -fsS "$VESPER_TTS_URL/health"
 curl -fsS -o /tmp/vesper-probe.mp3 "$VESPER_TTS_URL/v1/audio/speech" \
   -H 'Content-Type: application/json' \
   -d '{"model":"kokoro-82m","voice":"af_heart","input":"Vesper is awake."}'
-ls -l /tmp/vesper-probe.mp3    # a few hundred KB of MP3, not an HTML error page
+ls -l /tmp/vesper-probe.mp3    # tens of KB of MP3, not an HTML error page
 ```
+
+**The name has to resolve on the potato, and MagicDNS does not.** `resolv.conf` there points at
+AdGuard on `127.0.0.1`, so `autumns-macbook-air-2.taild95077.ts.net` is a `curl: (6) Could not resolve
+host` until something answers for it. The potato carries a pin in `/etc/hosts`
+(`100.94.193.102 autumns-macbook-air-2.taild95077.ts.net`), which is enough because tailnet addresses are
+stable and TLS still verifies against the name. The tidier fix is a `.ts.net` rewrite in AdGuard; until
+then, a new `VESPER_TTS_URL` host needs a pin, or the voice chain fails with a DNS error instead of
+falling through.
 
 `voicebox/README.md` has the other side: the launchd job on the Air and the tailnet address it serves.
 Vesper's install only points `VESPER_TTS_URL` at it (`docs/spikes/2026-12-08-kokoro-probe.md`).
