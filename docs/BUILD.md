@@ -25,7 +25,7 @@ only needed to build or run the image; nothing in `make check` uses it.
 make check          # everything CI requires: the only command to remember
 make check-fast     # formatting, vet and the Go tests: the pre-commit subset
 make build          # the frontend, embedded, into bin/vesper
-make run            # run from source on 127.0.0.1:8900
+make run            # run from source on 127.0.0.1:8900 (every route but /healthz wants a login, see below)
 make web            # the frontend alone, into web/build
 make test           # the Go tests under the race detector
 make lint           # staticcheck and golangci-lint
@@ -38,6 +38,21 @@ make clean          # remove build output, keeping the embed placeholder
 `make check` on a fresh clone is the gate: it installs the frontend dependencies, builds the frontend,
 compiles the Go with cgo off, runs everything, and proves the built app loads nothing from another
 origin. If it passes there, CI will pass.
+
+### Calling a local build
+
+Every route except `/healthz` is behind the identity lock, and `tailscale serve` is what supplies the
+header in production. From a checkout there is no proxy, so send the header yourself:
+
+```bash
+H='Tailscale-User-Login: dev@localhost'
+curl -s -H "$H" -d '{"text":"The curb was wet."}' http://127.0.0.1:8900/api/v1/documents
+```
+
+Narration needs a voice box. Without one the app still starts and reads, and says in its log that nothing can
+be narrated; point `VESPER_TTS_URL` at a box (`make run VESPER_TTS_URL=http://127.0.0.1:8880`, or export it)
+to hear it. A browser pointed at the port gets a 401 for the same reason. The built app is meant to be opened through
+the tailnet address, and the frontend's dev server will send the header itself once the player lands.
 
 ## 3. The tree
 

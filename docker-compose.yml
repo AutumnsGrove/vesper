@@ -21,6 +21,11 @@ services:
       # Where the binary looks for its database. The volume below is the same directory, so this is the only
       # place the container and the host agree on the path. A checkout defaults to ./data instead.
       VESPER_DATA_DIR: /data
+      # The voice boxes, in the order they are tried: one address, or several separated by commas. Compose
+      # reads these from ~/Vesper/.env; unset they are empty, and an empty list means nothing can be narrated
+      # (doctor says so). The key is optional, sent as a bearer token to every box if it is set.
+      VESPER_TTS_URL: ${VESPER_TTS_URL:-}
+      VESPER_TTS_KEY: ${VESPER_TTS_KEY:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -29,5 +34,6 @@ services:
       # Everything Vesper keeps that is not in the image: the SQLite database, the audio working set.
       # A plain host folder, so backups and the update watcher can reach it (PLAN.md, "The vault").
       - ./data:/data
-    # The secrets file (VESPER_TTS_URL and friends) is mounted by the slice that first reads it, so that
-    # the container holds exactly the variables the binary uses and no more (docs/INSTALL.md §3).
+    # Each slice adds a variable above in the commit that first reads it, so that the container holds exactly
+    # the variables the binary uses and no more (docs/INSTALL.md §4). The OpenRouter key is not here yet:
+    # nothing reads it until the fallback entry is built.

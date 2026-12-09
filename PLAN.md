@@ -430,17 +430,18 @@ $20 a month. Here, Harbor already has the library and Vesper already has the pla
 the same box.
 
 ```
-POST   /api/v1/documents                 {url} | {text, title}       → 201 new / 200 existing
+POST   /api/v1/documents                 {text, title?} (a link arrives with S2)  → 201 new / 200 existing
 GET    /api/v1/documents                 ?limit&cursor
-GET    /api/v1/documents/{id}            doc, chapters, progress
-DELETE /api/v1/documents/{id}            ?confirm=1                 keeps segments by default
-POST   /api/v1/documents/{id}/narrate    {voice, model, engine?}    → job ids, no-op if cached
-GET    /api/v1/documents/{id}/timeline   ?chapter=N                 words with start and end times
-PUT    /api/v1/documents/{id}/progress   {chunk, word}              resume sync
-GET    /api/v1/jobs/{id}                 state, attempts, last_error
-GET    /api/v1/voices                    the catalogue: models, capability, cost per hour
+GET    /api/v1/documents/{id}            doc, text, chapters, progress
+DELETE /api/v1/documents/{id}            ?confirm=1 (without it: 409 and what would go)   keeps segments
+POST   /api/v1/documents/{id}/narrate    {voice?, model?, chapter?}  → one job, 202 new / 200 already running
+GET    /api/v1/documents/{id}/timeline   ?chapter&model&voice        words with start and end times, audio URL
+PUT    /api/v1/documents/{id}/progress   {chunk, word}               resume sync
+GET    /api/v1/jobs/{id}                 state, attempts, last_error, done of total
+GET    /api/v1/voices                    the catalogue: models, capability, cost per hour, voices, entry health
 GET    /api/v1/segments/{id}             spec, bytes, duration, play count
-GET    /audio/{segment|assembly}         range-capable mp3
+GET    /audio/assembly/{hash}            range-capable mp3, a chapter (or its narrated start)
+GET    /audio/segment/{id}               range-capable mp3, one sentence
 GET    /healthz                          status and version only
 ```
 
@@ -484,7 +485,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`), player UI next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -686,6 +687,44 @@ that is a second, read-only credential with its own line, not this one.
 *Thirty daily snapshots, and no retention on audio.* The text changes and the audio does not: keeping every
 version of a database that is mostly rows for documents already in the vault buys nothing, while deleting a
 rendition cannot be undone by re-running anything. So `db/` keeps 30 and `audio/` keeps everything.
+
+**D23 — A job is one narrate request, and a sentence is a segment, never a job.** Settled 2026-12-09, with
+S1. The first schema had `jobs.chunk_id`, which reads as one job per sentence, and `chunks.seg_id`, which
+reads as one recording per sentence. Both are wrong for what the rest of the plan needs. A job per sentence
+turns a novel into twenty thousand rows the queue has to claim one at a time, and the intake's "two
+concurrent jobs" would then mean two sentences. So a job is a document (or one chapter) in one voice
+(`jobs.spec_json`, migration 0002), the two workers each take one, and the sentences inside it are skipped
+when their segment already exists. That is also what makes a restart cheap: the process dies, the job is
+put back in the queue at the next start, and every sentence already in the vault costs nothing the second
+time, because a segment is addressed by its content (D10) and no counter has to survive the crash.
+`chunks.seg_id` stays in the schema and stays null. A chunk narrated in two voices has two segments and the
+column holds one, and since the id is `sha256(text + spec)` the join is computed rather than stored. Two
+jobs over the same sentence share one synthesis call in flight, so overlapping requests cannot pay twice.
+Mine, with the reasoning, and cheap to overturn: nothing outside the store and `internal/narrate` knows.
+
+**D24 — The chain in S1 is voice boxes only, and the breaker is the plan's numbers.** Settled 2026-12-09.
+The chain is the ordered list with the 500 ms probe and the three-failures, five-minutes breaker, and it is
+built in S1 because the gate runs against the Air and the mini sleeping. What is not in it is OpenRouter and
+piper: D15 says OpenRouter renders whole chapters and cannot be appended per sentence, which is a different
+shape of entry (a chapter that arrives in parts) and belongs with S4's catalogue, and piper has no timings
+and needs the derived path (D7). The chain takes any `Driver`, so both are an entry later and not a change
+here. The config is one variable: `VESPER_TTS_URL`, the voice box addresses in the order they are tried,
+separated by commas. A request one box refuses (an unknown voice, an empty input) stops the chain instead of
+moving on, because the next entry may cost money and would refuse it too; a request the whole chain cannot
+answer retries with a growing wait, up to eight attempts, and then fails with its last reason.
+
+**D25 — What the API does that the plan's sketch did not.** Settled 2026-12-09. Four deliberate departures,
+all recorded in `docs/API.md`. *Offsets are UTF-8 byte offsets* into the document text, as the whole system
+has always had them, and the player converts to UTF-16 indexes once per document; a second offset space on
+the server to spare the client that one pass would be the coordinate conversion AGENTS.md rules out.
+*Narrate returns one job*, not a list of job ids, which follows from D23. *The timeline covers the narrated
+start of a chapter*: audio with a hole in it would put the highlight on the wrong word from there on, so the
+chapter file is built from the leading run of sentences that exist, and the player can begin before the rest
+are rendered; each new length is a new content-addressed file and the newest three per chapter are kept.
+*A pasted document may be 8 MiB*, not the 64 KiB the intake gave every request, because it is the one request
+that is a book; every other body keeps 64 KiB. Not built, on purpose: the bearer-token door (S6, when
+Harbor is the first caller who needs it), and the app side of the update handshake that D20 put in this
+slice, which is its own pull request.
 
 ---
 

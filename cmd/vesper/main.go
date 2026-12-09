@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -19,9 +20,11 @@ import (
 
 	"github.com/AutumnsGrove/vesper/internal/doctor"
 	"github.com/AutumnsGrove/vesper/internal/human"
+	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/serve"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/version"
+	"github.com/AutumnsGrove/vesper/internal/voice"
 )
 
 // defaultAddr is loopback, not 0.0.0.0. Vesper is a private reading library behind tailscale serve;
@@ -179,7 +182,50 @@ func serveUntilInterrupted(addr, dataDir string, stderr io.Writer) error {
 	}
 	logger.Info("schema ready", "path", db.Path(), "version", applied, "of", known)
 
-	return serve.Run(ctx, addr, serve.Options{Version: version.Version, Logger: logger})
+	chain, err := voiceChain(environ(), logger)
+	if err != nil {
+		return err
+	}
+	if chain.Len() == 0 {
+		logger.Warn("no voice box is configured, so nothing can be narrated: set VESPER_TTS_URL (docs/INSTALL.md)")
+	}
+	svc := narrate.New(narrate.Config{Store: db, Speaker: chain, DataDir: dataDir, Logger: logger})
+
+	// The workers stop with the server, whichever of the two ends first, and the database is not closed until
+	// they have: a job writing its progress into a closed database is a lost update and a noisy log.
+	workCtx, stopWork := context.WithCancel(ctx)
+	workers := make(chan struct{})
+	go func() {
+		defer close(workers)
+		_ = svc.Run(workCtx)
+	}()
+	err = serve.Run(ctx, addr, serve.Options{
+		Version: version.Version,
+		Logger:  logger,
+		API:     &serve.API{Store: db, Narrate: svc, Voices: chain, Logger: logger},
+	})
+	stopWork()
+	<-workers
+	return err
+}
+
+// voiceChain builds the chain from VESPER_TTS_URL, one voice box address or several separated by commas, in
+// the order they are tried. An empty or unset variable is an empty chain, not an error: the library is still
+// worth opening, and doctor and the log both say what is missing. A malformed address is an error, because
+// it would otherwise be skipped at the moment a book is waiting on it.
+func voiceChain(env map[string]string, logger *slog.Logger) (*voice.Chain, error) {
+	var drivers []voice.Driver
+	for _, address := range strings.Split(env["VESPER_TTS_URL"], ",") {
+		if strings.TrimSpace(address) == "" {
+			continue
+		}
+		box, err := voice.NewBox(address, env["VESPER_TTS_KEY"], &http.Client{})
+		if err != nil {
+			return nil, fmt.Errorf("VESPER_TTS_URL: %w", err)
+		}
+		drivers = append(drivers, box)
+	}
+	return voice.NewChain(drivers, voice.Options{Logger: logger}), nil
 }
 
 // snapshot is the subcommand the update watcher calls before it replaces the image. It writes

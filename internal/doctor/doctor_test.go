@@ -197,7 +197,10 @@ func TestSecretsAreReportedButNeverPrinted(t *testing.T) {
 // TestReportCounts checks the summary line the operator reads first.
 func TestReportCounts(t *testing.T) {
 	dir := newInstall(t)
-	checks := run(t, doctor.Options{Version: "r9.test", DataDir: dir, MinFreeBytes: 1})
+	checks := run(t, doctor.Options{
+		Version: "r9.test", DataDir: dir, MinFreeBytes: 1,
+		Env: map[string]string{"VESPER_TTS_URL": "https://voicebox.invalid:8880"},
+	})
 	report := doctor.Report("r9.test", dir, checks)
 	if !strings.Contains(report, "vesper doctor r9.test (data: "+dir+")") {
 		t.Errorf("report header missing: %q", report)
@@ -259,5 +262,25 @@ func makeNonWAL(t *testing.T, path string) {
 	}
 	if !strings.EqualFold(mode, "delete") {
 		t.Fatalf("journal mode after switch = %q, want delete", mode)
+	}
+}
+
+// TestNoVoiceBoxIsAWarningNotAFailure: the library opens and reads without one, so the box is not broken, but
+// an operator who forgot the address should be told what it costs them rather than find out at the player.
+func TestNoVoiceBoxIsAWarningNotAFailure(t *testing.T) {
+	dir := newInstall(t)
+	checks := run(t, doctor.Options{Version: "dev", DataDir: dir, MinFreeBytes: 1, Env: map[string]string{}})
+
+	if doctor.Failed(checks) {
+		t.Fatalf("a missing voice box failed the install: %v", checks)
+	}
+	config := byName(t, checks, "config")
+	if config.Status != doctor.Warn {
+		t.Errorf("config is %s, want warn", config.Status)
+	}
+	for _, want := range []string{"VESPER_TTS_URL missing", "nothing can be narrated", "VESPER_TTS_KEY missing (optional"} {
+		if !strings.Contains(config.Detail, want) {
+			t.Errorf("config detail %q does not contain %q", config.Detail, want)
+		}
 	}
 }

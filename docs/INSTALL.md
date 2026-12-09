@@ -111,11 +111,18 @@ VESPER_TTS_KEY=
 VESPER_TOKEN_<CONSUMER>=
 ```
 
-Nothing reads them yet: the voice chain arrives with S4, and each slice adds the variable to
-`docker-compose.yml` in the same commit that first reads it, so the container holds exactly what the
-binary uses. `doctor` reports each entry as `present`, `empty` or `missing`, and never a value: a
-variable that is absent says `missing (not used yet)`, which is not a failure while nothing reads it,
-and a blank line says `empty` and is a warning, because someone wrote the name and left it empty.
+Each slice adds a variable to `docker-compose.yml` in the same commit that first reads it, so the
+container holds exactly what the binary uses. Today that is `VESPER_TTS_URL` and `VESPER_TTS_KEY`:
+
+- `VESPER_TTS_URL` is the voice boxes in the order they are tried, one address or several separated by
+  commas, for example `https://autumns-macbook-air-2.taild95077.ts.net:8880,https://mini.taild95077.ts.net:8880`.
+  The first that is awake answers; a box that fails three times in a row is skipped for five minutes.
+- `VESPER_TTS_KEY` is optional, sent as a bearer token to every box if it is set.
+
+`doctor` reports each entry as `present`, `empty` or `missing`, and never a value. A missing
+`VESPER_TTS_URL` is a warning (the library opens and reads, but nothing can be narrated); a variable that
+nothing reads yet says `missing (not used yet)`, which is not a failure; and a blank line says `empty` and
+is a warning, because someone wrote the name and left it empty.
 
 ## 5. Updating
 
