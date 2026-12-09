@@ -14,7 +14,9 @@
 #   - The app cannot name an image. The only repository this script will ever pull is the one written in
 #     REPO, and only by digest.
 #   - One run at a time (flock). Every outside command has a timeout.
-#   - A result file is written on every exit path.
+#   - Every run that starts an update writes a result file, on every exit path. A check answers in
+#     available.json instead, and a run that found nothing to do (lock held, tick with no signal) says so
+#     on stderr and writes neither.
 #   - If the new container is not healthy within 120 seconds, the previous image goes back and the
 #     database snapshot taken before the update is restored.
 set -euo pipefail
@@ -179,7 +181,8 @@ service_running() {
 }
 
 # Put the previous image back, and the database snapshot with it. Returns non-zero if the rollback itself
-# failed.
+# failed, which includes the previous image coming up but never becoming healthy: `up` succeeding only
+# means the container was told to start.
 #
 # There is deliberately no "wait for in-flight work" step here, unlike Warbler's upload check. Vesper has
 # no uploads, text lives in the database rather than in a request, and audio is disposable: a chapter
@@ -195,7 +198,18 @@ rollback_container() {
 		echo "restored the database snapshot taken before this update"
 	fi
 	if timeout 60 docker compose up -d --force-recreate --no-deps "$SERVICE" 2>&1 | tee "$CMD_LOG"; then
-		return 0
+		# The old image was healthy before the update, so it should be healthy again in seconds. Poll it,
+		# because reporting a plain failure while the box is actually down would be the worst answer.
+		local id health
+		id="$(docker compose ps -q "$SERVICE" 2>/dev/null | head -1 || true)"
+		health="unknown"
+		for _ in $(seq 1 "$HEALTH_POLLS"); do
+			health="$(docker inspect --format '{{.State.Health.Status}}' "$id" 2>/dev/null || echo unknown)"
+			if [ "$health" = "healthy" ] || [ "$health" = "unhealthy" ]; then break; fi
+			sleep "${VESPER_HEALTH_SLEEP:-3}"
+		done
+		[ "$health" = "healthy" ]
+		return
 	fi
 	return 1
 }
@@ -290,6 +304,12 @@ echo "updating vesper: $(short "$CURRENT") -> $(short "$digest")"
 # stops the update before anything has changed, because half a rollback is worse than a late update.
 if service_running && [ -f "$DB_FILE" ]; then
 	if timeout 60 docker compose exec -T "$SERVICE" /app/vesper snapshot 2>&1 | tee "$CMD_LOG"; then
+		# The exit status is not the promise: the rollback restores this exact file, so a command that
+		# says it succeeded and wrote somewhere else must stop the update now rather than leave a silent
+		# gap in the rollback later.
+		if [ ! -f "$SNAPSHOT_FILE" ]; then
+			finish_failed "the snapshot command reported success but wrote nothing to $SNAPSHOT_FILE, so nothing was changed"
+		fi
 		SNAPSHOT_TAKEN="yes"
 	else
 		finish_failed "could not take a database snapshot before updating, so nothing was changed: $(truncate_detail "$(cat "$CMD_LOG")")"

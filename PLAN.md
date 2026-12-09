@@ -480,7 +480,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | X1 | Spike | Hit the Air's voice box and OpenRouter from Go, confirm the timestamp shapes, and get one paragraph highlighting against real audio in a throwaway page | done |
 | 0 | Skeleton | `cmd/vesper`, `internal/`, `web/`, embed placeholder, Makefile, lint, CI, the five docs | done |
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | done |
-| 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every path | built; the rollback drill is the gate |
+| 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every update run | built; the rollback drill is the gate |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | not started |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | not started |
 | 5 | Backups | nightly R2, prune, restore drill | not started |

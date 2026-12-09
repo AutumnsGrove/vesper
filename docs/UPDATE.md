@@ -68,7 +68,10 @@ Until then the second row is the one to use, and the timer's only job is the hea
                                                         recreate, result "failed"
 ```
 
-Every exit path writes `update-signal/result`. The script holds a lock, so two runs cannot overlap; a
+Every run that starts an update writes `update-signal/result`, on every exit path. A check answers in
+`available.json` instead and writes no result, and a run that found nothing to do (a tick with no signal,
+or a second start while one is running) says so on stderr and writes neither. The script holds a lock, so
+two runs cannot overlap; a
 second start exits quietly and says so. Every outside command has a timeout, and the unit's
 `TimeoutStartSec` is 1200 s, larger than their sum, so systemd cannot kill the script before it has
 written its answer.
@@ -103,18 +106,24 @@ box, by the operator, once per change to the watcher. It is not in CI: CI has no
 registry is a published thing, not a fixture.
 
 **Publish a broken image.** Take the digest the box is running, and override only the command, so the
-binary runs and the health check can never pass:
+binary starts, listens somewhere else, and the health check can never pass:
 
 ```bash
 cat >/tmp/broken.Dockerfile <<'EOF'
 FROM ghcr.io/autumnsgrove/vesper@sha256:<the digest from ~/Vesper/.env>
-# Listens on the wrong port: the container stays up, /healthz never answers, health stays unhealthy.
-CMD ["/app/vesper", "serve", "-addr", "127.0.0.1:8999"]
+# CMD is appended to the image's ENTRYPOINT ["/app/vesper"], so this runs
+# `/app/vesper serve -addr 127.0.0.1:8999`: up, but not on the port the health check asks.
+CMD ["serve", "-addr", "127.0.0.1:8999"]
 EOF
 mkdir -p /tmp/empty-context
 docker buildx build --platform linux/arm64 -f /tmp/broken.Dockerfile \
   -t ghcr.io/autumnsgrove/vesper:broken-test --push /tmp/empty-context
 ```
+
+Write `CMD` as a continuation of the entrypoint, not as a whole command line. A `CMD` that repeats
+`/app/vesper` becomes `/app/vesper /app/vesper serve …`, which exits with `unknown command` and gives a
+crash loop: the drill still rolls back, but it tests the wrong failure, because a container that cannot
+start is found by a different branch than one that runs and never becomes healthy.
 
 **Point the box at it, and update.** On the potato:
 
@@ -131,7 +140,8 @@ curl -fsS http://127.0.0.1:8900/healthz
 **What a pass looks like.** `result` has `"status":"failed"` and a detail naming `never reported healthy`;
 `VESPER_IMAGE` in `.env` is the digest it held before the drill, not the broken one; the container's
 health is `healthy` again; and `/healthz` reports the version that was running before. If the detail says
-`AND rollback`, the drill failed: read `docker compose logs` and fix the watcher before going on.
+`AND rollback`, the drill failed: the previous image was put back and did not become healthy either, so
+read `docker compose logs` and fix the watcher before going on.
 
 **Clean up.**
 
@@ -148,7 +158,7 @@ the host, never into the image.
 
 ```bash
 sudo systemctl start vesper-update.service          # update to whatever :latest is now
-cat ~/Vesper/update-signal/result                   # what happened, on every path
+cat ~/Vesper/update-signal/result                   # what happened to the last update run
 cat ~/Vesper/update-signal/heartbeat                # the watcher is alive; refreshed every ten minutes
 systemctl is-active vesper-update.path vesper-tick.timer
 journalctl -u vesper-update.service --no-pager

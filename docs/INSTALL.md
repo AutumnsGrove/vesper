@@ -114,7 +114,8 @@ cat ~/Vesper/update-signal/result
 ```
 
 The watcher resolves `:latest` on GHCR, pins the digest it found in `.env`, pulls, recreates the
-container, waits up to 120 s for it to report healthy, and writes a result on every path. If the new image
+container, waits up to 120 s for it to report healthy, and writes a result on every path an update can
+take. If the new image
 never becomes healthy, the previous digest and the database snapshot go back and the result says what
 happened. Signal files, the snapshot rule, the rollback drill and the journal commands are in
 `docs/UPDATE.md`.

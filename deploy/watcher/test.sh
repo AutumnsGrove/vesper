@@ -44,8 +44,8 @@ setup() {
 	: >"$SB/calls.log"
 	export SB INST
 	export FAKE_DIGEST="$D2" FAKE_CURRENT="$D1" FAKE_RUNNING=yes FAKE_HEALTH=healthy
-	export FAKE_LATEST_FAIL=0 FAKE_PULL_FAIL=0 FAKE_UP_FAIL=0 FAKE_SNAPSHOT_FAIL=0
-	export FAKE_ROLLBACK_UP_FAIL=0 FAKE_HEALTH_AFTER_UP="" VESPER_HEALTH_SLEEP=0
+	export FAKE_LATEST_FAIL=0 FAKE_PULL_FAIL=0 FAKE_UP_FAIL=0 FAKE_SNAPSHOT_FAIL=0 FAKE_SNAPSHOT_NOOP=0
+	export FAKE_ROLLBACK_UP_FAIL=0 FAKE_HEALTH_AFTER_UP="" FAKE_ROLLBACK_HEALTH="" VESPER_HEALTH_SLEEP=0
 
 	cat >"$SB/bin/timeout" <<'T'
 #!/usr/bin/env bash
@@ -83,6 +83,7 @@ case "$*" in
 "inspect --format {{.Image}} cid123") echo imgid ;;
 "inspect --format {{index .RepoDigests 0}} imgid") echo "ghcr.io/autumnsgrove/vesper@$FAKE_CURRENT" ;;
 "inspect --format {{.State.Health.Status}} cid123")
+	if [ -f "$SB/state/upcount" ] && [ "$(cat "$SB/state/upcount")" -ge 2 ] && [ -n "$FAKE_ROLLBACK_HEALTH" ]; then echo "$FAKE_ROLLBACK_HEALTH"; exit 0; fi
 	if [ -f "$SB/state/upcount" ] && [ -n "$FAKE_HEALTH_AFTER_UP" ] && [ "$(cat "$SB/state/upcount")" -eq 1 ]; then echo "$FAKE_HEALTH_AFTER_UP"; else echo "$FAKE_HEALTH"; fi ;;
 "compose pull vesper")
 	echo "pulling $(pin)" ; [ "$FAKE_PULL_FAIL" = "1" ] && { printf '%s\n' "${FAKE_PULL_MESSAGE:-pull access denied}"; exit 1; }; exit 0 ;;
@@ -95,6 +96,9 @@ case "$*" in
 	exit 0 ;;
 "compose exec -T vesper /app/vesper snapshot")
 	[ "$FAKE_SNAPSHOT_FAIL" = "1" ] && { echo "database is locked"; exit 1; }
+	# A command that says it worked and writes nothing: the rollback would have nothing to restore, so
+	# the watcher has to refuse before pulling.
+	[ "$FAKE_SNAPSHOT_NOOP" = "1" ] && exit 0
 	mkdir -p "$INST/data/backups"; echo SNAP >"$INST/data/backups/pre-update.db"; exit 0 ;;
 "compose stop vesper") exit 0 ;;
 "compose logs --no-color --tail=30 vesper") echo "panic: could not open database" ;;
@@ -261,6 +265,31 @@ check "previous pin restored" test "$(env_pin)" = "$REPO@$D1"
 check "database snapshot restored" test "$(cat "$INST/data/vesper.db")" = "SNAP"
 check "stale write-ahead file removed" test ! -e "$INST/data/vesper.db-wal"
 check "rolled back" test "$(up_count)" -eq 2
+teardown
+
+echo "snapshot exits 0 but writes nothing"
+setup
+echo "VESPER_IMAGE=$REPO@$D1" >"$INST/.env"
+echo "OLD-DATABASE" >"$INST/data/vesper.db"
+FAKE_SNAPSHOT_NOOP=1; export FAKE_SNAPSHOT_NOOP
+run_watcher
+check "result is failed" test "$(result_status)" = "failed"
+check "names the missing snapshot file" contains "$INST/update-signal/result" "wrote nothing"
+check "nothing was changed" contains "$INST/update-signal/result" "nothing was changed"
+check "no pull" not_contains "$SB/calls.log" "compose pull"
+check "pin untouched" test "$(env_pin)" = "$REPO@$D1"
+teardown
+
+echo "the new version is unhealthy and the rollback never becomes healthy either"
+setup
+echo "VESPER_IMAGE=$REPO@$D1" >"$INST/.env"
+echo "OLD-DATABASE" >"$INST/data/vesper.db"
+FAKE_HEALTH_AFTER_UP=unhealthy; FAKE_ROLLBACK_HEALTH=unhealthy
+export FAKE_HEALTH_AFTER_UP FAKE_ROLLBACK_HEALTH
+run_watcher
+check "result is failed" test "$(result_status)" = "failed"
+check "says the rollback failed too" contains "$INST/update-signal/result" "AND rollback"
+check "recreated twice" test "$(up_count)" -eq 2
 teardown
 
 echo "snapshot fails while Vesper is running with a database"

@@ -17,5 +17,6 @@ WorkingDirectory=@INSTALL_DIR@
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStart=@INSTALL_DIR@/deploy/watcher/update.sh
 # Must exceed the sum of the script's own timeouts (snapshot 60 + pull 300 + recreate 60 + health 120 +
-# rollback 120 + lookups 30 = 690s), or systemd could kill it mid-run before it writes a result.
+# rollback, which is stop 60 + recreate 60 + health 120 + lookups 30 = 810s), or systemd could kill it
+# mid-run before it writes a result.
 TimeoutStartSec=1200
