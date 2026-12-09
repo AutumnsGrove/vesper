@@ -50,8 +50,11 @@ and nothing else, so the version in the response names the commit the image was 
 
 Installed this way on the potato on 2026-12-09, as `r50.0969b91`, digest
 `sha256:c4de9f0b…` pinned in `~/Vesper/.env`, serving
-`https://lepotato.taild95077.ts.net:8900` to the tailnet only. That install predates the watcher; running
-`deploy/install.sh` again on the box adds the units and leaves the pin, `.env` and the container alone.
+`https://lepotato.taild95077.ts.net:8900` to the tailnet only. The watcher was installed later the same
+day by re-running `deploy/install.sh`, and the first real `systemctl start vesper-update.service` after
+that moved the box from `r50.0969b91` to `r61.e057aeb` (`sha256:8105cdbd…`) with `result: ok` in 15 s,
+which is what the handshake looks like when nothing is wrong. `docs/UPDATE.md` §6 has the rollback drill
+that ran straight afterwards.
 
 ## 3. The voice box, from the box
 

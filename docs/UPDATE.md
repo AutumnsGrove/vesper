@@ -146,6 +146,16 @@ health is `healthy` again; and `/healthz` reports the version that was running b
 `AND rollback`, the drill failed: the previous image was put back and did not become healthy either, so
 read `docker compose logs` and fix the watcher before going on.
 
+**Last drilled:** 2026-12-09, on the potato, as the gate for stage 2. It ran from
+`r61.e057aeb` (`sha256:8105cdbd…`) against a broken arm64 image (`sha256:f3e04fd0…`, `:broken-test`) whose
+only change was the `CMD` above. What happened, in order: the container came up and logged
+`listening addr=127.0.0.1:8999` while Docker's health stayed `starting`; it went `unhealthy` after three
+failed probes; `result` was `failed` with *the new version started but never reported healthy (status:
+unhealthy)* and the broken digest as its target, 42 s after the pull; the pin was back on
+`sha256:8105cdbd…`; the previous image was healthy within 56 s and `/healthz` answered `r61.e057aeb`; the
+snapshot step was skipped because there is no database yet, which is the guard doing its job. The
+`:broken-test` tag was deleted afterwards and `.env` restored from the copy.
+
 **Clean up.**
 
 ```bash
