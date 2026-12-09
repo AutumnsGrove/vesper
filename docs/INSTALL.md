@@ -1,47 +1,71 @@
 # Installing Vesper
 
-**Nothing installs yet.** Stage 0 is the skeleton: a binary that serves a placeholder page and a
-`/healthz` that tells the truth. Stages 1 and 2 add the container, the installer, the update handshake and
-the box-side service. This file says what runs today, and the shape the install takes so the later stages
-have something to hold to.
+Stage 1 is "a way in": a published image, a compose file and an installer. What runs is the same
+skeleton as stage 0, now on the box, behind `tailscale serve`, with a container health check that is the
+binary asking itself. The reading pane still does not exist; `PLAN.md` has the order.
 
-## 1. What runs today
+Nothing here compiles. CI builds the image for `linux/amd64` and `linux/arm64` on a green `main` and
+pushes it to GHCR; the potato pulls a finished digest (AGENTS.md, `docs/CI.md`).
 
-On any machine with Go 1.27.4:
+## 1. What runs, and where
+
+| Thing | Where |
+|---|---|
+| `ghcr.io/autumnsgrove/vesper` | the image, two architectures, `:latest` and `:r<count>.<sha>` |
+| `~/Vesper` | the checkout the installer runs from, and where `data/` and `.env` live |
+| `127.0.0.1:8900` | the only listener, on the host's loopback |
+| `tailscale serve` | the only way in from the tailnet |
+
+The process binds loopback and refuses any other address at startup (`cmd/vesper`, `checkLoopback`). The
+container therefore joins the host's network (`network_mode: host` in `docker-compose.yml`) rather than
+publishing a port: a published port would mean the process binding `0.0.0.0` inside the container, which
+is exactly what the invariant forbids. The listener is loopback either way, and nothing on the LAN can
+reach it.
+
+## 2. First install on the box
+
+As the user who will own the install, not root:
 
 ```bash
-make build
-./bin/vesper            # 127.0.0.1:8900
-./bin/vesper version    # the build stamp, r<count>.<hash>
+git clone https://github.com/AutumnsGrove/vesper ~/Vesper
+~/Vesper/deploy/install.sh
 ```
 
-`make run` does the same from source. The server refuses any address that is not loopback, so there is no
-flag to expose it by accident. `/healthz` returns `{"status":"ok","version":"…"}` and nothing else.
+`deploy/install.sh` checks docker, the compose plugin and the `docker` group, checks port 8900 is free,
+creates `~/Vesper/data`, writes `~/Vesper/.env` (mode `0600`, never overwritten), pulls the image,
+**writes the pulled digest back into `VESPER_IMAGE`**, starts it, and waits for the container to report
+healthy. `--dry-run` prints every step; `--no-start` prepares and stops.
 
-The frontend is embedded only if it was built first: `make build` runs `make web` for you. A plain
-`go build` embeds whatever is in `web/build`, which on a fresh clone is the placeholder alone, and the
-server then answers with a 404 that says to run `make web`.
+Then make it reachable, from the potato:
 
-## 2. The shape it will take
+```bash
+tailscale serve --bg --https=8900 http://127.0.0.1:8900
+```
 
-- **One binary on the potato**, `CGO_ENABLED=0`, the frontend inside it, SQLite in `/data`.
-- **Loopback only**, `127.0.0.1:8900`, with `tailscale serve` as the only way in. Port 8900 was reserved
-  on 2026-12-07 and is still to be verified free on the box at install time; ochre took 8898 and Polaris
-  holds 8899.
-- **A container image published by CI**, multi-arch, pulled by digest. The box never compiles.
-- **The app never updates itself.** It writes a request file; a host-side systemd oneshot does the pull,
-  the snapshot, the recreate and the rollback, and writes a `result` on every path.
-- **Meridian** holds a tile with start, stop, restart and update, an observed unit, and two post-boot
-  checks: the Docker health check and `check_http http://localhost:8900/healthz`.
-- **The voice box is not installed by this repository.** It is a separate Python service on the Air and
-  the mini, with its own installer (`voicebox/deploy/install.sh`) and its own `launchd` job. The Air
-  runs it at login and serves it on the tailnet at
-  `https://autumns-macbook-air-2.taild95077.ts.net:8880`; `voicebox/README.md` has the detail. Vesper's
-  own install only points `VESPER_TTS_URL` at it.
+and open it from a phone on the tailnet. `/healthz` answers `{"status":"ok","version":"r<count>.<sha>"}`
+and nothing else, so the version in the response names the commit the image was built from.
 
-## 3. The secrets file
+## 3. The voice box, checked from the box
 
-When the environment file exists it lives at `~/Vesper/.env`, mode `0600`, and holds:
+This is the one path that was verified by hand and never end to end: the potato has never asked the Air
+for audio. After the install, from the potato, with `VESPER_TTS_URL` in `~/Vesper/.env`:
+
+```bash
+set -a && . ~/Vesper/.env && set +a
+curl -fsS "$VESPER_TTS_URL/health"
+curl -fsS -o /tmp/vesper-probe.mp3 "$VESPER_TTS_URL/v1/audio/speech" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"kokoro-82m","voice":"af_heart","input":"Vesper is awake."}'
+ls -l /tmp/vesper-probe.mp3    # a few hundred KB of MP3, not an HTML error page
+```
+
+`voicebox/README.md` has the other side: the launchd job on the Air and the tailnet address it serves.
+Vesper's install only points `VESPER_TTS_URL` at it (`docs/spikes/2026-12-08-kokoro-probe.md`).
+
+## 4. The secrets file
+
+`~/Vesper/.env`, mode `0600`, never committed, never copied into the image (`.dockerignore` excludes it,
+and the image holds no secrets at all today). The names, from `PLAN.md`:
 
 ```
 VESPER_OPENROUTER_KEY=
@@ -50,18 +74,42 @@ VESPER_TTS_KEY=
 VESPER_TOKEN_<CONSUMER>=
 ```
 
-It is never committed, never logged, and never copied into the container image. `doctor` (stage 3)
-reports each entry as `present`, `empty` or `missing`, and never a value. The R2 credentials for
-`vesper-backups` arrive with the vault slice and belong in the same file.
+Nothing reads them yet: the voice chain arrives with S4 and `doctor` with stage 3, and each slice adds
+the variable to `docker-compose.yml` in the same commit that first reads it, so the container holds
+exactly what the binary uses. `doctor` reports each entry as `present`, `empty` or `missing` and never a
+value.
 
-## 4. The box, when there is something to install
+## 5. Updating
 
-1. Confirm 8900 is free on the box.
-2. Pull the published image by digest.
-3. Start it with the data volume and the environment file.
-4. `tailscale serve --https=8900 http://127.0.0.1:8900`, and check the port is not already served.
-5. `curl http://localhost:8900/healthz` from the box, then from a phone on the tailnet.
-6. Record the tile and the service in `homelab/docs/vesper.md`.
+Today, by hand:
 
-Until step 1 exists as a real thing, this file is a commitment about shape, not instructions. It will be
-rewritten with the commands that actually worked, the way every install document here eventually is.
+```bash
+cd ~/Vesper && git pull
+docker compose pull && docker compose up -d
+```
+
+`VESPER_IMAGE` is pinned to a digest, so `docker compose pull` fetches that digest; to move to a newer
+image, delete the `VESPER_IMAGE` line in `.env` and run `deploy/install.sh` again, which pulls
+`:latest` and pins whatever it got.
+
+**Stage 2 replaces this.** The app will write an update request file, and a host-side systemd oneshot
+will do the pull, the snapshot, the recreate and the rollback, and write a `result` on every path. The
+app never updates itself, and this section will be rewritten with the commands that actually worked.
+
+## 6. When something is wrong
+
+```bash
+cd ~/Vesper
+docker compose ps                    # is it up, and what does health say
+docker compose logs --tail 50 vesper
+docker compose exec vesper healthcheck   # the same probe the image's HEALTHCHECK runs
+```
+
+- **It exits immediately with "address ... is not loopback"**: something passed a non-loopback address.
+  That is the invariant working, not a bug (`AGENTS.md`).
+- **It restarts forever with "bind: address already in use"**: port 8900 is taken on the host. With
+  host networking there is no mapping to move; find the other listener.
+- **Health stays `unhealthy`**: the container is up but `/healthz` is not answering, which for this
+  binary means it is not listening at all. Read the log.
+- **The image will not pull**: the GHCR package is private. Make it public on GitHub (Packages,
+  `vesper`, Package settings), or authenticate the box to GHCR.

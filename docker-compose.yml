@@ -1,0 +1,28 @@
+# Vesper on the potato. This file sits at the repository root because it is the install: `deploy/install.sh`
+# clones the repository to ~/Vesper, writes ~/Vesper/.env, and runs `docker compose up -d` here.
+#
+# The image is pinned by digest through VESPER_IMAGE in .env, which the host update watcher rewrites
+# (stage 2). Unset, it falls back to the floating :latest tag, which is fine for a first start.
+#
+# The process listens on 127.0.0.1:8900 and refuses any other address at startup (cmd/vesper, checkLoopback).
+# That is why the container joins the host's network instead of being port-mapped: publishing a port would
+# mean the process binding 0.0.0.0 inside the container, which is the one thing the loopback invariant
+# rules out. Nothing is exposed by it, because the listener is loopback either way, and `tailscale serve`
+# on the host is still the only way in from the tailnet.
+services:
+  vesper:
+    image: ${VESPER_IMAGE:-ghcr.io/autumnsgrove/vesper:latest}
+    restart: unless-stopped
+    network_mode: host
+    # Runs as the same user that owns ./data on the host, so the database and audio are hers, not root's.
+    user: "${VESPER_UID:-1000}:${VESPER_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    volumes:
+      # Everything Vesper keeps that is not in the image: the SQLite database, the audio working set.
+      # A plain host folder, so backups and the update watcher can reach it (PLAN.md, "The vault").
+      - ./data:/data
+    # The secrets file (VESPER_TTS_URL and friends) is mounted by the slice that first reads it, so that
+    # the container holds exactly the variables the binary uses and no more (docs/INSTALL.md §3).

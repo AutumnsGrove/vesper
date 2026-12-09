@@ -22,11 +22,14 @@ real thing only in an operator run, and no paid model in a test.
 | Handler (Go) | same | routes, status codes, headers, the fallback document, the loopback refusal |
 | Frontend types and lint | `make web-check` | the app compiles, and the copy does not break the rules |
 | Built-output guard | `make web-check` | the app loads nothing from another origin |
+| Image | CI only (Docker on Linux) | the Dockerfile builds, the embedded frontend is served, and the container's own `HEALTHCHECK` passes |
 | Script tests | `make scripts` | the guards themselves fail when they should |
 | Live checks | by hand, on the box | the real voice box, a real provider, a real epub |
 
 Everything in the first five runs on a clean clone with no account, no key and no network beyond the
-package registries. That is the line: if it needs a credential, it is a live check.
+package registries. That is the line: if it needs a credential, it is a live check. The image is the
+exception in the other direction: it needs a Linux container runtime, so it is a CI job rather than part
+of `make check`, and `make docker` is the local equivalent.
 
 ## 3. Go
 

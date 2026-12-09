@@ -10,7 +10,7 @@ LDFLAGS     := -s -w -X $(VERSION_PKG).Version=$(VERSION)
 GOFUMPT     ?= $(shell command -v gofumpt 2>/dev/null || echo "$(GO) run mvdan.cc/gofumpt@v0.12.0")
 
 .DEFAULT_GOAL := help
-.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts web web-check build run clean voicebox-install voicebox-test
+.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts web web-check build run docker clean voicebox-install voicebox-test
 
 help: ## List the commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -71,6 +71,9 @@ voicebox-install: ## macOS only: install or update the voice box as a login serv
 
 voicebox-test: ## The voice box's own tests (pure logic; VESPER_VOICEBOX_SLOW=1 for the model)
 	cd voicebox && .venv/bin/python -m pytest -q
+
+docker: ## Build the image for this machine, tagged vesper:local (the box pulls CI's, it never builds)
+	docker build --build-arg VERSION=$(VERSION) -t vesper:local .
 
 clean: ## Remove build output, keeping the embed placeholder
 	rm -rf bin $(WEB_DIR)/.svelte-kit $(WEB_DIR)/build
