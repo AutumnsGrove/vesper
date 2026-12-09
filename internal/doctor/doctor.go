@@ -178,7 +178,12 @@ func checkDatabase(ctx context.Context, dir string, dirOK bool) (Check, *store.S
 		return Check{Name: "database", Status: Fail, Detail: fmt.Sprintf("%s: %v", path, err)}, s
 	}
 	mode := info.Mode().Perm()
-	detail := fmt.Sprintf("%s, schema %d of %d, quick_check ok, mode %04o", path, applied, known, mode)
+	journal, journalErr := s.JournalMode(ctx)
+	journalText := strings.ToLower(journal)
+	if journalErr != nil {
+		journalText = "unreadable"
+	}
+	detail := fmt.Sprintf("%s, schema %d of %d, %s, quick_check ok, mode %04o", path, applied, known, journalText, mode)
 
 	switch {
 	case applied > known:
@@ -192,6 +197,21 @@ func checkDatabase(ctx context.Context, dir string, dirOK bool) (Check, *store.S
 			Name:   "database",
 			Status: Fail,
 			Detail: fmt.Sprintf("%s is at schema %d and this build has %d: start the server once to apply the rest", path, applied, known),
+		}, s
+	case journalErr != nil:
+		// Not knowing the journal mode is not a reason to fail a database that passed quick_check.
+		return Check{
+			Name:   "database",
+			Status: Warn,
+			Detail: detail + fmt.Sprintf("; journal mode not read: %v", journalErr),
+		}, s
+	case journalText != "wal":
+		// A filesystem that cannot do WAL falls back to something that still works, so this is a warning: the
+		// box will be slower under a reader and a writer, and that is worth knowing rather than fatal.
+		return Check{
+			Name:   "database",
+			Status: Warn,
+			Detail: detail + "; journal mode is not wal, so the filesystem under the data directory does not support it",
 		}, s
 	case mode != store.FileMode:
 		return Check{

@@ -124,9 +124,9 @@ func TestQuickCheckAndJournalMode(t *testing.T) {
 	if err := s.QuickCheck(ctx); err != nil {
 		t.Errorf("QuickCheck on a fresh database: %v", err)
 	}
-	mode, err := s.journalMode(ctx)
+	mode, err := s.JournalMode(ctx)
 	if err != nil {
-		t.Fatalf("journalMode: %v", err)
+		t.Fatalf("JournalMode: %v", err)
 	}
 	if !strings.EqualFold(mode, "wal") {
 		t.Errorf("journal mode = %q, want wal", mode)

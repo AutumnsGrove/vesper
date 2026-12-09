@@ -193,9 +193,10 @@ func (s *Store) SchemaVersion(ctx context.Context) (applied, known int, err erro
 	return applied, len(names), nil
 }
 
-// journalMode reports the mode SQLite actually chose, which is not always the one asked for (a filesystem
-// that cannot do WAL falls back). doctor asks rather than assumes.
-func (s *Store) journalMode(ctx context.Context) (string, error) {
+// JournalMode reports the journal mode SQLite actually chose, which is not always the one asked for: a
+// filesystem that cannot do WAL silently falls back, and that fallback is a performance and concurrency
+// property worth seeing. doctor asks rather than assuming.
+func (s *Store) JournalMode(ctx context.Context) (string, error) {
 	var mode string
 	if err := s.db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode); err != nil {
 		return "", fmt.Errorf("read journal mode: %w", err)

@@ -206,3 +206,18 @@ func TestReportCounts(t *testing.T) {
 		t.Errorf("summary line missing or wrong: %q", report)
 	}
 }
+
+// TestDatabaseCheckReportsTheJournalMode is the regression test for a check that was documented and written but
+// never reported: a WAL fallback on a filesystem that cannot support it is exactly what the gate should surface,
+// and a detail without the mode in it cannot surface anything.
+func TestDatabaseCheckReportsTheJournalMode(t *testing.T) {
+	dir := newInstall(t)
+	checks := run(t, doctor.Options{Version: "dev", DataDir: dir, MinFreeBytes: 1})
+	detail := byName(t, checks, "database").Detail
+	if !strings.Contains(detail, "wal") {
+		t.Errorf("database detail %q does not name the journal mode", detail)
+	}
+	if !strings.Contains(detail, "quick_check ok") {
+		t.Errorf("database detail %q does not name the structural check", detail)
+	}
+}
