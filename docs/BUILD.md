@@ -199,6 +199,12 @@ the update watcher's rule ("a snapshot file exists only when this run wrote it")
 killed mid-write. It prints the byte count, because a backup nobody measured is a backup nobody checked. The
 watcher calls it before it pulls a new image.
 
+Restoring one is a stopped container, `cp data/backups/pre-update.db data/vesper.db`, and removal of
+`vesper.db-wal` and `vesper.db-shm` before it starts: a snapshot is a whole database, and a leftover WAL
+beside it is a different database's tail replayed over the top. The watcher's rollback does exactly this
+(`deploy/watcher/update.sh`, `rollback_container`), and it is the same four commands an operator runs by
+hand.
+
 `vesper doctor` reports on the installation: build, data directory, database (schema, `quick_check`, journal
 mode, mode), disk space, and config presence by name only. It opens the database read-only, never migrates and
 never repairs, makes no network calls, and exits non-zero if any check failed. The voice box check belongs to

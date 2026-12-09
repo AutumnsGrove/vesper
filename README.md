@@ -8,10 +8,11 @@ highlight over each word as the audio plays, so you can read and listen at the s
 It is a personal tool, not a service. One library, one reader, on a small box in the corner, reachable
 over Tailscale.
 
-**Status:** stage 2, the update handshake. CI publishes the image, the box pulls it by digest, a
-host-side watcher moves it to a new digest and rolls back when the new one is not healthy, and
-`tailscale serve` is the way in from the tailnet. The binary serves a placeholder page and a `/healthz`;
-the reading pane is the next thing built. `PLAN.md` is the source of truth for what and why.
+**Status:** stage 3, the data layer. CI publishes the image, the box pulls it by digest, a host-side
+watcher moves it to a new digest and rolls back when the new one is not healthy, and `tailscale serve` is
+the way in from the tailnet. SQLite opens, migrates and snapshots itself, and `vesper doctor` reports on
+the installation. The binary still serves a placeholder page and a `/healthz`; the reading pane is the
+next thing built. `PLAN.md` is the source of truth for what and why.
 
 ## Why
 

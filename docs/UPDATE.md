@@ -88,8 +88,9 @@ binary may not understand a newer database. So the watcher asks the running app 
 
 It skips the step in two cases, on purpose:
 
-- **No database file.** Stage 2 ships before the data layer exists, so there is nothing to snapshot. The
-  guard is the file, not the version, which means the same script is correct before and after stage 3.
+- **No database file.** A box that has not run a build with the data layer in it has nothing to
+  snapshot. The guard is the file, not the version, which is what made the same script correct before
+  and after stage 3.
 - **The app is not running.** A stopped app cannot take a snapshot, and the update may be the fix. This
   matches Warbler: an unhealthy box can still be updated.
 
@@ -99,7 +100,10 @@ changed. Half a rollback is worse than a late update. The watcher also deletes t
 deletion a snapshot command that quietly wrote nothing would pass the existence check and a rollback would
 restore an older database over the live one.
 
-`snapshot` is a stage 3 subcommand. Until then the guard is what keeps this honest, and the watcher names
+`snapshot` landed with the data layer, and its first run with a database in it wrote 120.0 KiB to
+`data/backups/pre-update.db`, which was then restored over `data/vesper.db` by hand and came back healthy
+(`docs/INSTALL.md` §2). The guard still earns its place: a subcommand that quietly stopped writing would
+fail the existence check rather than be restored over the live database. The watcher names
 `data/vesper.db` in one variable at the top of the script for the schema to confirm.
 
 ## 6. The rollback drill
