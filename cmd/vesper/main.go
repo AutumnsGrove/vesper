@@ -13,10 +13,14 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
+	"github.com/AutumnsGrove/vesper/internal/doctor"
+	"github.com/AutumnsGrove/vesper/internal/human"
 	"github.com/AutumnsGrove/vesper/internal/serve"
+	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/version"
 )
 
@@ -29,12 +33,23 @@ const (
 	commandServe       = "serve"
 	commandVersion     = "version"
 	commandHealthcheck = "healthcheck"
+	commandSnapshot    = "snapshot"
+	commandDoctor      = "doctor"
 )
+
+// defaultDataDir is where the database and audio live when VESPER_DATA_DIR says nothing. The container sets
+// it to /data; a checkout gets ./data, which is the same folder the compose file mounts.
+const defaultDataDir = "data"
+
+// errChecksFailed ends the doctor command with a non-zero status without printing a second, redundant line:
+// the report above the exit is the answer.
+var errChecksFailed = errors.New("doctor: one or more checks failed, see the report above")
 
 // invocation is what the arguments asked for, once they have been read.
 type invocation struct {
 	command string
 	addr    string
+	dataDir string
 }
 
 func main() {
@@ -63,8 +78,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 		// The container's HEALTHCHECK: distroless has no shell or curl, so the binary probes itself
 		// (Dockerfile, docs/BUILD.md).
 		return serve.Probe(context.Background(), inv.addr)
+	case commandSnapshot:
+		return snapshot(context.Background(), inv.dataDir, stdout)
+	case commandDoctor:
+		return runDoctor(context.Background(), inv.dataDir, stdout)
 	case commandServe:
-		return serveUntilInterrupted(inv.addr, stderr)
+		return serveUntilInterrupted(inv.addr, inv.dataDir, stderr)
 	default:
 		usage(stderr)
 		return fmt.Errorf("unknown command %q", inv.command)
@@ -86,6 +105,11 @@ func parseInvocation(args []string, stderr io.Writer) (invocation, error) {
 	flags.SetOutput(stderr)
 	flags.Usage = func() { usage(stderr) }
 	flags.StringVar(&inv.addr, "addr", defaultAddr, "loopback address to listen on")
+	defaultDir := os.Getenv("VESPER_DATA_DIR")
+	if defaultDir == "" {
+		defaultDir = defaultDataDir
+	}
+	flags.StringVar(&inv.dataDir, "data", defaultDir, "directory holding the database (or VESPER_DATA_DIR)")
 	if err := flags.Parse(rest); err != nil {
 		return invocation{}, err
 	}
@@ -96,24 +120,88 @@ func parseInvocation(args []string, stderr io.Writer) (invocation, error) {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: vesper [serve] [-addr 127.0.0.1:8900]")
+	fmt.Fprintln(w, "usage: vesper [serve] [-addr 127.0.0.1:8900] [-data DIR]")
 	fmt.Fprintln(w, "       vesper healthcheck [-addr 127.0.0.1:8900]")
+	fmt.Fprintln(w, "       vesper snapshot [-data DIR]")
+	fmt.Fprintln(w, "       vesper doctor [-data DIR]")
 	fmt.Fprintln(w, "       vesper version")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "commands:")
 	fmt.Fprintln(w, "  serve        parse, queue, store and serve (the default)")
 	fmt.Fprintln(w, "  healthcheck  ask a running Vesper for /healthz; exit non-zero if it does not answer")
+	fmt.Fprintln(w, "  snapshot     write a consistent copy of the database to data/backups/pre-update.db")
+	fmt.Fprintln(w, "  doctor       report on the data directory, the database, the disk and the config, then exit")
 	fmt.Fprintln(w, "  version      print the build stamp and exit")
 }
 
-func serveUntilInterrupted(addr string, stderr io.Writer) error {
+func serveUntilInterrupted(addr, dataDir string, stderr io.Writer) error {
 	if err := checkLoopback(addr); err != nil {
 		return err
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Migrations run before the listener opens, so the app never answers a request with half a schema. A
+	// database that cannot be opened or migrated is a failed start, which is what the container's health check
+	// reports and what makes the update watcher roll back.
+	db, err := store.Open(ctx, dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	applied, known, err := db.SchemaVersion(ctx)
+	if err != nil {
+		return err
+	}
+	logger.Info("schema ready", "path", db.Path(), "version", applied, "of", known)
+
 	return serve.Run(ctx, addr, serve.Options{Version: version.Version, Logger: logger})
+}
+
+// snapshot is the subcommand the update watcher calls before it replaces the image. It writes
+// data/backups/pre-update.db and prints the size, so the watcher's log and the operator's eye agree.
+func snapshot(ctx context.Context, dataDir string, stdout io.Writer) error {
+	db, err := store.Open(ctx, dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+
+	path := filepath.Join(dataDir, store.SnapshotName)
+	size, err := db.Snapshot(ctx, path)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "snapshot: %s written to %s\n", human.Bytes(size), path)
+	return nil
+}
+
+// runDoctor reports on the installation and exits non-zero if anything failed. It never repairs: the fix is
+// printed in the check's detail.
+func runDoctor(ctx context.Context, dataDir string, stdout io.Writer) error {
+	checks, err := doctor.Run(ctx, doctor.Options{
+		Version: version.Version,
+		DataDir: dataDir,
+		Env:     environ(),
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(stdout, doctor.Report(version.Version, dataDir, checks))
+	if doctor.Failed(checks) {
+		return errChecksFailed
+	}
+	return nil
+}
+
+func environ() map[string]string {
+	env := make(map[string]string, len(os.Environ()))
+	for _, entry := range os.Environ() {
+		name, value, _ := strings.Cut(entry, "=")
+		env[name] = value
+	}
+	return env
 }
 
 // checkLoopback refuses to listen on anything a network can reach. A typo that turns 127.0.0.1 into

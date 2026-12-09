@@ -14,6 +14,7 @@ pushes it to GHCR; the potato pulls a finished digest (AGENTS.md, `docs/CI.md`).
 |---|---|
 | `ghcr.io/autumnsgrove/vesper` | the image, two architectures, `:latest` and `:r<count>.<sha>` |
 | `~/Vesper` | the checkout the installer runs from, and where `data/`, `update-signal/` and `.env` live |
+| `~/Vesper/data/vesper.db` | the library: SQLite, WAL, mode `0600`, mounted at `/data` in the container |
 | `vesper-update.path`, `vesper-tick.timer` | the host's update watcher, outside every container (`docs/UPDATE.md`) |
 | `127.0.0.1:8900` | the only listener, on the host's loopback |
 | `tailscale serve` | the only way in from the tailnet |
@@ -141,7 +142,13 @@ cd ~/Vesper
 docker compose ps                    # is it up, and what does health say
 docker compose logs --tail 50 vesper
 docker compose exec vesper /app/vesper healthcheck   # the same probe the image's HEALTHCHECK runs
+docker compose exec vesper /app/vesper doctor        # data, database, disk and config, by name
 ```
+
+`doctor` is the first thing to run when something is wrong that is not obviously the network: it opens the
+database read-only, checks it with SQLite's own `quick_check`, reports the schema version, the disk floor and
+which secrets are present by name, and exits non-zero when a check failed. It never repairs anything and never
+prints a secret value, so its output is safe to paste into an issue.
 
 - **It exits immediately with "address ... is not loopback"**: something passed a non-loopback address.
   That is the invariant working, not a bug (`AGENTS.md`).
@@ -156,3 +163,8 @@ docker compose exec vesper /app/vesper healthcheck   # the same probe the image'
   the full log of it. `docs/UPDATE.md` §4 has the path by path behaviour.
 - **The watcher is not installed**: `systemctl is-active vesper-update.path`. If it is `inactive` or the
   unit is missing, run `deploy/install.sh` again on the box; that step is idempotent.
+- **`doctor` says the database is at a different schema version**: the box is older than the database. That
+  happens after an update that brought migrations and was then rolled back, and it is why the watcher takes a
+  snapshot before pulling; start the current image, which migrates forward once.
+- **`doctor` names a file that is not `vesper.db`**: `VESPER_DATA_DIR` and the `./data` mount have drifted
+  apart. The container sets it to `/data` in `docker-compose.yml`; a checkout defaults to `./data`.

@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -148,5 +151,84 @@ func TestMalformedAddressNamesItself(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "8900") {
 		t.Errorf("error = %q, want it to include the address", err)
+	}
+}
+
+// TestSnapshotWritesThePathTheWatcherRestores is the contract between the two halves of an update: the watcher
+// runs `vesper snapshot` and then restores data/backups/pre-update.db by name.
+func TestSnapshotWritesThePathTheWatcherRestores(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	var stdout, stderr bytes.Buffer
+
+	if err := run([]string{"snapshot", "-data", dir}, &stdout, &stderr); err != nil {
+		t.Fatalf("run(snapshot): %v\n%s", err, stderr.String())
+	}
+
+	path := filepath.Join(dir, "backups", "pre-update.db")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("snapshot file: %v", err)
+	}
+	if info.Size() == 0 {
+		t.Error("snapshot is empty")
+	}
+	if !strings.Contains(stdout.String(), "snapshot:") || !strings.Contains(stdout.String(), path) {
+		t.Errorf("stdout = %q, want the path and the size", stdout.String())
+	}
+}
+
+// TestDataDirComesFromTheEnvironment covers the container, where the variable is set in docker-compose.yml and
+// nobody types a flag.
+func TestDataDirComesFromTheEnvironment(t *testing.T) {
+	t.Setenv("VESPER_DATA_DIR", "/data")
+	inv, err := parseInvocation(nil, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.dataDir != "/data" {
+		t.Errorf("dataDir = %q, want /data from VESPER_DATA_DIR", inv.dataDir)
+	}
+
+	// A flag still wins, which is what makes `make run` on a checkout possible.
+	inv, err = parseInvocation([]string{"-data", "./tmpdata"}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseInvocation: %v", err)
+	}
+	if inv.dataDir != "./tmpdata" {
+		t.Errorf("dataDir = %q, want the flag's value", inv.dataDir)
+	}
+}
+
+// TestDoctorPassesOnAWorkingInstall and fails with a non-zero status on a missing directory, because the
+// command's exit code is what a shell and the operator's habit both read.
+func TestDoctorPassesOnAWorkingInstall(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{"snapshot", "-data", dir}, &stdout, &stderr); err != nil {
+		t.Fatalf("prepare install: %v", err)
+	}
+
+	stdout.Reset()
+	if err := run([]string{"doctor", "-data", dir}, &stdout, &stderr); err != nil {
+		t.Fatalf("run(doctor): %v\n%s", err, stdout.String())
+	}
+	for _, want := range []string{"vesper doctor", "ok    build", "ok    data", "ok    database", "ok    disk"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("doctor output missing %q:\n%s", want, stdout.String())
+		}
+	}
+}
+
+func TestDoctorFailsOnAMissingInstall(t *testing.T) {
+	var stdout bytes.Buffer
+	err := run([]string{"doctor", "-data", filepath.Join(t.TempDir(), "absent")}, &stdout, &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("run(doctor) = nil for a missing data directory")
+	}
+	if !errors.Is(err, errChecksFailed) {
+		t.Errorf("error = %v, want errChecksFailed", err)
+	}
+	if !strings.Contains(stdout.String(), "fail  data") {
+		t.Errorf("output = %q, want a failed data check", stdout.String())
 	}
 }

@@ -17,6 +17,10 @@ services:
     network_mode: host
     # Runs as the same user that owns ./data on the host, so the database and audio are hers, not root's.
     user: "${VESPER_UID:-1000}:${VESPER_GID:-1000}"
+    environment:
+      # Where the binary looks for its database. The volume below is the same directory, so this is the only
+      # place the container and the host agree on the path. A checkout defaults to ./data instead.
+      VESPER_DATA_DIR: /data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

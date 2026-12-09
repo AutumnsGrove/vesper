@@ -160,8 +160,13 @@ jobs:
       - name: The image serves the app and reports healthy on loopback
         run: |
           set -euo pipefail
-          docker run -d --name vesper --network host vesper:ci
-          trap 'docker rm -f vesper >/dev/null 2>&1 || true' EXIT
+          # The same shape the box runs: a data directory mounted at /data and VESPER_DATA_DIR pointing at it
+          # (docker-compose.yml). The server opens the database before it listens, so without a writable
+          # directory the test would be exercising a container nobody deploys.
+          data="$(mktemp -d)"
+          chmod 0777 "$data"
+          trap 'docker rm -f vesper >/dev/null 2>&1 || true; rm -rf "$data"' EXIT
+          docker run -d --name vesper --network host -e VESPER_DATA_DIR=/data -v "$data:/data" vesper:ci
           for _ in $(seq 1 30); do
             curl -fsS -o /dev/null http://127.0.0.1:8900/healthz && break
             sleep 1
@@ -171,6 +176,10 @@ jobs:
           test "$(curl -fsS http://127.0.0.1:8900/healthz | tr -d ' \n')" = '{"status":"ok","version":"ci"}'
           # The embedded frontend, and not the placeholder's 404.
           curl -fsS -o /dev/null http://127.0.0.1:8900/
+          # The migrations ran at startup, so the database exists in the mounted directory.
+          test -f "$data/vesper.db"
+          # doctor's five checks pass in the container, which is the stage 3 gate run somewhere other than the box.
+          docker run --rm -e VESPER_DATA_DIR=/data -v "$data:/data" vesper:ci doctor
           # The container's own HEALTHCHECK, which is the only probe available in a distroless image.
           docker run --rm --network host vesper:ci healthcheck
           docker logs vesper
