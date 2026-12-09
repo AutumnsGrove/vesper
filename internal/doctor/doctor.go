@@ -206,12 +206,14 @@ func checkDatabase(ctx context.Context, dir string, dirOK bool) (Check, *store.S
 			Detail: detail + fmt.Sprintf("; journal mode not read: %v", journalErr),
 		}, s
 	case journalText != "wal":
-		// A filesystem that cannot do WAL falls back to something that still works, so this is a warning: the
-		// box will be slower under a reader and a writer, and that is worth knowing rather than fatal.
+		// Two things land here and the report should not guess which: a filesystem that cannot do WAL falls
+		// back on every open, and a database copied or restored from elsewhere keeps the mode it arrived with
+		// until the server opens it. Both work, both are slower under a reader and a writer, so this is a
+		// warning rather than a failure, and the mode itself is already in the detail.
 		return Check{
 			Name:   "database",
 			Status: Warn,
-			Detail: detail + "; journal mode is not wal, so the filesystem under the data directory does not support it",
+			Detail: detail + "; not wal: either the filesystem under the data directory cannot do it, or the server has not opened this database since it arrived",
 		}, s
 	case mode != store.FileMode:
 		return Check{

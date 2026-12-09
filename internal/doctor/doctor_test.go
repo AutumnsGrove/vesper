@@ -221,3 +221,43 @@ func TestDatabaseCheckReportsTheJournalMode(t *testing.T) {
 		t.Errorf("database detail %q does not name the structural check", detail)
 	}
 }
+
+// TestNonWALDatabaseWarns is the branch the report needed: a database that works but is not in WAL must come
+// back as a warning naming the mode, not as a failure and not silently.
+func TestNonWALDatabaseWarns(t *testing.T) {
+	dir := newInstall(t)
+	makeNonWAL(t, filepath.Join(dir, store.Name))
+
+	checks := run(t, doctor.Options{Version: "dev", DataDir: dir, MinFreeBytes: 1})
+	if doctor.Failed(checks) {
+		t.Fatalf("a database that is not in WAL failed: %v", checks)
+	}
+	db := byName(t, checks, "database")
+	if db.Status != doctor.Warn {
+		t.Errorf("non-WAL database is %s, want warn", db.Status)
+	}
+	if !strings.Contains(db.Detail, "not wal") {
+		t.Errorf("detail %q does not say the mode is not wal", db.Detail)
+	}
+	if !strings.Contains(db.Detail, "delete") {
+		t.Errorf("detail %q does not report the mode it found", db.Detail)
+	}
+}
+
+// makeNonWAL switches a migrated database back to SQLite's default journal mode, which is what a copy made by
+// something other than this server carries.
+func makeNonWAL(t *testing.T, path string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatalf("open for journal switch: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	var mode string
+	if err := db.QueryRowContext(context.Background(), "PRAGMA journal_mode = DELETE").Scan(&mode); err != nil {
+		t.Fatalf("switch journal mode: %v", err)
+	}
+	if !strings.EqualFold(mode, "delete") {
+		t.Fatalf("journal mode after switch = %q, want delete", mode)
+	}
+}
