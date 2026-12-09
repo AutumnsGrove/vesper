@@ -123,15 +123,21 @@ The database is the only thing that needs a procedure. Audio needs none: a missi
 ```bash
 cd ~/Vesper
 sudo systemctl stop vesper-backup.timer            # keep a restore from racing a backup
-rclone copy r2vesper:vesper-backups/db/vesper-2026-12-09.db /tmp/
+rclone copyto r2vesper:vesper-backups/db/vesper-2026-12-09.db /tmp/vesper.db  # copyto renames; copy does not
+rclone copyto r2vesper:vesper-backups/audio data/audio                       # only if you want the working set warm
 docker compose stop vesper
 cp data/vesper.db data/vesper.db.before-restore    # keep the broken one until the new one is proven
-cp /tmp/vesper-2026-12-09.db data/vesper.db
+cp /tmp/vesper.db data/vesper.db
 rm -f data/vesper.db-wal data/vesper.db-shm        # a snapshot is a whole database; a leftover WAL is another one's tail
 docker compose start vesper
 docker compose exec vesper /app/vesper doctor      # schema, quick_check, journal mode, disk
 sudo systemctl start vesper-backup.timer
 ```
+
+The snapshot has to be named `vesper.db` before `doctor` looks at it: the subcommand reads the data
+directory, not a file. And `doctor` does a write test in that directory, so a restore directory mounted
+`read-only` reports `data` as failed and skips the database and disk checks. Neither is a fault in the
+backup; both cost a minute the first time.
 
 That is the same sequence the update watcher's rollback performs (`deploy/watcher/update.sh`,
 `rollback_container`), which is why the snapshot has to be a whole database rather than a copy of the file
@@ -144,11 +150,18 @@ open it with the app's own `doctor`, and confirm the schema version, `quick_chec
 match the live database. The audio half is exercised by the probe in §2 and, once segments exist, by
 pulling one back and comparing its bytes.
 
-**Last drilled:** not yet, and that is the gate for stage 5 rather than a formality. The drill runs on the
-potato once this job is installed and has taken one real backup: pull the newest snapshot from R2 into an
-empty directory, open it with the app's own `doctor`, and confirm the schema version, `quick_check` and the
-journal mode match the live database. The audio half is exercised by the probe in §2 and, once segments
-exist, by pulling one back and comparing its bytes. `PLAN.md` keeps stage 5 open until it has run.
+**Last drilled:** 2026-12-09, on the potato, `r77.90bceea`, with an empty library. `sudo systemctl start
+vesper-backup.service` printed `backup ok: vesper-2026-12-09.db (120K), 0 audio segment(s) at the remote, 0
+old snapshot(s) removed, remote r2vesper:vesper-backups` in about three seconds, and
+`rclone lsf r2vesper:vesper-backups/db/` showed one object, 122,880 bytes.
 
-Re-drill whenever the schema gains a migration, the bucket or token is replaced, or the script changes the
-file names.
+That object was pulled back with `rclone copy` into an empty directory, renamed `vesper.db`, and opened by
+the image's own `doctor`. Before the app had touched it, `doctor` reported **schema 1 of 1, `quick_check
+ok`**, and warned that the journal mode was `delete` rather than `wal` — correct, because the pragmas are
+set when the server opens a database, not when a file is copied. Opening it with `vesper snapshot` and
+re-running `doctor` gave **schema 1 of 1, wal, `quick_check ok`, mode `0600`**: the restored file is a
+working database, which is the thing the drill is for.
+
+The audio half is still owed: there were no segments to pull back, so the drill proves the path and the
+database, not the vault. Re-run it after the first document exists, and again whenever the schema gains a
+migration, the bucket or token is replaced, or the script changes a file name.
