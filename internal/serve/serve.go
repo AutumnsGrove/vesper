@@ -49,7 +49,9 @@ func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", Healthz(opts.Version))
 	mux.Handle("/", spa(build))
-	return mux
+	// Wrapped last and as a whole: everything registered above is behind the lock unless healthPath says
+	// otherwise, including the player itself.
+	return requireIdentity(mux)
 }
 
 // Run listens on addr until ctx is cancelled, then shuts down with a bounded grace period. It returns
