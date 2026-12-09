@@ -482,7 +482,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 1 | A way in | compose, Dockerfile, `install.sh`, `/healthz` with two fields | done |
 | 2 | Update handshake | watcher copied from Warbler, digest pin, snapshot, rollback, `result` on every update run | done |
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
-| 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | not started |
+| 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | not started |
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | not started |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
