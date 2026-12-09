@@ -113,8 +113,9 @@ VESPER_TOKEN_<CONSUMER>=
 
 Nothing reads them yet: the voice chain arrives with S4, and each slice adds the variable to
 `docker-compose.yml` in the same commit that first reads it, so the container holds exactly what the
-binary uses. `doctor` reports each entry as `present`, `empty` or `missing`, and never a value; until a
-slice reads one it says `not used yet` beside it.
+binary uses. `doctor` reports each entry as `present`, `empty` or `missing`, and never a value: a
+variable that is absent says `missing (not used yet)`, which is not a failure while nothing reads it,
+and a blank line says `empty` and is a warning, because someone wrote the name and left it empty.
 
 ## 5. Updating
 
