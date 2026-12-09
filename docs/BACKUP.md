@@ -112,8 +112,9 @@ systemctl list-timers vesper-backup.timer
 rclone lsf r2vesper:vesper-backups/db/
 ```
 
-`VESPER_BACKUP_REMOTE` in `~/Vesper/.env` overrides the default remote (`r2vesper:vesper-backups`) without
-a code change; `VESPER_BACKUP_KEEP` overrides the 30.
+`deploy/install.sh` writes `VESPER_BACKUP_REMOTE=r2vesper:vesper-backups` into `~/Vesper/.env` when the line is
+missing and leaves an existing one alone, so changing the target is an edit to that line, not a code change.
+The script falls back to the same value when the line is absent. `VESPER_BACKUP_KEEP` overrides the 30.
 
 ## 4. Restoring
 

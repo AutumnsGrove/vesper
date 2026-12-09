@@ -113,6 +113,18 @@ else
 	fi
 fi
 
+# The nightly backup's target, written where an operator will look for it. backup.sh falls back to this same
+# default when the line is missing, so the two agree; an existing line, including an override, is left exactly
+# as it is. Appended rather than templated because a box that installed before this line existed already has a
+# .env this script will not rewrite (docs/BACKUP.md §3).
+BACKUP_REMOTE_DEFAULT="r2vesper:vesper-backups"
+if [ "$DRY" -eq 1 ]; then
+	echo "  would add VESPER_BACKUP_REMOTE=$BACKUP_REMOTE_DEFAULT to .env if it has none"
+elif [ -f "$ENV_FILE" ] && ! grep -q '^VESPER_BACKUP_REMOTE=' "$ENV_FILE"; then
+	printf 'VESPER_BACKUP_REMOTE=%s\n' "$BACKUP_REMOTE_DEFAULT" >>"$ENV_FILE"
+	echo "  added VESPER_BACKUP_REMOTE=$BACKUP_REMOTE_DEFAULT"
+fi
+
 # ---- the image ---------------------------------------------------------
 # Pin what was actually pulled. The first start of a fresh install is then the same bytes on every box,
 # and the update watcher has one line to rewrite rather than a policy to invent.
