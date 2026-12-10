@@ -7,9 +7,10 @@
 web/build/*
 !web/build/.gitkeep
 
-# Dependencies
-web/node_modules/
-node_modules/
+# Dependencies. No trailing slash: a slash matches a directory only, and a symlink named node_modules
+# (a worktree sharing an install) is not one, which is how one got committed and broke the web job.
+web/node_modules
+node_modules
 
 # Python (the voice box)
 voicebox/.venv/
