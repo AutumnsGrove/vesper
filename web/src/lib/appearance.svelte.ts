@@ -18,10 +18,9 @@ class Appearance {
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: (() => Promise<unknown>) | null = null;
-  // True while a save is on the wire, and how many have gone out, so a GET of the library's look cannot put an
-  // older one back over it whether that save is still out or has only just finished.
-  #saving = false;
-  #saves = 0;
+  // Set once this client has written a look. From then on the local value is the newer one, whatever a fetch
+  // that was already in the air when the write landed has to say.
+  #written = false;
   // Counts every change, edits and switch flips alike, so an answer sent before the state moved on can be told
   // from one that is still wanted.
   #seq = 0;
@@ -40,23 +39,16 @@ class Appearance {
   async openDoc(id: string) {
     this.docId = id;
     this.own = null;
-    // A save of the library's look can be on its way from the document that was open a moment ago, and this
-    // answer may have been read before it landed. Counted before the request rather than judged when it
-    // returns: by then the save can have finished, and the value read here is still the older one.
-    const seq = this.#seq;
-    const saves = this.#saves;
     try {
       const got = await api.getDocAppearance(id);
       if (this.docId !== id) return;
       if (got.own) this.own = got.appearance;
-      else if (
-        this.#seq === seq &&
-        this.#saves === saves &&
-        !this.#saving &&
-        this.#pending === null
-      ) {
-        this.global = got.appearance;
-      }
+      // The library's look is seeded from the server only until this client writes one. A save can still be on
+      // its way from the document that was open a moment ago, and this answer may have been read before it
+      // landed: taking it would put the older look back and the next edit would write that one out again. No
+      // counter settles that race, because the answer is stale whether the save has finished or not — so the
+      // rule is the simple one: what this client wrote is newer than anything a fetch can tell it.
+      else if (!this.#written) this.global = got.appearance;
     } catch {
       // As above: the library's look stands.
     }
@@ -103,6 +95,7 @@ class Appearance {
     await this.flush();
     if (this.docId !== id) return;
     this.error = '';
+    this.#written = true;
     const before = this.own;
     const mine = ++this.#seq;
     // What the doc is being given is what the sheet is showing right now.
@@ -124,6 +117,7 @@ class Appearance {
   }
 
   #later(save: () => Promise<unknown>) {
+    this.#written = true;
     this.#pending = save;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
@@ -134,14 +128,10 @@ class Appearance {
     const save = this.#pending;
     this.#pending = null;
     if (!save) return;
-    this.#saving = true;
-    this.#saves++;
     try {
       await save();
     } catch (e) {
       this.error = messageOf(e);
-    } finally {
-      this.#saving = false;
     }
   }
 }
