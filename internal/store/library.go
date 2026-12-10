@@ -132,6 +132,20 @@ func (s *Store) Document(ctx context.Context, id string) (Document, error) {
 	return d, nil
 }
 
+// DocumentExists reports whether the document is there, without reading it. Document loads the whole text,
+// which can be megabytes: a handler that only needs to refuse a stray id should not pay for the book.
+func (s *Store) DocumentExists(ctx context.Context, id string) error {
+	var one int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM docs WHERE id = ?`, id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("look for document %s: %w", id, err)
+	}
+	return nil
+}
+
 // Summary is a document without its text, for a list.
 type Summary struct {
 	ID        string
@@ -534,6 +548,71 @@ func (s *Store) DeleteAssembly(ctx context.Context, chapterID, hash string) erro
 	if _, err := s.db.ExecContext(ctx,
 		`DELETE FROM assemblies WHERE chapter_id = ? AND spec_set_hash = ?`, chapterID, hash); err != nil {
 		return fmt.Errorf("forget assembly %s: %w", hash, err)
+	}
+	return nil
+}
+
+// ---- appearance ------------------------------------------------------------------------------------------
+
+// Setting returns a server setting's JSON, or ErrNotFound if it was never set.
+func (s *Store) Setting(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value_json FROM settings WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read setting %s: %w", key, err)
+	}
+	return v, nil
+}
+
+// PutSetting stores a server setting, replacing the last.
+func (s *Store) PutSetting(ctx context.Context, key, valueJSON string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
+		 ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+		key, valueJSON, Stamp(now))
+	if err != nil {
+		return fmt.Errorf("save setting %s: %w", key, err)
+	}
+	return nil
+}
+
+// DocAppearance returns a document's own look, or ErrNotFound if it follows the global one (or does not
+// exist: the caller checks the document first when the difference matters).
+func (s *Store) DocAppearance(ctx context.Context, docID string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT value_json FROM doc_appearance WHERE doc_id = ?`, docID).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read appearance of %s: %w", docID, err)
+	}
+	return v, nil
+}
+
+// PutDocAppearance gives a document its own look. The document must exist.
+func (s *Store) PutDocAppearance(ctx context.Context, docID, valueJSON string, now time.Time) error {
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO doc_appearance (doc_id, value_json, updated_at)
+		 SELECT id, ?, ? FROM docs WHERE id = ?
+		 ON CONFLICT (doc_id) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+		valueJSON, Stamp(now), docID)
+	if err != nil {
+		return fmt.Errorf("save appearance of %s: %w", docID, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteDocAppearance makes a document follow the global look again. Having no override is not an error.
+func (s *Store) DeleteDocAppearance(ctx context.Context, docID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM doc_appearance WHERE doc_id = ?`, docID); err != nil {
+		return fmt.Errorf("clear appearance of %s: %w", docID, err)
 	}
 	return nil
 }

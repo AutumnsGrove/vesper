@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AutumnsGrove/vesper/internal/appearance"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/voice"
@@ -76,6 +77,11 @@ func (a *API) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/documents/{id}/timeline", a.timeline)
 	mux.HandleFunc("GET /api/v1/documents/{id}/narration", a.docNarration)
 	mux.HandleFunc("PUT /api/v1/documents/{id}/progress", a.putProgress)
+	mux.HandleFunc("GET /api/v1/appearance", a.getAppearance)
+	mux.HandleFunc("PUT /api/v1/appearance", a.putAppearance)
+	mux.HandleFunc("GET /api/v1/documents/{id}/appearance", a.getDocAppearance)
+	mux.HandleFunc("PUT /api/v1/documents/{id}/appearance", a.putDocAppearance)
+	mux.HandleFunc("DELETE /api/v1/documents/{id}/appearance", a.deleteDocAppearance)
 	mux.HandleFunc("GET /api/v1/jobs/{id}", a.getJob)
 	mux.HandleFunc("GET /api/v1/voices", a.voices)
 	mux.HandleFunc("GET /api/v1/segments/{id}", a.getSegment)
@@ -150,7 +156,7 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "there is no text to read once it is cleaned up; paste some words")
 	case errors.Is(err, narrate.ErrTooLong):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error()+"; split it into parts")
-	case errors.Is(err, narrate.ErrInvalid):
+	case errors.Is(err, narrate.ErrInvalid), errors.Is(err, appearance.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, narrate.ErrMixedFormats):
 		writeError(w, http.StatusConflict, err.Error())
@@ -763,4 +769,110 @@ func (a *API) docNarration(w http.ResponseWriter, r *http.Request) {
 		out[i] = chapter{Idx: i, Chunks: n.Chunks, Narrated: n.Done, DurationMS: n.DurationMS}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"model": spec.Model, "voice": spec.Voice, "chapters": out})
+}
+
+// ---- appearance -----------------------------------------------------------------------------------------
+
+// appearanceKey is the settings row the global look lives in.
+const appearanceKey = "appearance"
+
+// globalLook is the library's look: what was saved, or the default when nothing was or the row no longer
+// validates, so a retired color can never leave the reader unable to draw.
+func (a *API) globalLook(ctx context.Context) (appearance.Settings, error) {
+	raw, err := a.Store.Setting(ctx, appearanceKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return appearance.Default(), nil
+	}
+	if err != nil {
+		return appearance.Settings{}, err
+	}
+	look, err := appearance.Parse(raw)
+	if err != nil {
+		a.log().Warn("stored appearance is unusable, showing the default", "error", err)
+		return appearance.Default(), nil
+	}
+	return look, nil
+}
+
+func (a *API) getAppearance(w http.ResponseWriter, r *http.Request) {
+	look, err := a.globalLook(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appearance": look})
+}
+
+func (a *API) putAppearance(w http.ResponseWriter, r *http.Request) {
+	var in appearance.Settings
+	if !decode(w, r, maxSmallBody, &in) {
+		return
+	}
+	if err := in.Validate(); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.Store.PutSetting(r.Context(), appearanceKey, in.JSON(), a.now()); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appearance": in})
+}
+
+// docLook is what one document shows: its own look if it has one, else the global. Own says which.
+func (a *API) docLook(ctx context.Context, id string) (look appearance.Settings, own bool, err error) {
+	if err = a.Store.DocumentExists(ctx, id); err != nil {
+		return appearance.Settings{}, false, err
+	}
+	raw, err := a.Store.DocAppearance(ctx, id)
+	switch {
+	case err == nil:
+		if look, err = appearance.Parse(raw); err == nil {
+			return look, true, nil
+		}
+		a.log().Warn("a document's stored appearance is unusable, using the global one", "doc", id, "error", err)
+	case !errors.Is(err, store.ErrNotFound):
+		return appearance.Settings{}, false, err
+	}
+	look, err = a.globalLook(ctx)
+	return look, false, err
+}
+
+func (a *API) writeDocLook(w http.ResponseWriter, r *http.Request) {
+	look, own, err := a.docLook(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appearance": look, "own": own})
+}
+
+func (a *API) getDocAppearance(w http.ResponseWriter, r *http.Request) { a.writeDocLook(w, r) }
+
+func (a *API) putDocAppearance(w http.ResponseWriter, r *http.Request) {
+	var in appearance.Settings
+	if !decode(w, r, maxSmallBody, &in) {
+		return
+	}
+	if err := in.Validate(); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.Store.PutDocAppearance(r.Context(), r.PathValue("id"), in.JSON(), a.now()); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.writeDocLook(w, r)
+}
+
+func (a *API) deleteDocAppearance(w http.ResponseWriter, r *http.Request) {
+	if err := a.Store.DocumentExists(r.Context(), r.PathValue("id")); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.Store.DeleteDocAppearance(r.Context(), r.PathValue("id")); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.writeDocLook(w, r)
 }

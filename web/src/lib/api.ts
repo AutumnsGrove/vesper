@@ -1,6 +1,7 @@
 // The client for /api/v1 (docs/API.md). Types follow the contract; nothing here is clever. Errors come back as
 // {"error": "..."} that already say what happened and what to do, so they are passed to the UI as they are.
 
+import type { Look } from './appearance.ts';
 import type { Word } from './timeline.ts';
 
 export interface Progress {
@@ -79,6 +80,12 @@ export interface Timeline {
   words: Word[];
 }
 
+/** A document's look: what it shows, and whether that is its own or the library's. */
+export interface DocLook {
+  appearance: Look;
+  own: boolean;
+}
+
 /** One model of GET /voices, with its chain in order. Entry names are machines and are never shown. */
 export interface Catalogue {
   id: string;
@@ -153,6 +160,12 @@ export const api = {
       `/documents/${id}/narration`,
     ),
   getVoices: () => call<{ models: Catalogue[] }>('GET', '/voices'),
+  getAppearance: () => call<{ appearance: Look }>('GET', '/appearance'),
+  putAppearance: (look: Look) => call<{ appearance: Look }>('PUT', '/appearance', look),
+  getDocAppearance: (id: string) => call<DocLook>('GET', `/documents/${id}/appearance`),
+  putDocAppearance: (id: string, look: Look) =>
+    call<DocLook>('PUT', `/documents/${id}/appearance`, look),
+  clearDocAppearance: (id: string) => call<DocLook>('DELETE', `/documents/${id}/appearance`),
   saveProgress: (id: string, chunk: number, word: number) =>
     call<Progress>('PUT', `/documents/${id}/progress`, { chunk, word }),
 };

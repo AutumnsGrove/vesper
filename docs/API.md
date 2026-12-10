@@ -104,6 +104,23 @@ corruption, and the answer is the vault (S5), never a second synthesis.
 what was stored. It is `404` for a sentence the document does not have. The latest write wins, and the same
 value comes back in `GET /documents/{id}` on any device.
 
+## 5a. Appearance
+
+How the reading pane looks, kept on the server so it follows her across devices (D29). A look is always all four
+fields: `{"pill": "amber", "typeface": "atkinson", "text_size": 20, "line_height": 1.7}`. `pill` is one of
+`amber`, `coral`, `rose`, `violet`, `sky`, `teal`, `green`, `chalk`; `typeface` one of `atkinson`, `lexend`,
+`serif`; `text_size` 16 to 32 (px); `line_height` 1.3 to 2.2. Anything else is `400` with what is allowed.
+
+| | |
+|---|---|
+| `GET /api/v1/appearance` | `{"appearance": {...}}`: the library's look, the default above until one is saved. |
+| `PUT /api/v1/appearance` | A full look. `200` with it. |
+| `GET /api/v1/documents/{id}/appearance` | `{"appearance": {...}, "own": true/false}`: what that document shows. `own` is whether it has a look of its own or follows the library's. |
+| `PUT /api/v1/documents/{id}/appearance` | A full look for this document only. Answers as the `GET` does. |
+| `DELETE /api/v1/documents/{id}/appearance` | The document follows the library again. Answers as the `GET` does. |
+
+Deleting a document deletes its own look.
+
 ## 6. The catalogue
 
 `GET /api/v1/voices`:

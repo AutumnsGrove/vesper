@@ -486,7 +486,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker and chapters done; appearance, the server settings and the mini player next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker, appearance and chapters done; the server settings and the mini player next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -831,6 +831,15 @@ saved position that is not in the last chunk, and *Finished* is one that is. *Pa
 reads as not narrated until the voice picker lands. Continue is the unfinished document read most recently.
 The mini player and the bottom navigation wait for the voice and settings slices: they need a player that
 outlives the route and screens that do not exist yet.
+
+**D29 — Appearance is global rows plus an optional per-document override.** Settled 2026-12-10, taking the
+handoff's recommendation for the question D27 left. A `settings` table (key and JSON) holds the library's look,
+and `doc_appearance` holds a document's own, which is what the board's "Only for this document" switch means:
+a row means it has its own look, no row means it follows the library. A look is always all four values (pill,
+typeface, text size, line spacing), validated by `internal/appearance`, so a stored row is never half a thought
+and the server can refuse a value the board does not offer. The server resolves override-else-global so every
+device agrees. A stored value that no longer validates falls back to the default rather than stopping the
+reader from drawing. The color names are the server's; the oklch values behind them are the frontend's.
 
 **D30 — A document is read in the voice it was last narrated in.** Settled 2026-12-10, in the build of the
 voice picker. There is no voice setting to store: choosing a voice *is* asking for a narration in it (D11, D16),

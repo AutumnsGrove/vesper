@@ -330,6 +330,60 @@ func TestTheListSaysWhatIsNarratedAndWhereYouAre(t *testing.T) {
 	}
 }
 
+func TestAppearanceFollowsTheLibraryUnlessADocumentHasItsOwn(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	type look struct {
+		Appearance map[string]any `json:"appearance"`
+		Own        bool           `json:"own"`
+	}
+	get := func(path string) look { return decodeBody[look](t, w.do(t, http.MethodGet, path, "")) }
+	const teal = `{"pill":"teal","typeface":"lexend","text_size":24,"line_height":1.9}`
+	const rose = `{"pill":"rose","typeface":"serif","text_size":18,"line_height":1.5}`
+
+	if got := get("/api/v1/appearance"); got.Appearance["pill"] != "amber" || got.Appearance["text_size"] != float64(20) {
+		t.Errorf("a new library looks like %v, want the default", got.Appearance)
+	}
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/appearance", teal), http.StatusOK)
+	if got := get("/api/v1/documents/" + id + "/appearance"); got.Own || got.Appearance["pill"] != "teal" {
+		t.Errorf("a document with no look of its own = %+v, want the library's, not own", got)
+	}
+
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/documents/"+id+"/appearance", rose), http.StatusOK)
+	if got := get("/api/v1/documents/" + id + "/appearance"); !got.Own || got.Appearance["pill"] != "rose" {
+		t.Errorf("a document with its own look = %+v", got)
+	}
+	if got := get("/api/v1/appearance"); got.Appearance["pill"] != "teal" {
+		t.Errorf("the library's look changed to %v when one document's did", got.Appearance)
+	}
+
+	back := decodeBody[look](t, w.do(t, http.MethodDelete, "/api/v1/documents/"+id+"/appearance", ""))
+	if back.Own || back.Appearance["pill"] != "teal" {
+		t.Errorf("after clearing = %+v, want the library's look again", back)
+	}
+
+	for name, body := range map[string]string{
+		"an unknown color": `{"pill":"magenta","typeface":"lexend","text_size":24,"line_height":1.9}`,
+		"a missing field":  `{"pill":"teal"}`,
+		"an extra field":   `{"pill":"teal","typeface":"lexend","text_size":24,"line_height":1.9,"x":1}`,
+	} {
+		if rec := w.do(t, http.MethodPut, "/api/v1/appearance", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, rec.Code)
+		}
+	}
+	missing := "/api/v1/documents/0123456789abcdef/appearance"
+	wantStatus(t, w.do(t, http.MethodGet, missing, ""), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodPut, missing, rose), http.StatusNotFound)
+	wantStatus(t, w.do(t, http.MethodDelete, missing, ""), http.StatusNotFound)
+
+	// Deleting a document takes its own look with it.
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/documents/"+id+"/appearance", rose), http.StatusOK)
+	wantStatus(t, w.do(t, http.MethodDelete, "/api/v1/documents/"+id+"?confirm=1", ""), http.StatusNoContent)
+	if _, err := w.store.DocAppearance(t.Context(), id); err == nil {
+		t.Error("a deleted document left its appearance behind")
+	}
+}
+
 func TestADocumentIsReadInTheVoiceItWasLastNarratedIn(t *testing.T) {
 	w := newWorld(t)
 	id := w.paste(t, sampleText)["id"].(string)
