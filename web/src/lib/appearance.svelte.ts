@@ -18,8 +18,10 @@ class Appearance {
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: (() => Promise<unknown>) | null = null;
-  // True while a save is on the wire, so a GET of the library's look cannot put an older one back over it.
+  // True while a save is on the wire, and how many have gone out, so a GET of the library's look cannot put an
+  // older one back over it whether that save is still out or has only just finished.
   #saving = false;
+  #saves = 0;
   // Counts every change, edits and switch flips alike, so an answer sent before the state moved on can be told
   // from one that is still wanted.
   #seq = 0;
@@ -38,14 +40,23 @@ class Appearance {
   async openDoc(id: string) {
     this.docId = id;
     this.own = null;
+    // A save of the library's look can be on its way from the document that was open a moment ago, and this
+    // answer may have been read before it landed. Counted before the request rather than judged when it
+    // returns: by then the save can have finished, and the value read here is still the older one.
+    const seq = this.#seq;
+    const saves = this.#saves;
     try {
       const got = await api.getDocAppearance(id);
       if (this.docId !== id) return;
       if (got.own) this.own = got.appearance;
-      // A save of the library's look can still be on its way from the document that was open a moment ago. This
-      // answer was read before it landed, so taking it would put the older look back and the next edit would
-      // write that one out.
-      else if (!this.#saving && this.#pending === null) this.global = got.appearance;
+      else if (
+        this.#seq === seq &&
+        this.#saves === saves &&
+        !this.#saving &&
+        this.#pending === null
+      ) {
+        this.global = got.appearance;
+      }
     } catch {
       // As above: the library's look stands.
     }
@@ -78,15 +89,17 @@ class Appearance {
    *  flight edited the look that had just stopped being the one on screen, and the answer then replaced the drag
    *  with the look that was sent. */
   setOwn(on: boolean): Promise<void> {
+    // The document is taken from the click, not when the queued flip gets its turn: a flip that waited behind a
+    // slow request must not be applied to whichever document happens to be open by then.
+    const id = this.docId;
+    if (!id) return Promise.resolve();
+    const run = () => this.#setOwn(id, on);
     // Queued behind any flip still in flight, so On then Off ends with the override gone rather than created.
-    const run = () => this.#setOwn(on);
     this.#switches = this.#switches.then(run, run);
     return this.#switches as Promise<void>;
   }
 
-  async #setOwn(on: boolean) {
-    const id = this.docId;
-    if (!id) return;
+  async #setOwn(id: string, on: boolean) {
     await this.flush();
     if (this.docId !== id) return;
     this.error = '';
@@ -122,6 +135,7 @@ class Appearance {
     this.#pending = null;
     if (!save) return;
     this.#saving = true;
+    this.#saves++;
     try {
       await save();
     } catch (e) {
