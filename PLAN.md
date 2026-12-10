@@ -822,3 +822,11 @@ the audio exists. Two build facts worth keeping: SvelteKit 3 has no `$lib`, so t
 `#lib/...` through `package.json` `imports` and writes the file extension; and the word lookups in
 `web/src/lib/timeline.ts` are plain TypeScript that Node runs directly, so the frontend tests need no
 framework (`pnpm run test`, in `make web-check`).
+
+**D30 — A document is read in the voice it was last narrated in.** Settled 2026-12-10, in the build of the
+voice picker. There is no voice setting to store: choosing a voice *is* asking for a narration in it (D11, D16),
+so the job row already records the choice, on the server, for every device. `docSpec` reads the document's most
+recent job for its model and voice, whatever state it ended in, and falls back to Heart. The document, the
+list's `narrated` and `duration_ms`, and a timeline that names no voice all follow it. This settles D28's open
+caveat: the list no longer measures against Heart when a book was read in another voice. A new voice renders
+new audio from where she is and leaves the old recordings alone (D10), so going back is free.
