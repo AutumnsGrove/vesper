@@ -47,7 +47,7 @@ the real Google Fonts. Regenerate them the same way after any change to a board.
   the same dark text on each, chosen once or per document. The default is Amber.
 - **Voice.** Heart is the default (D16). The picker shows the engine chain in order with its state
   and cost, and says that a new voice renders new audio rather than replacing the old.
-- **Targets.** Every control is at least 44 px. The switch has a moving thumb, a check when on, and an On or Off label, so state never rests on color.
+- **Targets.** Every control is at least 44 px, including the seek bar and the sliders, which draw a 16 px thumb inside a 44 px hit row. The switch has a moving thumb, a check when on, and an On or Off label, so state never rests on color.
 - **Layout.** The current line sits about 60% down. Phone has the transport in the thumb zone, iPad
   a floating transport, laptop a contents rail, the pane, and transport and voice on the right.
 - **Placeholders.** The sample book is Moby-Dick (public domain). Titles, durations and percentages

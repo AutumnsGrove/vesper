@@ -16,7 +16,7 @@ button{font-family:inherit}
 </helmet>
 <div style="--bg:#16131E;--sf:#211D2D;--sf2:#2B2639;--ink:#EEE8F7;--mut:#A9A2BD;--line:#3A334D;--acc:#F5B94E;--onacc:#16131E;--read:rgba(169,150,230,.18);--band:rgba(245,185,78,.22);--pill:#F5B94E;--onpill:#16131E;{{vars}}--serif:'Atkinson Hyperlegible',system-ui,sans-serif;--sans:'Lexend',system-ui,sans-serif;--accentfont:'Asimovian','Lexend',sans-serif;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);display:flex;flex-direction:column">
 <div style="height:60px;flex:none;display:flex;align-items:center;padding:0 8px 0 24px"><div style="flex:1;font:400 24px var(--accentfont)">Appearance</div><button aria-label="Close" style="width:44px;height:44px;flex:none;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;border-radius:22px;padding:0;cursor:pointer;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div style="flex:1;min-height:0;overflow:hidden;padding:4px 24px 0;display:flex;flex-direction:column;gap:20px">
+<div style="flex:1;min-height:0;overflow:hidden;padding:0 24px 0;display:flex;flex-direction:column;gap:12px">
 <div style="background:var(--sf);border:1px solid var(--line);border-radius:20px;padding:18px;font-family:var(--serif);font-size:20px;line-height:1.65"><span style="background:var(--read);border-radius:6px;padding:2px 0">Call me Ishmael.</span> <span style="background:var(--band);border-radius:6px;padding:2px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone">It is a way I have of <span style="background:var(--pill);color:var(--onpill);border-radius:5px;box-shadow:0 0 0 3px var(--pill)">driving</span> off the spleen.</span> Whenever I find myself growing grim.</div>
 <div>
 <div style="font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:10px">Highlight color</div>
@@ -26,7 +26,7 @@ button{font-family:inherit}
 </sc-for>
 </div>
 </div>
-<div style="display:flex;align-items:center;gap:12px;min-height:56px"><div style="flex:1"><div style="font-size:15px;font-weight:600">Only for this document</div><div style="font-size:12px;color:var(--mut);margin-top:2px">Off, it applies to everything you read.</div></div>
+<div style="display:flex;align-items:center;gap:12px;min-height:56px"><div style="flex:1"><div style="font-size:15px;font-weight:600">Only for this document</div><div style="font-size:12px;color:var(--mut);margin-top:2px">{{docHelp}}</div></div>
 <span style="font:600 13px var(--sans);color:var(--mut);width:24px;text-align:right">{{docState}}</span>
 <button role="switch" aria-checked="{{docOnly}}" aria-label="Only for this document" onClick="{{toggle}}" style="flex:none;width:60px;height:44px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:flex-end"><span style="{{track}}"><span style="{{thumb}}"><sc-if value="{{docOnly}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16131E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if></span></span></button></div>
 <div>
@@ -36,8 +36,8 @@ button{font-family:inherit}
 <button aria-pressed="false" style="flex:1;height:44px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer">Lexend</button>
 <button aria-pressed="false" style="flex:1;height:44px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);font:400 14px Georgia,serif;cursor:pointer">Serif</button>
 </div></div>
-<div><div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600">Text size</span><span style="color:var(--mut)">20 px</span></div><div style="position:relative;height:20px;display:flex;align-items:center"><div style="height:4px;border-radius:2px;background:var(--line);width:100%"></div><div style="position:absolute;left:0;height:4px;border-radius:2px;background:var(--acc);width:37%"></div><div style="position:absolute;left:calc(37% - 8px);width:16px;height:16px;border-radius:8px;background:var(--acc)"></div></div></div>
-<div><div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600">Line spacing</span><span style="color:var(--mut)">1.7</span></div><div style="position:relative;height:20px;display:flex;align-items:center"><div style="height:4px;border-radius:2px;background:var(--line);width:100%"></div><div style="position:absolute;left:0;height:4px;border-radius:2px;background:var(--acc);width:55%"></div><div style="position:absolute;left:calc(55% - 8px);width:16px;height:16px;border-radius:8px;background:var(--acc)"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600">Text size</span><span style="color:var(--mut)">20 px</span></div><div style="position:relative;height:44px;display:flex;align-items:center"><div style="height:4px;border-radius:2px;background:var(--line);width:100%"></div><div style="position:absolute;left:0;height:4px;border-radius:2px;background:var(--acc);width:37%"></div><div style="position:absolute;left:calc(37% - 8px);width:16px;height:16px;border-radius:8px;background:var(--acc)"></div></div></div>
+<div><div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600">Line spacing</span><span style="color:var(--mut)">1.7</span></div><div style="position:relative;height:44px;display:flex;align-items:center"><div style="height:4px;border-radius:2px;background:var(--line);width:100%"></div><div style="position:absolute;left:0;height:4px;border-radius:2px;background:var(--acc);width:55%"></div><div style="position:absolute;left:calc(55% - 8px);width:16px;height:16px;border-radius:8px;background:var(--acc)"></div></div></div>
 </div>
 <div style="flex:none;padding:12px 24px 28px"><button style="width:100%;height:52px;border:0;border-radius:26px;background:var(--acc);color:var(--onacc);font:600 16px var(--sans);cursor:pointer">Done</button></div>
 </div>
@@ -61,6 +61,7 @@ class Component extends DCLogic {
       vars, swatches, docOnly: only,
       toggle: () => this.setState({ only: !only }),
       docState: only ? 'On' : 'Off',
+      docHelp: only ? 'On, only this document.' : 'Off, it applies to everything you read.',
       track: 'display:block;position:relative;width:52px;height:32px;border-radius:16px;box-sizing:border-box;border:2px solid '+(only?h:'#A9A2BD')+';background:'+(only?h:'transparent')+';',
       thumb: 'position:absolute;top:2px;left:'+(only?'22px':'2px')+';width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:'+(only?'#EEE8F7':'#A9A2BD')+';'
     };
