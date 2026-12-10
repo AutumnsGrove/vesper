@@ -13,8 +13,9 @@
 #   deploy/install.sh --dry-run    print every step without doing any of it
 #   deploy/install.sh --no-start   prepare .env, the folders and the watcher, do not start the container
 #
-# Safe to re-run. An existing .env is never overwritten: VESPER_IMAGE is the one line this script owns,
-# and it only rewrites it when the operator has not pinned something themselves.
+# Safe to re-run. An existing .env is never overwritten: VESPER_IMAGE and VESPER_BACKUP_REMOTE are the lines
+# this script owns, and each is written only when it is missing (the image line also only when the operator has
+# not pinned something themselves).
 set -euo pipefail
 
 INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -48,6 +49,15 @@ run() {
 die() {
 	echo "install: $*" >&2
 	exit 1
+}
+# append_env adds a line to .env, putting a newline in first when the file's last line has none of its own. A
+# plain >> would glue the two lines together and silently break whatever was already there, which for a
+# hand-edited .env is the operator's own key and for VESPER_IMAGE is the digest the next start depends on.
+append_env() { # file line
+	if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then
+		printf '\n' >>"$1"
+	fi
+	printf '%s\n' "$2" >>"$1"
 }
 
 # ---- preconditions -----------------------------------------------------
@@ -113,6 +123,22 @@ else
 	fi
 fi
 
+# The nightly backup's target, written where an operator will look for it. backup.sh falls back to this same
+# default when the line is missing, so the two agree; an existing line, including an override, is left exactly
+# as it is. Appended rather than templated because a box that installed before this line existed already has a
+# .env this script will not rewrite (docs/BACKUP.md §3).
+BACKUP_REMOTE_DEFAULT="r2vesper:vesper-backups"
+if [ "$DRY" -eq 1 ]; then
+	if [ -f "$ENV_FILE" ] && grep -q '^VESPER_BACKUP_REMOTE=' "$ENV_FILE"; then
+		echo "  .env already says where the backup goes"
+	else
+		echo "  would add VESPER_BACKUP_REMOTE=$BACKUP_REMOTE_DEFAULT to .env"
+	fi
+elif [ -f "$ENV_FILE" ] && ! grep -q '^VESPER_BACKUP_REMOTE=' "$ENV_FILE"; then
+	append_env "$ENV_FILE" "VESPER_BACKUP_REMOTE=$BACKUP_REMOTE_DEFAULT"
+	echo "  added VESPER_BACKUP_REMOTE=$BACKUP_REMOTE_DEFAULT"
+fi
+
 # ---- the image ---------------------------------------------------------
 # Pin what was actually pulled. The first start of a fresh install is then the same bytes on every box,
 # and the update watcher has one line to rewrite rather than a policy to invent.
@@ -130,7 +156,7 @@ else
 	docker pull "$IMAGE" || die "could not pull $IMAGE. If it is the GHCR package, it may be private: make it public on GitHub (Packages, vesper, Package settings)."
 	digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" 2>/dev/null | grep -m 1 '@sha256:' || true)"
 	if [ -n "$digest" ] && [ -z "$OWN_IMAGE" ]; then
-		printf 'VESPER_IMAGE=%s\n' "$digest" >>"$ENV_FILE"
+		append_env "$ENV_FILE" "VESPER_IMAGE=$digest"
 		echo "  pinned $digest"
 	else
 		echo "  using $IMAGE"

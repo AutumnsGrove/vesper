@@ -36,9 +36,10 @@ git clone https://github.com/AutumnsGrove/vesper ~/Vesper
 
 `deploy/install.sh` checks docker, the compose plugin and the `docker` group, checks port 8900 is free,
 creates `~/Vesper/data` and `~/Vesper/update-signal`, writes `~/Vesper/.env` (mode `0600`, never
-overwritten), pulls the image, **writes the pulled digest back into `VESPER_IMAGE`**, installs and enables
-the watcher's systemd units, starts the container, and waits for it to report healthy. `--dry-run` prints
-every step; `--no-start` prepares and stops. The units are the only thing it needs sudo for.
+overwritten, though a missing `VESPER_BACKUP_REMOTE` line is appended), pulls the image, **writes the
+pulled digest back into `VESPER_IMAGE`**, installs and enables the watcher's systemd units, starts the
+container, and waits for it to report healthy. `--dry-run` prints every step; `--no-start` prepares and
+stops. The units are the only thing it needs sudo for.
 
 Then make it reachable, from the potato:
 
