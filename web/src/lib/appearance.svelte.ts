@@ -18,9 +18,12 @@ class Appearance {
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: (() => Promise<unknown>) | null = null;
-  // Set once this client has written a look. From then on the local value is the newer one, whatever a fetch
-  // that was already in the air when the write landed has to say.
-  #written = false;
+  // Set once this client has written the *library's* look. From then on the local library value is the newer
+  // one, whatever a fetch that was already in the air when the write landed has to say. A document's own look is
+  // a different scope: writing one says nothing about whether the library's is current, and treating it as if it
+  // did left this client showing a stale library look, or — if the write landed before the first fetch answered
+  // — the default, which the next edit of a library-following document then wrote over the saved one.
+  #wroteGlobal = false;
   // Counts every change, edits and switch flips alike, so an answer sent before the state moved on can be told
   // from one that is still wanted.
   #seq = 0;
@@ -35,9 +38,9 @@ class Appearance {
   async load() {
     try {
       const got = await api.getAppearance();
-      // Same rule as openDoc: an edit made while this was in the air is newer than the answer, and taking the
-      // answer would then be final, because #written stops every later fetch from correcting it.
-      if (!this.#written) this.global = got.appearance;
+      // Same rule as openDoc: a library edit made while this was in the air is newer than the answer, and taking
+      // the answer would then be final, because #wroteGlobal stops every later fetch from correcting it.
+      if (!this.#wroteGlobal) this.global = got.appearance;
     } catch {
       // The default is a fine look. Drawing the page matters more than reporting that settings are away.
     }
@@ -57,8 +60,9 @@ class Appearance {
       // its way from the document that was open a moment ago, and this answer may have been read before it
       // landed: taking it would put the older look back and the next edit would write that one out again. No
       // counter settles that race, because the answer is stale whether the save has finished or not — so the
-      // rule is the simple one: what this client wrote is newer than anything a fetch can tell it.
-      else if (!this.#written) this.global = got.appearance;
+      // rule is the simple one: what this client wrote to the library is newer than anything a fetch can tell
+      // it. A document's own look does not make the library's stale, so that write does not count here.
+      else if (!this.#wroteGlobal) this.global = got.appearance;
     } catch {
       // As above: the library's look stands.
     }
@@ -82,6 +86,7 @@ class Appearance {
       this.#later(() => api.putDocAppearance(id, next));
     } else {
       this.global = next;
+      this.#wroteGlobal = true;
       this.#later(() => api.putAppearance(next));
     }
   }
@@ -106,8 +111,8 @@ class Appearance {
     await this.flush();
     if (this.docId !== id) return;
     this.error = '';
-    this.#written = true;
     this.#docSeq++;
+    if (!on) this.#wroteGlobal = true;
     const before = this.own;
     const mine = ++this.#seq;
     // What the doc is being given is what the sheet is showing right now.
@@ -129,7 +134,6 @@ class Appearance {
   }
 
   #later(save: () => Promise<unknown>) {
-    this.#written = true;
     this.#pending = save;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
