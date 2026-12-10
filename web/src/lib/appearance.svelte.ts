@@ -18,8 +18,14 @@ class Appearance {
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: (() => Promise<unknown>) | null = null;
-  // Counts edits, so a response that was sent before a slider moved cannot land on top of the newer look.
-  #edits = 0;
+  // True while a save is on the wire, so a GET of the library's look cannot put an older one back over it.
+  #saving = false;
+  // Counts every change, edits and switch flips alike, so an answer sent before the state moved on can be told
+  // from one that is still wanted.
+  #seq = 0;
+  // Switch flips run one after another: a second click while the first request is still out has to be applied
+  // after it, or the override the person turned off is created by the request that lands last.
+  #switches: Promise<unknown> = Promise.resolve();
 
   async load() {
     try {
@@ -36,7 +42,10 @@ class Appearance {
       const got = await api.getDocAppearance(id);
       if (this.docId !== id) return;
       if (got.own) this.own = got.appearance;
-      else this.global = got.appearance;
+      // A save of the library's look can still be on its way from the document that was open a moment ago. This
+      // answer was read before it landed, so taking it would put the older look back and the next edit would
+      // write that one out.
+      else if (!this.#saving && this.#pending === null) this.global = got.appearance;
     } catch {
       // As above: the library's look stands.
     }
@@ -52,7 +61,7 @@ class Appearance {
   edit(patch: Partial<Look>) {
     const next = { ...this.effective, ...patch };
     this.error = '';
-    this.#edits++;
+    this.#seq++;
     if (this.own !== null && this.docId) {
       const id = this.docId;
       this.own = next;
@@ -68,25 +77,34 @@ class Appearance {
    *  before the request goes rather than when it answers: otherwise a slider dragged while the request was in
    *  flight edited the look that had just stopped being the one on screen, and the answer then replaced the drag
    *  with the look that was sent. */
-  async setOwn(on: boolean) {
+  setOwn(on: boolean): Promise<void> {
+    // Queued behind any flip still in flight, so On then Off ends with the override gone rather than created.
+    const run = () => this.#setOwn(on);
+    this.#switches = this.#switches.then(run, run);
+    return this.#switches as Promise<void>;
+  }
+
+  async #setOwn(on: boolean) {
     const id = this.docId;
     if (!id) return;
     await this.flush();
     if (this.docId !== id) return;
     this.error = '';
     const before = this.own;
-    const edits = this.#edits;
+    const mine = ++this.#seq;
     // What the doc is being given is what the sheet is showing right now.
     const look = this.effective;
     this.own = on ? look : null;
     try {
       const got = on ? await api.putDocAppearance(id, look) : await api.clearDocAppearance(id);
-      // Left the document, or edited after this was sent: the answer is stale either way.
-      if (this.docId !== id || this.#edits !== edits) return;
+      // Left the document, or something was changed after this was sent: the answer is stale either way.
+      if (this.docId !== id || this.#seq !== mine) return;
       if (on) this.own = got.appearance;
       else this.global = got.appearance;
     } catch (e) {
-      if (this.docId !== id) return;
+      // Only put the switch back if nothing has moved since: a slider dragged during a failed flip has already
+      // written the newer look, and that one must stand.
+      if (this.docId !== id || this.#seq !== mine) return;
       this.own = before;
       this.error = messageOf(e);
     }
@@ -103,10 +121,13 @@ class Appearance {
     const save = this.#pending;
     this.#pending = null;
     if (!save) return;
+    this.#saving = true;
     try {
       await save();
     } catch (e) {
       this.error = messageOf(e);
+    } finally {
+      this.#saving = false;
     }
   }
 }
