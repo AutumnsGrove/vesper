@@ -341,8 +341,8 @@
 
   /* The line fills the space the pill does not: stacked, the two fought for the card's height, and the pill at
      the full width of the column was more weight than one word needs. It wraps on a narrow phone because the
-     pill cannot shrink below its label, and a fixed floor under the line pushed the pill out of the card at
-     360 px and off the screen at 320. */
+     pill cannot shrink below its label: without the wrap it went out of the card at 360 px and off the screen
+     at 320. */
   .foot {
     display: flex;
     flex-wrap: wrap;
@@ -352,7 +352,9 @@
   }
 
   .bar {
-    flex: 1 1 4rem;
+    /* A zero basis, so the row wraps only when the pill alone will not fit: line breaking uses the basis, and a
+       4rem one wrapped on every phone up to 410 px, including the 390 px the board is drawn at. */
+    flex: 1 1 0;
     min-width: 0;
     height: 0.25rem;
     border-radius: 999px;
