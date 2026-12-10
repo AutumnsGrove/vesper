@@ -822,3 +822,12 @@ the audio exists. Two build facts worth keeping: SvelteKit 3 has no `$lib`, so t
 `#lib/...` through `package.json` `imports` and writes the file extension; and the word lookups in
 `web/src/lib/timeline.ts` are plain TypeScript that Node runs directly, so the frontend tests need no
 framework (`pnpm run test`, in `make web-check`).
+
+**D29 — Appearance is global rows plus an optional per-document override.** Settled 2026-12-10, taking the
+handoff's recommendation for the question D27 left. A `settings` table (key and JSON) holds the library's look,
+and `doc_appearance` holds a document's own, which is what the board's "Only for this document" switch means:
+a row means it has its own look, no row means it follows the library. A look is always all four values (pill,
+typeface, text size, line spacing), validated by `internal/appearance`, so a stored row is never half a thought
+and the server can refuse a value the board does not offer. The server resolves override-else-global so every
+device agrees. A stored value that no longer validates falls back to the default rather than stopping the
+reader from drawing. The color names are the server's; the oklch values behind them are the frontend's.

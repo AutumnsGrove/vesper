@@ -63,7 +63,7 @@ func TestOpenAppliesEveryMigration(t *testing.T) {
 		t.Fatalf("iterate tables: %v", err)
 	}
 
-	want := []string{"assemblies", "bookmarks", "chapters", "chunks", "docs", "jobs", "positions", "segments"}
+	want := []string{"assemblies", "bookmarks", "chapters", "chunks", "doc_appearance", "docs", "jobs", "positions", "segments", "settings"}
 	if !slices.Equal(got, want) {
 		t.Errorf("tables = %v, want %v", got, want)
 	}
