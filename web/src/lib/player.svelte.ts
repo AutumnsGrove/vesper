@@ -88,8 +88,13 @@ export class Player {
       this.save();
     });
     this.audio.addEventListener('ended', () => {
-      // Out of audio is not out of book: with a job still running, wait for the next piece.
-      if (!this.ready) this.waiting = true;
+      // Out of audio is not out of book: with a job still running, wait for the next piece. With no job
+      // behind it the chapter is a recorded prefix somebody left half done, so ask for the rest rather than
+      // sit on it: the transport offers no Listen button once there is any audio.
+      if (!this.ready) {
+        this.waiting = true;
+        if (!this.poll && this.chunks > 0) void this.narrate();
+      }
       // A chapter finished: carry on into the next, narrating it first if it has nothing yet.
       else {
         const next = nextChapter(this.doc?.chapters.length ?? 0, this.chapter);
@@ -203,7 +208,11 @@ export class Player {
       const timeline = await api.getTimeline(this.id, n, this.voice);
       if (this.destroyed || epoch !== this.epoch) return;
       this.apply(timeline, play);
-      if (play && timeline.narrated === 0) await this.narrate();
+      // Not `narrated === 0`: a chapter that is only partly recorded — a job that stopped midway, or a
+      // "narrate the rest" still running — plays its prefix and then ends, and nothing would ask for more.
+      // A chapter with nothing speakable in it has no audio to end, and narrate() would be refused, so it is
+      // left alone.
+      if (play && timeline.chunks > 0 && !timeline.ready) await this.narrate();
     } catch (e) {
       if (!this.destroyed && epoch === this.epoch) this.error = messageOf(e);
     }
