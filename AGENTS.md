@@ -43,6 +43,10 @@ disagree, `PLAN.md` wins and this file gets corrected in the same commit.
 No em dashes, no emojis. Second person, present tense, plain words. The reading pane is the product;
 every other screen is in service of it.
 
+`mockups/` is the UI spec (`PLAN.md` D26). Build the player to match it, keep every control at least
+44 px, and change the mockup in the same pull request as any deviation from it. The UI never names a
+machine, and the highlight pill color is a setting, never a constant.
+
 ## Git
 
 - Conventional Commits, lowercase type, present tense, imperative, under 50 characters, no full stop.
