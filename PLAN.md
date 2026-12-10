@@ -80,8 +80,9 @@ Copied from `homelab/docs/project-start.md` §4, every line answered.
   | Local audio cache | 8 GiB, LRU by last played | the vault is R2, the disk is a working set |
   | Cold fetch | 20 s per chapter from R2 | a box on a slow connection, but bounded |
 
-- **Mockups:** `mockups/` is the UI spec. Frames: reading (phone, iPad, laptop), the highlight
-  itself at three widths, focus mode, voice picker, library, add-a-thing sheet, resume prompt.
+- **Mockups:** `mockups/` is the UI spec, and the player UI is built to match it (D26). Frames: reading
+  (phone, iPad, laptop), the highlight itself at three widths, focus mode, voice picker, appearance,
+  library (phone, laptop), add-a-thing sheet, resume prompt.
 - **Meridian:** every day section. Vital: **build stamp**. Actions: start, stop, restart, update.
 - **Post-boot check:** `check_docker_health` + `check_http http://localhost:8900/healthz`.
 - **Cloudflare Worker:** no.
@@ -725,6 +726,23 @@ are rendered; each new length is a new content-addressed file and the newest thr
 that is a book; every other body keeps 64 KiB. Not built, on purpose: the bearer-token door (S6, when
 Harbor is the first caller who needs it), and the app side of the update handshake that D20 put in this
 slice, which is its own pull request.
+
+**D26 — The mockups are the UI spec, and the player is built to match them.** Settled 2026-12-10, from the
+mockups in `mockups/`. The frames in the intake were drawn before any code, so the player UI in S1 and the
+screens after it align to them, and a deviation changes the mockup in the same pull request as the code,
+so the two never drift apart. What the mockups decide, beyond the layout in the player section above:
+*dark only*, with no light theme, which is a separate piece of work if it is ever wanted; *type* is
+Atkinson Hyperlegible for reading and titles, Lexend for the interface and Asimovian as an occasional accent
+(the wordmark and a few screen titles), and the mockups load them from Google Fonts only because a canvas
+cannot do otherwise, so the app bundles them (no third-party font at runtime, per `AGENTS.md`) and checks
+each licence when it does; *the pill color is a setting*, one of eight (Amber, Coral, Rose, Violet, Sky,
+Teal, Green, Chalk), chosen once or per document, Amber by default, with the same dark text on every one so
+contrast never depends on the choice, which makes it a stored preference and not a theme; *an Appearance
+screen* holds that choice with the typeface, text size and line spacing; *every control is at least 44 px*,
+sliders and the seek bar included, with state never carried by color alone; and *the UI never names a
+machine*, so the voice picker says "Voice box" and "Second voice box" and the catalogue, not the UI, knows
+which Mac is which. Not drawn yet, and so not covered by this decision: Settings and the update handshake
+(D20), bookmarks, and the cold-fetch spinner for a chapter coming back from the vault.
 
 ---
 

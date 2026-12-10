@@ -1,0 +1,135 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-09T20:00:00Z"
+ },
+ "title": "Vesper UI mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Reading, phone"
+  },
+  "Focus.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Focus mode, phone"
+  },
+  "Voice.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Voice picker, phone"
+  },
+  "Library.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Library, phone"
+  },
+  "Add.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Add a thing, phone"
+  },
+  "Resume.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Resume prompt, phone"
+  },
+  "iPad.dc.html": {
+   "x": 0,
+   "y": 1140,
+   "w": 1024,
+   "h": 768,
+   "title": "Reading, iPad"
+  },
+  "Highlight.dc.html": {
+   "x": 1104,
+   "y": 1140,
+   "w": 2000,
+   "h": 1050,
+   "title": "The highlight, three widths"
+  },
+  "Laptop.dc.html": {
+   "x": 0,
+   "y": 2440,
+   "w": 1440,
+   "h": 900,
+   "title": "Reading, laptop"
+  },
+  "LibraryLaptop.dc.html": {
+   "x": 1520,
+   "y": 2440,
+   "w": 1440,
+   "h": 900,
+   "title": "Library, laptop"
+  },
+  "Appearance.dc.html": {
+   "x": 3184,
+   "y": 1140,
+   "w": 390,
+   "h": 844,
+   "title": "Appearance, phone",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Focus.dc.html",
+  "Voice.dc.html",
+  "Library.dc.html",
+  "Add.dc.html",
+  "Resume.dc.html",
+  "iPad.dc.html",
+  "Highlight.dc.html",
+  "Laptop.dc.html",
+  "LibraryLaptop.dc.html",
+  "Appearance.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -260,
+   "text": "Vesper, phone",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "t2": {
+   "x": 0,
+   "y": 900,
+   "text": "iPad, the highlight and appearance",
+   "kind": "title1",
+   "maxW": 3574
+  },
+  "t3": {
+   "x": 0,
+   "y": 2200,
+   "text": "Laptop",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "n1": {
+   "x": 0,
+   "y": -120,
+   "text": "Dark only. Atkinson Hyperlegible to read, Lexend for the interface, Asimovian as an occasional accent. Pick the pill color on the Appearance board.",
+   "w": 420
+  }
+ },
+ "designSystems": []
+}
