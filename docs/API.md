@@ -24,7 +24,7 @@ sends, what it gets, and the few places it differs from the sketch in `PLAN.md` 
 | | |
 |---|---|
 | `POST /api/v1/documents` | `{"text": "...", "title": "..."}`. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. `{"url": ...}` is `501` until S2. |
-| `GET /api/v1/documents` | `?limit=1..100` (50) `&cursor=`. `{"documents": [...], "next_cursor": "..." or null}`, newest first. A cursor is opaque. |
+| `GET /api/v1/documents` | `?limit=1..100` (50) `&cursor=`. `{"documents": [...], "next_cursor": "..." or null}`, newest first. A cursor is opaque. Each row has `id`, `title`, `source`, `word_count`, `chapters`, `chunks`, `narrated`, `duration_ms` and `progress`. `narrated` counts the chunks that need nothing more in the document's own voice (recorded, or with nothing to say), so `narrated == chunks` is a finished recording; `duration_ms` is the recorded length so far, or null before any; `progress` is as in the document, or null. |
 | `GET /api/v1/documents/{id}` | The document: `id`, `title`, `word_count`, `chunks`, `chapters` (`idx`, `title`, `level`, `start`, `end`), `progress` (`chunk`, `word`, `updated_at`, or null), `model`, `voice` (see below) and `text`. |
 | `DELETE /api/v1/documents/{id}` | Without `?confirm=1` it changes nothing and answers `409` with `would_remove` (`chunks`, `words`, `text_bytes`). With it, `204`. Recordings are never removed. |
 

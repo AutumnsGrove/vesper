@@ -329,16 +329,65 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		last := rows[len(rows)-1]
 		next = base64.RawURLEncoding.EncodeToString([]byte(store.Stamp(last.CreatedAt) + "|" + last.ID))
 	}
+	// Narrated and duration describe the voice the document was last narrated in (D30), the same one
+	// GET /documents/{id} and an unnamed /timeline report.
 	type item struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		WordCount int    `json:"word_count"`
-		Chapters  int    `json:"chapters"`
-		CreatedAt string `json:"created_at"`
+		ID         string        `json:"id"`
+		Title      string        `json:"title"`
+		Source     string        `json:"source"`
+		WordCount  int           `json:"word_count"`
+		Chapters   int           `json:"chapters"`
+		Chunks     int           `json:"chunks"`
+		Narrated   int           `json:"narrated"`
+		DurationMS any           `json:"duration_ms"`
+		Progress   *progressJSON `json:"progress"`
+		CreatedAt  string        `json:"created_at"`
+	}
+	// One pass over the page's chunks rather than a load of every chunk of every book once per row: the shelf is
+	// opened far more often than any one document is read, and the store has one SQLite connection to share.
+	// Documents are grouped by the voice they are read in, so a page read in one voice is one pass and a page
+	// read in two is two.
+	specs := make(map[string]narrate.Spec, 1)
+	bySpec := make(map[string][]string, 1)
+	for _, row := range rows {
+		spec, specErr := a.docSpec(r.Context(), row.ID)
+		if specErr != nil {
+			a.fail(w, r, specErr)
+			return
+		}
+		key := spec.Model + "\x00" + spec.Voice
+		specs[key] = spec
+		bySpec[key] = append(bySpec[key], row.ID)
+	}
+	narrations := make(map[string]narrate.Narration, len(rows))
+	for key, ids := range bySpec {
+		got, lenErr := a.Narrate.Narrations(r.Context(), ids, specs[key])
+		if lenErr != nil {
+			a.fail(w, r, lenErr)
+			return
+		}
+		for id, n := range got {
+			narrations[id] = n
+		}
 	}
 	items := make([]item, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, item{ID: row.ID, Title: row.Title, WordCount: row.WordCount, Chapters: row.Chapters, CreatedAt: stamp(row.CreatedAt)})
+		n := narrations[row.ID]
+		it := item{
+			ID: row.ID, Title: row.Title, Source: row.Source, WordCount: row.WordCount, Chapters: row.Chapters,
+			Chunks: row.Chunks, Narrated: n.Done, CreatedAt: stamp(row.CreatedAt),
+		}
+		if n.DurationMS > 0 {
+			it.DurationMS = n.DurationMS
+		}
+		switch p, err := a.Store.Position(r.Context(), row.ID); {
+		case err == nil:
+			it.Progress = &progressJSON{Chunk: p.ChunkIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
+		case !errors.Is(err, store.ErrNotFound):
+			a.fail(w, r, err)
+			return
+		}
+		items = append(items, it)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"documents": items, "next_cursor": nilIfEmpty(next)})
 }

@@ -17,12 +17,19 @@ export interface Chapter {
   end: number;
 }
 
-/** One row of GET /documents: no text, no progress yet (the library work adds them). */
+/** One row of GET /documents: no text, but enough to say how far along a document is (docs/API.md). */
 export interface DocumentSummary {
   id: string;
   title: string;
+  source: string;
   word_count: number;
   chapters: number;
+  chunks: number;
+  /** Chunks that need nothing more in the default voice: recorded, or with nothing to say. */
+  narrated: number;
+  /** Recorded length so far, null before anything is recorded. */
+  duration_ms: number | null;
+  progress: Progress | null;
   created_at: string;
 }
 
@@ -114,10 +121,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
-  listDocuments: (limit = 50) =>
+  listDocuments: (cursor?: string, limit = 50) =>
     call<{ documents: DocumentSummary[]; next_cursor: string | null }>(
       'GET',
-      `/documents?limit=${limit}`,
+      `/documents?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
   getDocument: (id: string) => call<Doc>('GET', `/documents/${id}`),
   addText: (text: string, title?: string) =>

@@ -300,6 +300,63 @@ func TestADocumentIsReadInTheVoiceItWasLastNarratedIn(t *testing.T) {
 	if row := page.Documents[0]; row["narrated"] != row["chunks"] {
 		t.Errorf("the list shows %v of %v chunks narrated after narrating all of them", row["narrated"], row["chunks"])
 	}
+
+	// A document narrated only in another voice is finished too: the list measures it in its own voice (D30),
+	// which is the case a list fixed to Heart cannot pass.
+	only := w.paste(t, "The other book says a different thing. And then it stops.")["id"].(string)
+	w.narrateAndWait(t, only, `{"voice": "am_adam"}`)
+	var alone map[string]any
+	for _, r := range decodeBody[struct {
+		Documents []map[string]any `json:"documents"`
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents", "")).Documents {
+		if r["id"] == only {
+			alone = r
+		}
+	}
+	if alone == nil {
+		t.Fatal("the book read in am_adam is not in the list")
+	}
+	if alone["narrated"] != alone["chunks"] || alone["duration_ms"] == nil {
+		t.Errorf("a book read only in am_adam lists as %v of %v with duration %v",
+			alone["narrated"], alone["chunks"], alone["duration_ms"])
+	}
+}
+
+func TestTheListSaysWhatIsNarratedAndWhereYouAre(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	row := func() map[string]any {
+		page := decodeBody[struct {
+			Documents []map[string]any `json:"documents"`
+		}](t, w.do(t, http.MethodGet, "/api/v1/documents", ""))
+		if len(page.Documents) != 1 {
+			t.Fatalf("listed %d documents, want 1", len(page.Documents))
+		}
+		return page.Documents[0]
+	}
+
+	before := row()
+	if before["narrated"] != float64(0) || before["duration_ms"] != nil || before["progress"] != nil || before["source"] != "paste" {
+		t.Errorf("an unread, unnarrated document listed as %v", before)
+	}
+	chunks := before["chunks"].(float64)
+	if chunks < 1 {
+		t.Fatalf("chunks = %v, want at least 1", chunks)
+	}
+
+	w.narrateAndWait(t, id, `{}`)
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/documents/"+id+"/progress", `{"chunk": 1, "word": 0}`), http.StatusOK)
+
+	after := row()
+	if after["narrated"] != chunks {
+		t.Errorf("narrated = %v, want all %v chunks", after["narrated"], chunks)
+	}
+	if ms, _ := after["duration_ms"].(float64); ms <= 0 {
+		t.Errorf("duration_ms = %v, want a length once narrated", after["duration_ms"])
+	}
+	if p, _ := after["progress"].(map[string]any); p == nil || p["chunk"] != float64(1) {
+		t.Errorf("progress = %v, want chunk 1", after["progress"])
+	}
 }
 
 func TestDeletingNeedsConfirmationAndSaysWhatItWouldRemove(t *testing.T) {
