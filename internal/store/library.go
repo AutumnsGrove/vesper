@@ -264,9 +264,12 @@ func (s *Store) DeleteDocument(ctx context.Context, id string) error {
 
 // Position is where a reader left off: a chunk and a word within it.
 type Position struct {
-	ChunkIdx  int
-	WordIdx   int
-	UpdatedAt time.Time
+	ChunkIdx int
+	// ChapterIdx is the chapter that sentence is in, so a client can open the right one without knowing where
+	// the chapters' sentences begin.
+	ChapterIdx int
+	WordIdx    int
+	UpdatedAt  time.Time
 }
 
 // SavePosition records the position, replacing the last. The chunk is named by its index in the document,
@@ -292,8 +295,9 @@ func (s *Store) Position(ctx context.Context, docID string) (Position, error) {
 	var p Position
 	var updated string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT k.idx, p.word_idx, p.updated_at FROM positions p JOIN chunks k ON k.id = p.chunk_id WHERE p.doc_id = ?`, docID).
-		Scan(&p.ChunkIdx, &p.WordIdx, &updated)
+		`SELECT k.idx, c.idx, p.word_idx, p.updated_at FROM positions p
+		 JOIN chunks k ON k.id = p.chunk_id JOIN chapters c ON c.id = k.chapter_id WHERE p.doc_id = ?`, docID).
+		Scan(&p.ChunkIdx, &p.ChapterIdx, &p.WordIdx, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Position{}, ErrNotFound
 	}

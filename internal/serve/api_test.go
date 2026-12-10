@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AutumnsGrove/vesper/internal/chunk"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/voice"
@@ -145,6 +146,33 @@ func (w *world) paste(t *testing.T, text string) map[string]any {
 		t.Fatalf("paste status = %d\n%s", rec.Code, rec.Body.String())
 	}
 	return decodeBody[map[string]any](t, rec)
+}
+
+// twoChapters saves a document with two chapters, which a paste cannot make until ingest lands (S2), by
+// building it the way ingest will: chapter spans over one text, and sentences chunked inside each.
+func (w *world) twoChapters(t *testing.T) string {
+	t.Helper()
+	body := "Alpha one. Alpha two.\n\nBeta one. Beta two. Beta three."
+	cut := strings.Index(body, "Beta")
+	nd := store.NewDocument{
+		Document: store.Document{ID: "0123456789abcdef", Title: "Two parts", SourceKind: "paste", Text: body, TextHash: "twochapters", WordCount: len(strings.Fields(body))},
+		Chapters: []store.Chapter{
+			{ID: "c0", Idx: 0, Title: "Alpha", Level: 1, Start: 0, End: cut},
+			{ID: "c1", Idx: 1, Title: "Beta", Level: 1, Start: cut, End: len(body)},
+		},
+	}
+	n := 0
+	for ci, ch := range nd.Chapters {
+		for _, sp := range chunk.Split(body[ch.Start:ch.End]) {
+			start, end := ch.Start+sp.Start, ch.Start+sp.End
+			nd.Chunks = append(nd.Chunks, store.Chunk{ID: "k" + strings.Repeat("x", n), Idx: n, ChapterIdx: ci, Start: start, End: end, Text: body[start:end]})
+			n++
+		}
+	}
+	if _, _, err := w.store.AddDocument(t.Context(), nd, time.Now()); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	return nd.ID
 }
 
 // narrateAndWait queues a narration with the given body and waits for its job to finish.
@@ -337,6 +365,51 @@ func TestADocumentIsReadInTheVoiceItWasLastNarratedIn(t *testing.T) {
 	if row := page.Documents[0]; row["narrated"] != row["chunks"] {
 		t.Errorf("the list shows %v of %v chunks narrated after narrating all of them", row["narrated"], row["chunks"])
 	}
+}
+
+func TestChaptersAreNarratedAndFoundOneAtATime(t *testing.T) {
+	w := newWorld(t)
+	id := w.twoChapters(t)
+
+	// Narrate only the second chapter.
+	if job := w.narrateAndWait(t, id, `{"chapter": 1}`); job["state"] != "done" {
+		t.Fatalf("job = %v", job)
+	}
+	type chapters struct {
+		Chapters []struct {
+			Idx, Chunks, Narrated int
+			DurationMS            int `json:"duration_ms"`
+		} `json:"chapters"`
+	}
+	got := decodeBody[chapters](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id+"/narration", ""))
+	if len(got.Chapters) != 2 {
+		t.Fatalf("narration lists %d chapters, want 2", len(got.Chapters))
+	}
+	if c := got.Chapters[0]; c.Narrated != 0 || c.Chunks != 2 || c.DurationMS != 0 {
+		t.Errorf("chapter 0 = %+v, want 2 chunks and none narrated", c)
+	}
+	if c := got.Chapters[1]; c.Narrated != 3 || c.Chunks != 3 || c.DurationMS <= 0 {
+		t.Errorf("chapter 1 = %+v, want all 3 chunks narrated with a length", c)
+	}
+
+	// The timeline of a chapter holds only that chapter's words, and its chunks keep the document's numbering.
+	tl := decodeBody[struct {
+		Chunks, Narrated int
+		Words            [][6]int
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id+"/timeline?chapter=1", ""))
+	if tl.Chunks != 3 || tl.Narrated != 3 || len(tl.Words) != 6 || tl.Words[0][4] != 2 {
+		t.Errorf("chapter 1 timeline = %+v, want 3 sentences of 6 words, the first being sentence 2 of the document", tl)
+	}
+
+	// A position remembers which chapter it is in.
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/documents/"+id+"/progress", `{"chunk": 3, "word": 1}`), http.StatusOK)
+	doc := decodeBody[struct {
+		Progress struct{ Chunk, Chapter, Word int }
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id, ""))
+	if p := doc.Progress; p.Chunk != 3 || p.Chapter != 1 || p.Word != 1 {
+		t.Errorf("progress = %+v, want sentence 3 of chapter 1", p)
+	}
+	wantStatus(t, w.do(t, http.MethodGet, "/api/v1/documents/0123456789abcdee/narration", ""), http.StatusNotFound)
 }
 
 func TestDeletingNeedsConfirmationAndSaysWhatItWouldRemove(t *testing.T) {
