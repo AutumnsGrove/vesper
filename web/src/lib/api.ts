@@ -32,6 +32,9 @@ export interface Doc {
   source: string;
   word_count: number;
   chunks: number;
+  /** The voice it is read in: that of its latest narration, else the default (D30). */
+  model: string;
+  voice: string;
   created_at: string;
   chapters: Chapter[];
   progress: Progress | null;
@@ -65,6 +68,17 @@ export interface Timeline {
   audio: string | null;
   audio_bytes: number;
   words: Word[];
+}
+
+/** One model of GET /voices, with its chain in order. Entry names are machines and are never shown. */
+export interface Catalogue {
+  id: string;
+  timings: 'word' | 'char' | 'none';
+  cost_per_audio_hour_usd: number;
+  default_voice: string;
+  voices: string[];
+  voices_error?: string;
+  entries: { name: string; failures: number; open_until: string | null; last_error: string }[];
 }
 
 export class ApiError extends Error {
@@ -111,8 +125,12 @@ export const api = {
   narrate: (id: string, opts: { voice?: string; model?: string; chapter?: number } = {}) =>
     call<{ job: Job; created: boolean }>('POST', `/documents/${id}/narrate`, opts),
   getJob: (id: string) => call<Job>('GET', `/jobs/${id}`),
-  getTimeline: (id: string, chapter = 0) =>
-    call<Timeline>('GET', `/documents/${id}/timeline?chapter=${chapter}`),
+  getTimeline: (id: string, chapter = 0, voice?: string) =>
+    call<Timeline>(
+      'GET',
+      `/documents/${id}/timeline?chapter=${chapter}${voice ? `&voice=${encodeURIComponent(voice)}` : ''}`,
+    ),
+  getVoices: () => call<{ models: Catalogue[] }>('GET', '/voices'),
   saveProgress: (id: string, chunk: number, word: number) =>
     call<Progress>('PUT', `/documents/${id}/progress`, { chunk, word }),
 };

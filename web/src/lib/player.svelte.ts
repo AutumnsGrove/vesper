@@ -49,6 +49,9 @@ export class Player {
   rate = $state(1);
   positionMs = $state(0);
   durationMs = $state(0);
+  /** The voice being heard, and the one just asked for while its first sentences are still being recorded. */
+  voice = $state('');
+  switchingTo = $state<string | null>(null);
 
   private id = '';
   private map: Uint32Array = new Uint32Array(1);
@@ -96,6 +99,7 @@ export class Player {
       const doc = await api.getDocument(id);
       if (this.destroyed) return;
       this.doc = doc;
+      this.voice = doc.voice;
       this.map = byteToIndex(doc.text);
       const timeline = await api.getTimeline(id);
       if (this.destroyed) return;
@@ -113,10 +117,31 @@ export class Player {
   async narrate() {
     this.error = '';
     try {
-      const { job } = await api.narrate(this.id);
+      const { job } = await api.narrate(this.id, { voice: this.voice || undefined });
       if (this.destroyed) return;
       this.job = job;
       this.playWhenReady = true;
+      this.watch();
+    } catch (e) {
+      if (!this.destroyed) this.error = messageOf(e);
+    }
+  }
+
+  /**
+   * Asks for the document in another voice. The old audio keeps playing until the new voice has recorded
+   * far enough to take over from where she is, then the source is swapped at that position (see `apply`).
+   * Nothing is discarded: the old recordings stay, so going back costs nothing (D10, D30).
+   */
+  async setVoice(voice: string) {
+    if (!voice || voice === this.voice || voice === this.switchingTo) return;
+    this.error = '';
+    try {
+      const { job } = await api.narrate(this.id, { voice, model: this.doc?.model });
+      if (this.destroyed) return;
+      this.switchingTo = voice;
+      this.job = job;
+      // Carry on only if she was listening: choosing a voice while paused must not start the audio.
+      this.playWhenReady = this.playing;
       this.watch();
     } catch (e) {
       if (!this.destroyed) this.error = messageOf(e);
@@ -181,6 +206,7 @@ export class Player {
 
   /** Takes a timeline in. `autoplay` is true when this is the audio the listener asked for. */
   private apply(t: Timeline, autoplay: boolean) {
+    if (this.switchingTo && !this.takeOver(t)) return;
     this.chunks = t.chunks;
     this.narrated = t.narrated;
     this.ready = t.ready;
@@ -192,6 +218,32 @@ export class Player {
       this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
     }
     if (t.audio && t.audio !== this.src) this.load(t.audio, autoplay);
+  }
+
+  /**
+   * A timeline of the voice just asked for. It takes over once it reaches the word she is on, and the audio
+   * then continues from that same word; until then the old voice plays on. Returns whether to go on applying.
+   */
+  private takeOver(t: Timeline): boolean {
+    const here = this.words[this.current];
+    // Another voice may split a sentence into other words, so fall back to the start of her sentence.
+    let at = t.words.length > 0 ? 0 : -1;
+    if (here) {
+      at = wordAtPosition(t.words, here[CHUNK], here[INDEX]);
+      if (at < 0) at = firstWordOfChunk(t.words, here[CHUNK]);
+    }
+    // Not there yet. A finished job that still does not reach her (nothing speakable) takes over anyway.
+    if (at < 0 && this.job?.state !== 'done') return false;
+    this.voice = this.switchingTo!;
+    this.switchingTo = null;
+    // A new voice is a new set of timings even when there are as many words as before.
+    this.words = t.words;
+    this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
+    if (at >= 0) {
+      this.resumeMs = t.words[at]![START_MS];
+      this.current = at;
+    }
+    return true;
   }
 
   private load(url: string, autoplay: boolean) {
@@ -244,14 +296,16 @@ export class Player {
         const grew = job.done !== this.job!.done || job.state === 'done';
         this.job = job;
         if (grew) {
-          const timeline = await api.getTimeline(this.id);
+          const timeline = await api.getTimeline(this.id, 0, this.switchingTo ?? this.voice);
           if (this.destroyed) return;
           this.apply(timeline, true);
         }
         if (job.state === 'queued' || job.state === 'running')
           this.poll = setTimeout(step, POLL_MS);
-        else if (job.state === 'failed')
+        else if (job.state === 'failed') {
+          this.switchingTo = null;
           this.error = job.last_error || 'Narration failed. Try again.';
+        }
       } catch (e) {
         if (!this.destroyed) this.error = messageOf(e);
       }
