@@ -90,6 +90,20 @@ func TestABadChunkRollsTheWholeDocumentBack(t *testing.T) {
 	}
 }
 
+func TestDocumentExistsDoesNotReadTheText(t *testing.T) {
+	ctx := t.Context()
+	s, _ := open(t)
+	if err := s.DocumentExists(ctx, "d-a"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a document nobody saved = %v, want ErrNotFound", err)
+	}
+	if _, _, err := s.AddDocument(ctx, doc("a"), t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DocumentExists(ctx, "d-a"); err != nil {
+		t.Errorf("a saved document = %v, want nil", err)
+	}
+}
+
 func TestListingPagesByKeysetWithoutRepeatsOrGaps(t *testing.T) {
 	ctx := t.Context()
 	s, _ := open(t)

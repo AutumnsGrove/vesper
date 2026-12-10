@@ -132,6 +132,20 @@ func (s *Store) Document(ctx context.Context, id string) (Document, error) {
 	return d, nil
 }
 
+// DocumentExists reports whether the document is there, without reading it. Document loads the whole text,
+// which can be megabytes: a handler that only needs to refuse a stray id should not pay for the book.
+func (s *Store) DocumentExists(ctx context.Context, id string) error {
+	var one int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM docs WHERE id = ?`, id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("look for document %s: %w", id, err)
+	}
+	return nil
+}
+
 // Summary is a document without its text, for a list.
 type Summary struct {
 	ID        string

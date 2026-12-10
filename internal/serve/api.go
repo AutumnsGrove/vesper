@@ -698,7 +698,7 @@ func (a *API) putAppearance(w http.ResponseWriter, r *http.Request) {
 
 // docLook is what one document shows: its own look if it has one, else the global. Own says which.
 func (a *API) docLook(ctx context.Context, id string) (look appearance.Settings, own bool, err error) {
-	if _, err = a.Store.Document(ctx, id); err != nil {
+	if err = a.Store.DocumentExists(ctx, id); err != nil {
 		return appearance.Settings{}, false, err
 	}
 	raw, err := a.Store.DocAppearance(ctx, id)
@@ -743,7 +743,7 @@ func (a *API) putDocAppearance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) deleteDocAppearance(w http.ResponseWriter, r *http.Request) {
-	if _, err := a.Store.Document(r.Context(), r.PathValue("id")); err != nil {
+	if err := a.Store.DocumentExists(r.Context(), r.PathValue("id")); err != nil {
 		a.fail(w, r, err)
 		return
 	}
