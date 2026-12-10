@@ -62,7 +62,7 @@
   "Highlight.dc.html": {
    "x": 1104,
    "y": 1140,
-   "w": 1440,
+   "w": 2000,
    "h": 1050,
    "title": "The highlight, three widths"
   },
@@ -81,7 +81,7 @@
    "title": "Library, laptop"
   },
   "Appearance.dc.html": {
-   "x": 2624,
+   "x": 3184,
    "y": 1140,
    "w": 390,
    "h": 844,
@@ -115,7 +115,7 @@
    "y": 900,
    "text": "iPad, the highlight and appearance",
    "kind": "title1",
-   "maxW": 3014
+   "maxW": 3574
   },
   "t3": {
    "x": 0,
