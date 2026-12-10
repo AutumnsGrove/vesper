@@ -1,6 +1,7 @@
 // The client for /api/v1 (docs/API.md). Types follow the contract; nothing here is clever. Errors come back as
 // {"error": "..."} that already say what happened and what to do, so they are passed to the UI as they are.
 
+import type { Look } from './appearance.ts';
 import type { Word } from './timeline.ts';
 
 export interface Progress {
@@ -67,6 +68,12 @@ export interface Timeline {
   words: Word[];
 }
 
+/** A document's look: what it shows, and whether that is its own or the library's. */
+export interface DocLook {
+  appearance: Look;
+  own: boolean;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -113,6 +120,12 @@ export const api = {
   getJob: (id: string) => call<Job>('GET', `/jobs/${id}`),
   getTimeline: (id: string, chapter = 0) =>
     call<Timeline>('GET', `/documents/${id}/timeline?chapter=${chapter}`),
+  getAppearance: () => call<{ appearance: Look }>('GET', '/appearance'),
+  putAppearance: (look: Look) => call<{ appearance: Look }>('PUT', '/appearance', look),
+  getDocAppearance: (id: string) => call<DocLook>('GET', `/documents/${id}/appearance`),
+  putDocAppearance: (id: string, look: Look) =>
+    call<DocLook>('PUT', `/documents/${id}/appearance`, look),
+  clearDocAppearance: (id: string) => call<DocLook>('DELETE', `/documents/${id}/appearance`),
   saveProgress: (id: string, chunk: number, word: number) =>
     call<Progress>('PUT', `/documents/${id}/progress`, { chunk, word }),
 };
