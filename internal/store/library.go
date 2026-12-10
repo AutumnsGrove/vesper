@@ -370,15 +370,16 @@ func (s *Store) SegmentDurations(ctx context.Context, ids []string) (map[string]
 		for i, id := range part {
 			args[i] = id
 		}
-		rows, err := s.db.QueryContext(ctx,
-			`SELECT id, duration_ms FROM segments WHERE id IN (?`+strings.Repeat(",?", len(part)-1)+`)`, args...)
+		query := `SELECT id, duration_ms FROM segments WHERE id IN (?` + //nolint:gosec // only "?" placeholders are joined in; every value is bound
+			strings.Repeat(",?", len(part)-1) + `)`
+		rows, err := s.db.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("read segment lengths: %w", err)
 		}
 		for rows.Next() {
 			var id string
 			var ms int
-			if err := rows.Scan(&id, &ms); err != nil {
+			if err = rows.Scan(&id, &ms); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("read segment length row: %w", err)
 			}
