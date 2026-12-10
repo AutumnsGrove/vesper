@@ -858,3 +858,11 @@ nothing, so a long listen is not interrupted by a tap. A saved position names it
 where she was. How far each chapter is recorded is its own endpoint, not part of the document, because it hashes
 every sentence. The contents are a sheet for now; the laptop board's permanent rail waits for the wide layouts.
 Pastes still have one chapter (D-ingest, S2), so the tests build a two-chapter document the way ingest will.
+
+**D32 — Deleting waits for S3, on purpose.** Settled 2026-12-10, on noticing the shelf has no way to remove a
+document. The API has had the endpoint since S1: `DELETE /api/v1/documents/{id}` answers `409` with
+`would_remove` (chunks, words, text bytes) and only acts with `?confirm=1`, and it never removes recordings,
+because text is owned and audio is a cache (D10, S5). What is missing is the screen: the shelf has no delete
+affordance, which is a gap in S1's library rather than an accident. It lands with S3's library work, next to
+bookmarks and the rest of what a shelf does to a document, so the confirmation it needs is designed once, with
+the mockup, rather than improvised here.
