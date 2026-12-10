@@ -2,8 +2,18 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vite';
 
+// In production `tailscale serve` sets Tailscale-User-Login and the Go binary serves the app and the API from
+// one origin. The dev server is a second origin with no such proxy, so it forwards the service's paths to a
+// local `make run` and sends the header itself (docs/BUILD.md 2). Dev only: the built app never sets it.
+const service = process.env.VESPER_DEV_TARGET ?? 'http://127.0.0.1:8900';
+const devIdentity = process.env.VESPER_DEV_LOGIN ?? 'dev@localhost';
+const forward = { target: service, headers: { 'Tailscale-User-Login': devIdentity } };
+
 // SvelteKit 3 configures the app from here rather than from svelte.config.js.
 export default defineConfig(async () => ({
+  server: {
+    proxy: { '/api': forward, '/audio': forward, '/healthz': forward },
+  },
   plugins: [
     await sveltekit({
       // A static fallback document, because the app routes on the client (src/routes/+layout.ts) and the
