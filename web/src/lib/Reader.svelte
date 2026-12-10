@@ -7,7 +7,10 @@
   let root: HTMLElement;
   let marked: HTMLElement | null = null;
   // When the listener last scrolled by hand. The pane follows the voice, but never fights a thumb.
-  let lastUser = 0;
+  // Before time zero, so the first automatic follow is not mistaken for a scroll that just happened: on a
+  // reload the restored word is found immediately, and a zero start would hold the pane at the top for four
+  // seconds with nothing moving to trigger another follow.
+  let lastUser = Number.NEGATIVE_INFINITY;
   const HOLD_MS = 4000;
 
   const nowChunk = $derived(player.words[player.current]?.[CHUNK] ?? -1);
