@@ -30,6 +30,7 @@ function doc(over: Partial<DocumentSummary> = {}): DocumentSummary {
 }
 const at = (chunk: number, updated_at = '2026-12-02T00:00:00.000Z') => ({
   chunk,
+  chapter: 0,
   word: 0,
   updated_at,
 });
