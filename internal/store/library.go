@@ -152,6 +152,11 @@ type Summary struct {
 	Title     string
 	WordCount int
 	Chapters  int
+	// Source is how the document arrived ("paste" today).
+	Source string
+	// Chunks counts every chunk, the speakable and the silent alike, so it is the same number the single
+	// document reports and a Position's chunk index is a fraction of it.
+	Chunks    int
 	CreatedAt time.Time
 }
 
@@ -159,7 +164,9 @@ type Summary struct {
 // created-at and id of the last row seen, a keyset rather than an offset, so a document saved between two
 // pages neither repeats nor skips one. An empty afterID with a zero time starts at the top.
 func (s *Store) Documents(ctx context.Context, limit int, afterTime time.Time, afterID string) ([]Summary, error) {
-	query := `SELECT d.id, d.title, d.word_count, d.created_at, (SELECT COUNT(*) FROM chapters c WHERE c.doc_id = d.id)
+	query := `SELECT d.id, d.title, d.word_count, d.created_at, d.source_kind,
+	                 (SELECT COUNT(*) FROM chapters c WHERE c.doc_id = d.id),
+	                 (SELECT COUNT(*) FROM chunks k WHERE k.doc_id = d.id)
 	          FROM docs d `
 	var args []any
 	if afterID != "" {
@@ -178,7 +185,7 @@ func (s *Store) Documents(ctx context.Context, limit int, afterTime time.Time, a
 	for rows.Next() {
 		var sm Summary
 		var created string
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.WordCount, &created, &sm.Chapters); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.WordCount, &created, &sm.Source, &sm.Chapters, &sm.Chunks); err != nil {
 			return nil, fmt.Errorf("read document row: %w", err)
 		}
 		sm.CreatedAt = parseStamp(created)
@@ -231,6 +238,59 @@ func (s *Store) Chunks(ctx context.Context, docID string, chapter int) ([]Chunk,
 		out = append(out, k)
 	}
 	return out, rows.Err()
+}
+
+// Reading is one chunk of a page of documents as the list needs it: which document it belongs to, whether it
+// has a recording in the voice asked about, how long that recording is, and — only when it has none — the
+// chunk's text, which is what decides whether a silent chunk counts as done.
+type Reading struct {
+	DocID      string
+	Text       string
+	Narrated   bool
+	DurationMS int
+}
+
+// Readings returns every chunk of these documents with its state in one voice, in one query for the whole
+// page. A segment is found by the pair SegmentID hashes (the chunk's text and the spec), so the join needs no
+// hashing, and the text is only read back for chunks without a recording: a narrated chunk's text is never
+// needed to say that it is narrated.
+func (s *Store) Readings(ctx context.Context, docIDs []string, specJSON string) ([]Reading, error) {
+	var out []Reading
+	const batch = 200 // documents per query, well inside SQLite's variable limit once the spec is added
+	for start := 0; start < len(docIDs); start += batch {
+		part := docIDs[start:min(start+batch, len(docIDs))]
+		args := make([]any, 0, len(part)+1)
+		args = append(args, specJSON)
+		for _, id := range part {
+			args = append(args, id)
+		}
+		marks := "?" + strings.Repeat(",?", len(part)-1)
+		const head = `SELECT k.doc_id, CASE WHEN g.id IS NULL THEN k.text ELSE '' END, g.id IS NOT NULL,
+		                    COALESCE(g.duration_ms, 0)
+		             FROM chunks k LEFT JOIN segments g ON g.text = k.text AND g.spec_json = ?
+		             WHERE k.doc_id IN (`
+		query := head + marks + `) ORDER BY k.doc_id, k.idx` //nolint:gosec // only "?" placeholders are joined in; every value is bound
+		rows, err := s.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, fmt.Errorf("read the narration of %d documents: %w", len(part), err)
+		}
+		for rows.Next() {
+			var r Reading
+			var narrated int
+			if err = rows.Scan(&r.DocID, &r.Text, &narrated, &r.DurationMS); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("read narration row: %w", err)
+			}
+			r.Narrated = narrated != 0
+			out = append(out, r)
+		}
+		err = rows.Err()
+		_ = rows.Close()
+		if err != nil {
+			return nil, fmt.Errorf("read the narration of %d documents: %w", len(part), err)
+		}
+	}
+	return out, nil
 }
 
 // Footprint is what deleting a document would remove, which the API reports before it does anything

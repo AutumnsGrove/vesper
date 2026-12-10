@@ -486,7 +486,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text and appearance done; library, voice and the server settings next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list and appearance done; voice, the server settings and the mini player next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -822,6 +822,15 @@ the audio exists. Two build facts worth keeping: SvelteKit 3 has no `$lib`, so t
 `#lib/...` through `package.json` `imports` and writes the file extension; and the word lookups in
 `web/src/lib/timeline.ts` are plain TypeScript that Node runs directly, so the frontend tests need no
 framework (`pnpm run test`, in `make web-check`).
+
+**D28 — What the library's words mean.** Settled 2026-12-10, by the build, where D27 left it open. The list
+reports `source`, `chunks`, `narrated` and `duration_ms` for the default voice (D16), and `library.ts` defines
+the shelf's words from them. *Narrated* is every chunk done: recorded, or with nothing to say. *Reading* is a
+saved position that is not in the last chunk, and *Finished* is one that is. *Pasted* is `source = paste`.
+*Links* is left off the pills until S2 gives a document that source. A document narrated only in another voice
+reads as not narrated until the voice picker lands. Continue is the unfinished document read most recently.
+The mini player and the bottom navigation wait for the voice and settings slices: they need a player that
+outlives the route and screens that do not exist yet.
 
 **D29 — Appearance is global rows plus an optional per-document override.** Settled 2026-12-10, taking the
 handoff's recommendation for the question D27 left. A `settings` table (key and JSON) holds the library's look,

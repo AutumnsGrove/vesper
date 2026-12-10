@@ -226,6 +226,52 @@ func TestTheFirstRecordingOfASegmentIsTheOneKept(t *testing.T) {
 	}
 }
 
+func TestReadingsAnswerForAPageOfDocumentsInOnePass(t *testing.T) {
+	ctx := t.Context()
+	s, _ := open(t)
+	for _, name := range []string{"a", "b"} {
+		if _, _, err := s.AddDocument(ctx, doc(name), t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One sentence of a is recorded in this voice, one in another, and one never was.
+	for _, seg := range []store.Segment{
+		{ID: "s1", Text: "One.", TextHash: "h", SpecJSON: `{"voice":"v"}`, DurationMS: 400, TimingKind: "word"},
+		{ID: "s2", Text: "Two.", TextHash: "h", SpecJSON: `{"voice":"other"}`, DurationMS: 900, TimingKind: "word"},
+	} {
+		if _, err := s.PutSegment(ctx, seg, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.Readings(ctx, []string{"d-a", "d-b"}, `{"voice":"v"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 6 {
+		t.Fatalf("%d readings, want every chunk of both documents", len(got))
+	}
+	byDoc := map[string][]store.Reading{}
+	for _, r := range got {
+		byDoc[r.DocID] = append(byDoc[r.DocID], r)
+	}
+	if n := len(byDoc["d-b"]); n != 3 {
+		t.Fatalf("d-b has %d readings, want 3: a document with nothing recorded still has its chunks", n)
+	}
+
+	first := byDoc["d-a"][0]
+	if !first.Narrated || first.DurationMS != 400 || first.Text != "" {
+		t.Errorf("a recorded chunk = %+v, want narrated 400ms and no text read back", first)
+	}
+	second := byDoc["d-a"][1]
+	if second.Narrated || second.Text != "Two." {
+		t.Errorf("a chunk recorded in another voice = %+v, want unnoted and its text back", second)
+	}
+	if third := byDoc["d-a"][2]; third.Narrated || third.Text != "Three." {
+		t.Errorf("a chunk nobody recorded = %+v, want unnoted with its text", third)
+	}
+}
+
 func TestSegmentsAnswersForMoreIDsThanOneQueryCanTake(t *testing.T) {
 	ctx := t.Context()
 	s, _ := open(t)

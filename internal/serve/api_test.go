@@ -319,6 +319,43 @@ func TestAppearanceFollowsTheLibraryUnlessADocumentHasItsOwn(t *testing.T) {
 	}
 }
 
+func TestTheListSaysWhatIsNarratedAndWhereYouAre(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	row := func() map[string]any {
+		page := decodeBody[struct {
+			Documents []map[string]any `json:"documents"`
+		}](t, w.do(t, http.MethodGet, "/api/v1/documents", ""))
+		if len(page.Documents) != 1 {
+			t.Fatalf("listed %d documents, want 1", len(page.Documents))
+		}
+		return page.Documents[0]
+	}
+
+	before := row()
+	if before["narrated"] != float64(0) || before["duration_ms"] != nil || before["progress"] != nil || before["source"] != "paste" {
+		t.Errorf("an unread, unnarrated document listed as %v", before)
+	}
+	chunks := before["chunks"].(float64)
+	if chunks < 1 {
+		t.Fatalf("chunks = %v, want at least 1", chunks)
+	}
+
+	w.narrateAndWait(t, id, `{}`)
+	wantStatus(t, w.do(t, http.MethodPut, "/api/v1/documents/"+id+"/progress", `{"chunk": 1, "word": 0}`), http.StatusOK)
+
+	after := row()
+	if after["narrated"] != chunks {
+		t.Errorf("narrated = %v, want all %v chunks", after["narrated"], chunks)
+	}
+	if ms, _ := after["duration_ms"].(float64); ms <= 0 {
+		t.Errorf("duration_ms = %v, want a length once narrated", after["duration_ms"])
+	}
+	if p, _ := after["progress"].(map[string]any); p == nil || p["chunk"] != float64(1) {
+		t.Errorf("progress = %v, want chunk 1", after["progress"])
+	}
+}
+
 func TestDeletingNeedsConfirmationAndSaysWhatItWouldRemove(t *testing.T) {
 	w := newWorld(t)
 	id := w.paste(t, sampleText)["id"].(string)
