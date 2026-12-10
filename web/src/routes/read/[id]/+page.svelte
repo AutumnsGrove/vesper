@@ -4,10 +4,13 @@
   import { page } from '$app/state';
   import Reader from '#lib/Reader.svelte';
   import Transport from '#lib/Transport.svelte';
+  import AppearanceSheet from '#lib/AppearanceSheet.svelte';
+  import { appearance } from '#lib/appearance.svelte.ts';
   import VoiceSheet from '#lib/VoiceSheet.svelte';
   import { Player, RATES } from '#lib/player.svelte.ts';
 
   const player = new Player();
+  let sheet = $state<HTMLDialogElement>();
   let voiceSheet = $state<VoiceSheet>();
 
   onMount(() => {
@@ -15,7 +18,11 @@
       // "Add and listen" lands here asking for narration; a document that is already narrated just plays.
       if (page.state.listen && !player.ready) void player.narrate();
     });
-    return () => player.destroy();
+    void appearance.openDoc(page.params.id!);
+    return () => {
+      player.destroy();
+      appearance.closeDoc();
+    };
   });
 
   /** The first chapter's title, shown only when there are several: a pasted text's one chapter is just its title. */
@@ -56,6 +63,7 @@
     <h1>{player.doc?.title ?? ''}</h1>
     {#if chapter?.title}<p>{chapter.title}</p>{/if}
   </div>
+  <button class="aa" aria-label="Appearance" onclick={() => sheet?.showModal()}>Aa</button>
 </header>
 
 <main>
@@ -71,6 +79,7 @@
 
 {#if player.doc}
   <Transport {player} onvoice={() => voiceSheet?.open()} />
+  <AppearanceSheet bind:dialog={sheet} />
   <VoiceSheet bind:this={voiceSheet} {player} />
 {/if}
 
@@ -105,7 +114,17 @@
   }
 
   .heading {
+    flex: 1;
     min-width: 0;
+  }
+
+  .aa {
+    min-width: var(--target);
+    height: var(--target);
+    margin-right: -0.5rem;
+    border: 0;
+    background: transparent;
+    font-weight: 600;
   }
 
   h1 {
