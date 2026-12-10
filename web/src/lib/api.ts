@@ -107,10 +107,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
-  listDocuments: (limit = 50) =>
+  listDocuments: (cursor?: string, limit = 50) =>
     call<{ documents: DocumentSummary[]; next_cursor: string | null }>(
       'GET',
-      `/documents?limit=${limit}`,
+      `/documents?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
   getDocument: (id: string) => call<Doc>('GET', `/documents/${id}`),
   addText: (text: string, title?: string) =>

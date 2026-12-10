@@ -6,6 +6,7 @@
   import {
     FILTERS,
     continueWith,
+    everyPage,
     coverHue,
     coverLetter,
     metaLine,
@@ -25,7 +26,11 @@
 
   onMount(async () => {
     try {
-      docs = (await api.listDocuments()).documents;
+      // Every page, not the first fifty: search, the pills and Continue all rank against the whole shelf.
+      docs = await everyPage(async (cursor) => {
+        const page = await api.listDocuments(cursor ?? undefined);
+        return { items: page.documents, next: page.next_cursor };
+      });
     } catch (e) {
       error = messageOf(e);
     } finally {
