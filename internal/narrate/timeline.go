@@ -239,3 +239,47 @@ func (s *Service) OpenAudio(rel string) (*os.File, error) {
 	}
 	return f, err
 }
+
+// Narration is how much of a whole document has a recording in one voice, for a library row.
+type Narration struct {
+	// Chunks is every chunk of the document and Done how many need nothing more: those with a recording, and
+	// those with nothing to say, which downstream treat as already done (Speakable).
+	Chunks int
+	Done   int
+	// DurationMS is the recorded length so far, across all chapters.
+	DurationMS int
+}
+
+// Complete is whether every chunk is done. A document with no chunks is not.
+func (n Narration) Complete() bool { return n.Chunks > 0 && n.Done == n.Chunks }
+
+// Narration measures how much of a document is recorded in spec's model and voice, without assembling or
+// reading any audio. It is the cheap sibling of Timeline: it counts what Timeline would join.
+func (s *Service) Narration(ctx context.Context, docID string, spec Spec) (Narration, error) {
+	chunks, err := s.Store.Chunks(ctx, docID, AllChapters)
+	if err != nil {
+		return Narration{}, err
+	}
+	segSpec := SegmentSpecJSON(spec.Model, spec.Voice)
+	n := Narration{Chunks: len(chunks)}
+	var ids []string
+	for _, k := range chunks {
+		if Speakable(k.Text) {
+			ids = append(ids, SegmentID(k.Text, segSpec))
+		} else {
+			n.Done++
+		}
+	}
+	lengths, err := s.Store.SegmentDurations(ctx, ids)
+	if err != nil {
+		return Narration{}, err
+	}
+	// Two sentences with the same text share one segment (D10), so count by chunk, not by distinct id.
+	for _, id := range ids {
+		if ms, ok := lengths[id]; ok {
+			n.Done++
+			n.DurationMS += ms
+		}
+	}
+	return n, nil
+}

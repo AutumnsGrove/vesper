@@ -304,16 +304,44 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		last := rows[len(rows)-1]
 		next = base64.RawURLEncoding.EncodeToString([]byte(store.Stamp(last.CreatedAt) + "|" + last.ID))
 	}
+	// Narrated and duration describe the default voice, the one "Add and listen" uses (D16). A document read
+	// in another voice shows as less narrated here until that voice has been chosen for the library (D27).
 	type item struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		WordCount int    `json:"word_count"`
-		Chapters  int    `json:"chapters"`
-		CreatedAt string `json:"created_at"`
+		ID         string        `json:"id"`
+		Title      string        `json:"title"`
+		Source     string        `json:"source"`
+		WordCount  int           `json:"word_count"`
+		Chapters   int           `json:"chapters"`
+		Chunks     int           `json:"chunks"`
+		Narrated   int           `json:"narrated"`
+		DurationMS any           `json:"duration_ms"`
+		Progress   *progressJSON `json:"progress"`
+		CreatedAt  string        `json:"created_at"`
 	}
+	spec := narrate.Spec{Model: narrate.DefaultModel, Voice: narrate.DefaultVoice}
 	items := make([]item, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, item{ID: row.ID, Title: row.Title, WordCount: row.WordCount, Chapters: row.Chapters, CreatedAt: stamp(row.CreatedAt)})
+		it := item{
+			ID: row.ID, Title: row.Title, Source: row.Source, WordCount: row.WordCount, Chapters: row.Chapters,
+			Chunks: row.Chunks, CreatedAt: stamp(row.CreatedAt),
+		}
+		n, err := a.Narrate.Narration(r.Context(), row.ID, spec)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		it.Narrated = n.Done
+		if n.DurationMS > 0 {
+			it.DurationMS = n.DurationMS
+		}
+		switch p, err := a.Store.Position(r.Context(), row.ID); {
+		case err == nil:
+			it.Progress = &progressJSON{Chunk: p.ChunkIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
+		case !errors.Is(err, store.ErrNotFound):
+			a.fail(w, r, err)
+			return
+		}
+		items = append(items, it)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"documents": items, "next_cursor": nilIfEmpty(next)})
 }

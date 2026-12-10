@@ -138,6 +138,11 @@ type Summary struct {
 	Title     string
 	WordCount int
 	Chapters  int
+	// Source is how the document arrived ("paste" today).
+	Source string
+	// Chunks counts every chunk, the speakable and the silent alike, so it is the same number the single
+	// document reports and a Position's chunk index is a fraction of it.
+	Chunks    int
 	CreatedAt time.Time
 }
 
@@ -145,7 +150,9 @@ type Summary struct {
 // created-at and id of the last row seen, a keyset rather than an offset, so a document saved between two
 // pages neither repeats nor skips one. An empty afterID with a zero time starts at the top.
 func (s *Store) Documents(ctx context.Context, limit int, afterTime time.Time, afterID string) ([]Summary, error) {
-	query := `SELECT d.id, d.title, d.word_count, d.created_at, (SELECT COUNT(*) FROM chapters c WHERE c.doc_id = d.id)
+	query := `SELECT d.id, d.title, d.word_count, d.created_at, d.source_kind,
+	                 (SELECT COUNT(*) FROM chapters c WHERE c.doc_id = d.id),
+	                 (SELECT COUNT(*) FROM chunks k WHERE k.doc_id = d.id)
 	          FROM docs d `
 	var args []any
 	if afterID != "" {
@@ -164,7 +171,7 @@ func (s *Store) Documents(ctx context.Context, limit int, afterTime time.Time, a
 	for rows.Next() {
 		var sm Summary
 		var created string
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.WordCount, &created, &sm.Chapters); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.WordCount, &created, &sm.Source, &sm.Chapters, &sm.Chunks); err != nil {
 			return nil, fmt.Errorf("read document row: %w", err)
 		}
 		sm.CreatedAt = parseStamp(created)
@@ -346,6 +353,40 @@ func (s *Store) Segments(ctx context.Context, ids []string) (map[string]Segment,
 			args[i] = id
 		}
 		if err := s.scanSegments(ctx, query, args, out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// SegmentDurations returns the length in milliseconds of each of these segments that exists. It is the cheap
+// form of Segments for a caller that only adds lengths up: the timing of every word stays on disk.
+func (s *Store) SegmentDurations(ctx context.Context, ids []string) (map[string]int, error) {
+	out := make(map[string]int, len(ids))
+	const batch = 500
+	for start := 0; start < len(ids); start += batch {
+		part := ids[start:min(start+batch, len(ids))]
+		args := make([]any, len(part))
+		for i, id := range part {
+			args[i] = id
+		}
+		rows, err := s.db.QueryContext(ctx,
+			`SELECT id, duration_ms FROM segments WHERE id IN (?`+strings.Repeat(",?", len(part)-1)+`)`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("read segment lengths: %w", err)
+		}
+		for rows.Next() {
+			var id string
+			var ms int
+			if err := rows.Scan(&id, &ms); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("read segment length row: %w", err)
+			}
+			out[id] = ms
+		}
+		err = rows.Err()
+		_ = rows.Close()
+		if err != nil {
 			return nil, err
 		}
 	}
