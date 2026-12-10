@@ -340,17 +340,20 @@
   }
 
   /* The line fills the space the pill does not: stacked, the two fought for the card's height, and the pill at
-     the full width of the column was more weight than one word needs. */
+     the full width of the column was more weight than one word needs. It wraps on a narrow phone because the
+     pill cannot shrink below its label, and a fixed floor under the line pushed the pill out of the card at
+     360 px and off the screen at 320. */
   .foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem 0.75rem;
     margin-top: 0.375rem;
   }
 
   .bar {
-    flex: 1;
-    min-width: 2rem;
+    flex: 1 1 4rem;
+    min-width: 0;
     height: 0.25rem;
     border-radius: 999px;
     background: var(--line);
