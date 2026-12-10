@@ -19,8 +19,10 @@ var Typefaces = []string{"atkinson", "lexend", "serif"}
 
 // The ranges of the two sliders, in px and as a line-height multiplier.
 const (
-	MinSize, MaxSize       = 16, 32
-	MinSpacing, MaxSpacing = 1.3, 2.2
+	MinSize    = 16
+	MaxSize    = 32
+	MinSpacing = 1.3
+	MaxSpacing = 2.2
 )
 
 // ErrInvalid is a value this package refuses. Its message says which and what is allowed.
