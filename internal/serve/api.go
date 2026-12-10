@@ -187,11 +187,14 @@ type progressJSON struct {
 }
 
 type documentJSON struct {
-	ID        string        `json:"id"`
-	Title     string        `json:"title"`
-	Source    string        `json:"source"`
-	WordCount int           `json:"word_count"`
-	Chunks    int           `json:"chunks"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Source    string `json:"source"`
+	WordCount int    `json:"word_count"`
+	Chunks    int    `json:"chunks"`
+	// Model and Voice are the document's voice: the one its latest narration asked for, else the default (D30).
+	Model     string        `json:"model"`
+	Voice     string        `json:"voice"`
 	CreatedAt string        `json:"created_at"`
 	Chapters  []chapterJSON `json:"chapters"`
 	Progress  *progressJSON `json:"progress"`
@@ -213,8 +216,13 @@ func (a *API) document(ctx context.Context, id string) (documentJSON, error) {
 	if err != nil {
 		return documentJSON{}, err
 	}
+	spec, err := a.docSpec(ctx, id)
+	if err != nil {
+		return documentJSON{}, err
+	}
 	out := documentJSON{
 		ID: d.ID, Title: d.Title, Source: d.SourceKind, WordCount: d.WordCount, Chunks: foot.Chunks,
+		Model: spec.Model, Voice: spec.Voice,
 		CreatedAt: stamp(d.CreatedAt), Text: d.Text, Chapters: make([]chapterJSON, 0, len(chapters)),
 	}
 	for _, c := range chapters {
@@ -227,6 +235,23 @@ func (a *API) document(ctx context.Context, id string) (documentJSON, error) {
 		return documentJSON{}, err
 	}
 	return out, nil
+}
+
+// docSpec is the model and voice a document is read in: those of its most recent narration, whatever became of
+// it, because asking for a voice is choosing it (D30). A document nobody has narrated gets the defaults.
+func (a *API) docSpec(ctx context.Context, id string) (narrate.Spec, error) {
+	spec := narrate.Spec{Model: narrate.DefaultModel, Voice: narrate.DefaultVoice, Chapter: narrate.AllChapters}
+	jobs, err := a.Store.JobsForDocument(ctx, id)
+	if err != nil || len(jobs) == 0 {
+		return spec, err
+	}
+	latest, err := narrate.ParseSpec(jobs[0].SpecJSON)
+	if err != nil || latest.Model == "" || latest.Voice == "" {
+		// A job row this build cannot read is not worth failing the page over.
+		return spec, nil //nolint:nilerr // falls back to the default on purpose
+	}
+	spec.Model, spec.Voice = latest.Model, latest.Voice
+	return spec, nil
 }
 
 func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
@@ -304,8 +329,8 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		last := rows[len(rows)-1]
 		next = base64.RawURLEncoding.EncodeToString([]byte(store.Stamp(last.CreatedAt) + "|" + last.ID))
 	}
-	// Narrated and duration describe the default voice, the one "Add and listen" uses (D16). A document read
-	// in another voice shows as less narrated here until that voice has been chosen for the library (D27).
+	// Narrated and duration describe the voice the document was last narrated in (D30), the same one
+	// GET /documents/{id} and an unnamed /timeline report.
 	type item struct {
 		ID         string        `json:"id"`
 		Title      string        `json:"title"`
@@ -318,17 +343,32 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		Progress   *progressJSON `json:"progress"`
 		CreatedAt  string        `json:"created_at"`
 	}
-	spec := narrate.Spec{Model: narrate.DefaultModel, Voice: narrate.DefaultVoice}
 	// One pass over the page's chunks rather than a load of every chunk of every book once per row: the shelf is
 	// opened far more often than any one document is read, and the store has one SQLite connection to share.
-	ids := make([]string, 0, len(rows))
+	// Documents are grouped by the voice they are read in, so a page read in one voice is one pass and a page
+	// read in two is two.
+	specs := make(map[string]narrate.Spec, 1)
+	bySpec := make(map[string][]string, 1)
 	for _, row := range rows {
-		ids = append(ids, row.ID)
+		spec, specErr := a.docSpec(r.Context(), row.ID)
+		if specErr != nil {
+			a.fail(w, r, specErr)
+			return
+		}
+		key := spec.Model + "\x00" + spec.Voice
+		specs[key] = spec
+		bySpec[key] = append(bySpec[key], row.ID)
 	}
-	narrations, err := a.Narrate.Narrations(r.Context(), ids, spec)
-	if err != nil {
-		a.fail(w, r, err)
-		return
+	narrations := make(map[string]narrate.Narration, len(rows))
+	for key, ids := range bySpec {
+		got, lenErr := a.Narrate.Narrations(r.Context(), ids, specs[key])
+		if lenErr != nil {
+			a.fail(w, r, lenErr)
+			return
+		}
+		for id, n := range got {
+			narrations[id] = n
+		}
 	}
 	items := make([]item, 0, len(rows))
 	for _, row := range rows {
@@ -510,6 +550,15 @@ func (a *API) timeline(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	if q.Get("model") == "" && q.Get("voice") == "" {
+		// Naming neither asks for the document's own voice (D30), which is the default until one is chosen.
+		var own narrate.Spec
+		if own, err = a.docSpec(r.Context(), r.PathValue("id")); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		spec.Model, spec.Voice = own.Model, own.Voice
 	}
 	tl, err := a.Narrate.Timeline(r.Context(), r.PathValue("id"), chapter, spec)
 	if err != nil {
