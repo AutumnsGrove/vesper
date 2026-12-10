@@ -6,10 +6,12 @@
   import Transport from '#lib/Transport.svelte';
   import AppearanceSheet from '#lib/AppearanceSheet.svelte';
   import { appearance } from '#lib/appearance.svelte.ts';
+  import VoiceSheet from '#lib/VoiceSheet.svelte';
   import { Player, RATES } from '#lib/player.svelte.ts';
 
   const player = new Player();
   let sheet = $state<HTMLDialogElement>();
+  let voiceSheet = $state<VoiceSheet>();
 
   onMount(() => {
     void player.open(page.params.id!).then(() => {
@@ -76,8 +78,9 @@
 </main>
 
 {#if player.doc}
-  <Transport {player} />
+  <Transport {player} onvoice={() => voiceSheet?.open()} />
   <AppearanceSheet bind:dialog={sheet} />
+  <VoiceSheet bind:this={voiceSheet} {player} />
 {/if}
 
 <style>

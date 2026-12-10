@@ -486,7 +486,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list and appearance done; voice, the server settings and the mini player next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker and appearance done; the server settings and the mini player next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -840,3 +840,11 @@ typeface, text size, line spacing), validated by `internal/appearance`, so a sto
 and the server can refuse a value the board does not offer. The server resolves override-else-global so every
 device agrees. A stored value that no longer validates falls back to the default rather than stopping the
 reader from drawing. The color names are the server's; the oklch values behind them are the frontend's.
+
+**D30 — A document is read in the voice it was last narrated in.** Settled 2026-12-10, in the build of the
+voice picker. There is no voice setting to store: choosing a voice *is* asking for a narration in it (D11, D16),
+so the job row already records the choice, on the server, for every device. `docSpec` reads the document's most
+recent job for its model and voice, whatever state it ended in, and falls back to Heart. The document, the
+list's `narrated` and `duration_ms`, and a timeline that names no voice all follow it. This settles D28's open
+caveat: the list no longer measures against Heart when a book was read in another voice. A new voice renders
+new audio from where she is and leaves the old recordings alone (D10), so going back is free.

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { RATES, type Player } from './player.svelte.ts';
 
-  let { player }: { player: Player } = $props();
+  import { voiceInfo } from './voices.ts';
+
+  let { player, onvoice }: { player: Player; onvoice: () => void } = $props();
 
   const SKIP_MS = 15_000;
 
@@ -18,10 +20,17 @@
     player.setRate(RATES[(i + 1) % RATES.length]!);
   }
 
+  const voiceName = $derived(voiceInfo(player.switchingTo ?? player.voice).name);
   const rateLabel = $derived(`${player.rate}×`);
   const narrating = $derived(player.job?.state === 'queued' || player.job?.state === 'running');
   const waitingForVoice = $derived(player.job?.state === 'queued' && !!player.job.retry_at);
 </script>
+
+{#snippet voiceChip()}
+  <button class="chip voice" onclick={onvoice} aria-label={`Voice, ${voiceName}. Press to change.`}>
+    {voiceName}{player.switchingTo ? '…' : ''}
+  </button>
+{/snippet}
 
 <section class="transport" aria-label="Playback">
   {#if player.hasAudio}
@@ -72,6 +81,7 @@
           <text x="12" y="16" text-anchor="middle">15</text>
         </svg>
       </button>
+      {@render voiceChip()}
     </div>
 
     {#if narrating}
@@ -93,6 +103,7 @@
     </p>
   {:else}
     <button class="listen" onclick={() => player.narrate()}>Listen</button>
+    <div class="alone">{@render voiceChip()}</div>
   {/if}
 
   {#if player.error}
@@ -186,6 +197,19 @@
     background: var(--raised);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+  }
+
+  .chip.voice {
+    justify-self: end;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .alone {
+    display: flex;
+    justify-content: center;
   }
 
   .round {

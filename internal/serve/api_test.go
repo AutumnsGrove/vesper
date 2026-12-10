@@ -319,6 +319,63 @@ func TestAppearanceFollowsTheLibraryUnlessADocumentHasItsOwn(t *testing.T) {
 	}
 }
 
+func TestADocumentIsReadInTheVoiceItWasLastNarratedIn(t *testing.T) {
+	w := newWorld(t)
+	id := w.paste(t, sampleText)["id"].(string)
+	voiceOf := func(path string) string {
+		doc := decodeBody[map[string]any](t, w.do(t, http.MethodGet, path, ""))
+		v, _ := doc["voice"].(string)
+		return v
+	}
+	if got := voiceOf("/api/v1/documents/" + id); got != "af_heart" {
+		t.Fatalf("a document nobody narrated has voice %q, want the default", got)
+	}
+
+	w.narrateAndWait(t, id, `{}`)
+	w.narrateAndWait(t, id, `{"voice": "am_adam"}`)
+	if got := voiceOf("/api/v1/documents/" + id); got != "am_adam" {
+		t.Errorf("after narrating in am_adam the document's voice is %q", got)
+	}
+
+	// Naming no voice asks for the document's own, and naming one still gets that one.
+	own := decodeBody[map[string]any](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id+"/timeline", ""))
+	if own["voice"] != "am_adam" {
+		t.Errorf("the timeline of a document read by am_adam is in %v", own["voice"])
+	}
+	named := decodeBody[map[string]any](t, w.do(t, http.MethodGet, "/api/v1/documents/"+id+"/timeline?voice=af_heart", ""))
+	if named["voice"] != "af_heart" {
+		t.Errorf("an explicit voice was not honoured: %v", named["voice"])
+	}
+
+	// The list counts what is recorded in that voice, not in the default.
+	page := decodeBody[struct {
+		Documents []map[string]any `json:"documents"`
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents", ""))
+	if row := page.Documents[0]; row["narrated"] != row["chunks"] {
+		t.Errorf("the list shows %v of %v chunks narrated after narrating all of them", row["narrated"], row["chunks"])
+	}
+
+	// A document narrated only in another voice is finished too: the list measures it in its own voice (D30),
+	// which is the case a list fixed to Heart cannot pass.
+	only := w.paste(t, "The other book says a different thing. And then it stops.")["id"].(string)
+	w.narrateAndWait(t, only, `{"voice": "am_adam"}`)
+	var alone map[string]any
+	for _, r := range decodeBody[struct {
+		Documents []map[string]any `json:"documents"`
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents", "")).Documents {
+		if r["id"] == only {
+			alone = r
+		}
+	}
+	if alone == nil {
+		t.Fatal("the book read in am_adam is not in the list")
+	}
+	if alone["narrated"] != alone["chunks"] || alone["duration_ms"] == nil {
+		t.Errorf("a book read only in am_adam lists as %v of %v with duration %v",
+			alone["narrated"], alone["chunks"], alone["duration_ms"])
+	}
+}
+
 func TestTheListSaysWhatIsNarratedAndWhereYouAre(t *testing.T) {
 	w := newWorld(t)
 	id := w.paste(t, sampleText)["id"].(string)
