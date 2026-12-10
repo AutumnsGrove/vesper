@@ -1,0 +1,113 @@
+// The client for /api/v1 (docs/API.md). Types follow the contract; nothing here is clever. Errors come back as
+// {"error": "..."} that already say what happened and what to do, so they are passed to the UI as they are.
+
+import type { Word } from './timeline.ts';
+
+export interface Progress {
+  chunk: number;
+  word: number;
+  updated_at: string;
+}
+
+export interface Chapter {
+  idx: number;
+  title: string;
+  level: number;
+  start: number;
+  end: number;
+}
+
+/** One row of GET /documents: no text, no progress yet (the library work adds them). */
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  word_count: number;
+  chapters: number;
+  created_at: string;
+}
+
+export interface Doc {
+  id: string;
+  title: string;
+  source: string;
+  word_count: number;
+  chunks: number;
+  created_at: string;
+  chapters: Chapter[];
+  progress: Progress | null;
+  text: string;
+}
+
+export interface Job {
+  id: string;
+  document: string;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  model: string;
+  voice: string;
+  chapter: number | null;
+  attempts: number;
+  done: number;
+  total: number;
+  last_error: string;
+  created_at: string;
+  finished_at: string | null;
+  retry_at: string | null;
+}
+
+export interface Timeline {
+  chapter: Chapter;
+  model: string;
+  voice: string;
+  chunks: number;
+  narrated: number;
+  ready: boolean;
+  duration_ms: number;
+  audio: string | null;
+  audio_bytes: number;
+  words: Word[];
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'Vesper cannot be reached. Check your connection and try again.');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? `The service answered ${res.status}.`);
+  }
+  return data as T;
+}
+
+export const api = {
+  listDocuments: (limit = 50) =>
+    call<{ documents: DocumentSummary[]; next_cursor: string | null }>(
+      'GET',
+      `/documents?limit=${limit}`,
+    ),
+  getDocument: (id: string) => call<Doc>('GET', `/documents/${id}`),
+  addText: (text: string, title?: string) =>
+    call<Doc>('POST', '/documents', { text, ...(title ? { title } : {}) }),
+  narrate: (id: string, opts: { voice?: string; model?: string; chapter?: number } = {}) =>
+    call<{ job: Job; created: boolean }>('POST', `/documents/${id}/narrate`, opts),
+  getJob: (id: string) => call<Job>('GET', `/jobs/${id}`),
+  getTimeline: (id: string, chapter = 0) =>
+    call<Timeline>('GET', `/documents/${id}/timeline?chapter=${chapter}`),
+  saveProgress: (id: string, chunk: number, word: number) =>
+    call<Progress>('PUT', `/documents/${id}/progress`, { chunk, word }),
+};
