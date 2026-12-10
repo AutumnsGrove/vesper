@@ -146,6 +146,44 @@ var defaultSpec = Spec{Model: DefaultModel, Voice: DefaultVoice, Chapter: AllCha
 
 const story = "The curb was wet. The bus was already pulling away.\n\nShe ran anyway."
 
+func TestNarrationsCountsAPageAndAgreesWithOneDocument(t *testing.T) {
+	r := newRig(t)
+	r.start(t)
+	// A divider has nothing to say and is done before it starts; "Yes." twice is one recording and two places.
+	doc := r.add(t, "Yes. No. Yes.\n\n* * *\n\nAfter the break.")
+	job, _, _ := r.svc.Narrate(t.Context(), doc.ID, defaultSpec)
+	r.await(t, job.ID, store.JobDone)
+
+	page, err := r.svc.Narrations(t.Context(), []string{doc.ID}, defaultSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := r.svc.Narration(t.Context(), doc.ID, defaultSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page[doc.ID] != one {
+		t.Errorf("the page says %+v for one document, the single-document form says %+v", page[doc.ID], one)
+	}
+	// Five chunks: four sentences and the divider, which counts as done without audio.
+	if one.Chunks != 5 || one.Done != 5 || !one.Complete() {
+		t.Fatalf("narration = %+v, want 5 of 5 including the divider", one)
+	}
+	if one.DurationMS <= 0 {
+		t.Errorf("duration = %d, want the recorded length", one.DurationMS)
+	}
+
+	// A document nobody has narrated is on the page too, with nothing done.
+	other := r.add(t, "A different sentence altogether.")
+	page, err = r.svc.Narrations(t.Context(), []string{doc.ID, other.ID}, defaultSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := page[other.ID]; got.Chunks != 1 || got.Done != 0 || got.Complete() {
+		t.Errorf("an unnarrated document = %+v, want 0 of 1", got)
+	}
+}
+
 func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
 	a, err := Paste("", story)
 	if err != nil {

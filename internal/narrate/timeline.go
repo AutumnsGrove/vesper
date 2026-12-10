@@ -256,30 +256,37 @@ func (n Narration) Complete() bool { return n.Chunks > 0 && n.Done == n.Chunks }
 // Narration measures how much of a document is recorded in spec's model and voice, without assembling or
 // reading any audio. It is the cheap sibling of Timeline: it counts what Timeline would join.
 func (s *Service) Narration(ctx context.Context, docID string, spec Spec) (Narration, error) {
-	chunks, err := s.Store.Chunks(ctx, docID, AllChapters)
+	all, err := s.Narrations(ctx, []string{docID}, spec)
 	if err != nil {
 		return Narration{}, err
 	}
-	segSpec := SegmentSpecJSON(spec.Model, spec.Voice)
-	n := Narration{Chunks: len(chunks)}
-	var ids []string
-	for _, k := range chunks {
-		if Speakable(k.Text) {
-			ids = append(ids, SegmentID(k.Text, segSpec))
-		} else {
-			n.Done++
-		}
+	return all[docID], nil
+}
+
+// Narrations is Narration for a page of documents in one pass, so listing the shelf does not read and hash every
+// chunk of every book once per row. Two sentences with the same text share one segment (D10), so this counts by
+// chunk, not by distinct text: a document that repeats a sentence is complete when both places are recorded.
+func (s *Service) Narrations(ctx context.Context, docIDs []string, spec Spec) (map[string]Narration, error) {
+	out := make(map[string]Narration, len(docIDs))
+	if len(docIDs) == 0 {
+		return out, nil
 	}
-	lengths, err := s.Store.SegmentDurations(ctx, ids)
+	readings, err := s.Store.Readings(ctx, docIDs, SegmentSpecJSON(spec.Model, spec.Voice))
 	if err != nil {
-		return Narration{}, err
+		return nil, err
 	}
-	// Two sentences with the same text share one segment (D10), so count by chunk, not by distinct id.
-	for _, id := range ids {
-		if ms, ok := lengths[id]; ok {
+	for _, r := range readings {
+		n := out[r.DocID]
+		n.Chunks++
+		switch {
+		case r.Narrated:
 			n.Done++
-			n.DurationMS += ms
+			n.DurationMS += r.DurationMS
+		case !Speakable(r.Text):
+			// Nothing to say, so nothing to record: already done, as the job queue treats it.
+			n.Done++
 		}
+		out[r.DocID] = n
 	}
-	return n, nil
+	return out, nil
 }

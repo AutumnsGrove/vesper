@@ -319,18 +319,24 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		CreatedAt  string        `json:"created_at"`
 	}
 	spec := narrate.Spec{Model: narrate.DefaultModel, Voice: narrate.DefaultVoice}
+	// One pass over the page's chunks rather than a load of every chunk of every book once per row: the shelf is
+	// opened far more often than any one document is read, and the store has one SQLite connection to share.
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	narrations, err := a.Narrate.Narrations(r.Context(), ids, spec)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	items := make([]item, 0, len(rows))
 	for _, row := range rows {
+		n := narrations[row.ID]
 		it := item{
 			ID: row.ID, Title: row.Title, Source: row.Source, WordCount: row.WordCount, Chapters: row.Chapters,
-			Chunks: row.Chunks, CreatedAt: stamp(row.CreatedAt),
+			Chunks: row.Chunks, Narrated: n.Done, CreatedAt: stamp(row.CreatedAt),
 		}
-		n, err := a.Narrate.Narration(r.Context(), row.ID, spec)
-		if err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		it.Narrated = n.Done
 		if n.DurationMS > 0 {
 			it.DurationMS = n.DurationMS
 		}
