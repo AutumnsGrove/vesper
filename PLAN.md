@@ -486,7 +486,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker and appearance done; the server settings and the mini player next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker, appearance and chapters done; the server settings and the mini player next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -848,3 +848,13 @@ recent job for its model and voice, whatever state it ended in, and falls back t
 list's `narrated` and `duration_ms`, and a timeline that names no voice all follow it. This settles D28's open
 caveat: the list no longer measures against Heart when a book was read in another voice. A new voice renders
 new audio from where she is and leaves the old recordings alone (D10), so going back is free.
+
+**D31 — Chapters: one timeline each, narrated as asked, and the next one follows.** Settled 2026-12-10. The
+player shows one chapter at a time, because a chapter is one timeline and one audio file (D5), and the layout
+draws only that chapter's span of the text. Listen narrates the chapter on screen, not the book, because a book
+is hours of synthesis nobody asked for; the contents sheet's "Narrate the rest in Heart" is the explicit way to
+ask for it. When a chapter finishes and the next exists, the player opens it and narrates it first if it has
+nothing, so a long listen is not interrupted by a tap. A saved position names its chapter, so a book reopens
+where she was. How far each chapter is recorded is its own endpoint, not part of the document, because it hashes
+every sentence. The contents are a sheet for now; the laptop board's permanent rail waits for the wide layouts.
+Pastes still have one chapter (D-ingest, S2), so the tests build a two-chapter document the way ingest will.

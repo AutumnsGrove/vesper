@@ -122,3 +122,45 @@ describe('buildLayout', () => {
     assert.deepEqual(shape(layout(text, words)), [['Café “bleu” ici. ', 'Voilà.']]);
   });
 });
+
+describe('buildLayout with a chapter range', () => {
+  const book = 'First part. More here.\n\nSecond part. And more.';
+  const cut = book.indexOf('Second');
+
+  it('draws only the chapter, not the rest of the book before or after it', () => {
+    const second = wordsOf(book.slice(cut)).map((w): Word => [
+      w[0] + cut,
+      w[1] + cut,
+      w[2],
+      w[3],
+      w[4],
+      w[5],
+    ]);
+    const paras = buildLayout(book, second, byteToIndex(book), [cut, book.length]);
+    assert.deepEqual(shape(paras), [['Second part. ', 'And more.']]);
+  });
+
+  it('keeps the first chapter without the second after its last word', () => {
+    const first = wordsOf(book.slice(0, cut));
+    const paras = buildLayout(book, first, byteToIndex(book), [0, cut]);
+    assert.deepEqual(shape(paras), [['First part. ', 'More here.']]);
+  });
+
+  it('measures the range in bytes, so text with accents before it does not shift it', () => {
+    const accented = 'Café olé. Più.\n\nSecond one.';
+    const start = Buffer.byteLength(accented.slice(0, accented.indexOf('Second')));
+    const words = wordsOf('Second one.').map((w): Word => [
+      w[0] + start,
+      w[1] + start,
+      w[2],
+      w[3],
+      w[4],
+      w[5],
+    ]);
+    const paras = buildLayout(accented, words, byteToIndex(accented), [
+      start,
+      Buffer.byteLength(accented),
+    ]);
+    assert.deepEqual(shape(paras), [['Second one.']]);
+  });
+});

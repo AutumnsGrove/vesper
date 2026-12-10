@@ -253,14 +253,44 @@ type Narration struct {
 // Complete is whether every chunk is done. A document with no chunks is not.
 func (n Narration) Complete() bool { return n.Chunks > 0 && n.Done == n.Chunks }
 
-// Narration measures how much of a document is recorded in spec's model and voice, without assembling or
-// reading any audio. It is the cheap sibling of Timeline: it counts what Timeline would join.
+// Narration measures how much of a whole document is recorded in spec's model and voice, without assembling
+// or reading any audio. It is the cheap sibling of Timeline: it counts what Timeline would join.
 func (s *Service) Narration(ctx context.Context, docID string, spec Spec) (Narration, error) {
 	all, err := s.Narrations(ctx, []string{docID}, spec)
 	if err != nil {
 		return Narration{}, err
 	}
 	return all[docID], nil
+}
+
+// ChapterNarration is Narration for each chapter, indexed by chapter. A chapter with no chunks is there, as
+// zeroes, so the index always matches the chapter. It is the same measurement as Narrations, split by chapter.
+func (s *Service) ChapterNarration(ctx context.Context, docID string, spec Spec) ([]Narration, error) {
+	chapters, err := s.Store.Chapters(ctx, docID)
+	if err != nil {
+		return nil, err
+	}
+	readings, err := s.Store.Readings(ctx, []string{docID}, SegmentSpecJSON(spec.Model, spec.Voice))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Narration, len(chapters))
+	for _, r := range readings {
+		if r.Chapter < 0 || r.Chapter >= len(out) {
+			continue
+		}
+		n := &out[r.Chapter]
+		n.Chunks++
+		switch {
+		case r.Narrated:
+			n.Done++
+			n.DurationMS += r.DurationMS
+		case !Speakable(r.Text):
+			// Nothing to say, so nothing to record: already done, as the job queue treats it.
+			n.Done++
+		}
+	}
+	return out, nil
 }
 
 // Narrations is Narration for a page of documents in one pass, so listing the shelf does not read and hash every

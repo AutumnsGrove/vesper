@@ -21,12 +21,24 @@ export interface Paragraph {
   sentences: Sentence[];
 }
 
-export function buildLayout(text: string, words: readonly Word[], map: Uint32Array): Paragraph[] {
+/**
+ * `range` is a chapter's span in bytes. Only that part of the text is drawn: a chapter's timeline has words
+ * for it and nothing else, and the rest of the book would otherwise be dumped before the first word and after
+ * the last as unnarrated text.
+ */
+export function buildLayout(
+  text: string,
+  words: readonly Word[],
+  map: Uint32Array,
+  range?: readonly [start: number, end: number],
+): Paragraph[] {
   const out: Paragraph[] = [];
   let para: Sentence[] = [];
   let sentence = null as Sentence | null;
   let lead = '';
-  let cursor = 0;
+  const from = range ? map[range[0]]! : 0;
+  const to = range ? map[range[1]]! : text.length;
+  let cursor = from;
 
   const closeParagraph = () => {
     if (para.length > 0) out.push({ sentences: para });
@@ -77,7 +89,7 @@ export function buildLayout(text: string, words: readonly Word[], map: Uint32Arr
   }
 
   // The tail: whatever follows the last word, narrated or not.
-  const lines = text.slice(cursor).split('\n');
+  const lines = text.slice(cursor, to).split('\n');
   // Only punctuation and spaces trail the last narrated sentence. Words after them have no audio, so they
   // are a sentence of their own and do not take on the read tint of the one before.
   const first = lines[0]!;

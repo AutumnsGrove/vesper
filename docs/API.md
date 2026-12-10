@@ -25,7 +25,7 @@ sends, what it gets, and the few places it differs from the sketch in `PLAN.md` 
 |---|---|
 | `POST /api/v1/documents` | `{"text": "...", "title": "..."}`. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. `{"url": ...}` is `501` until S2. |
 | `GET /api/v1/documents` | `?limit=1..100` (50) `&cursor=`. `{"documents": [...], "next_cursor": "..." or null}`, newest first. A cursor is opaque. Each row has `id`, `title`, `source`, `word_count`, `chapters`, `chunks`, `narrated`, `duration_ms` and `progress`. `narrated` counts the chunks that need nothing more in the document's own voice (recorded, or with nothing to say), so `narrated == chunks` is a finished recording; `duration_ms` is the recorded length so far, or null before any; `progress` is as in the document, or null. |
-| `GET /api/v1/documents/{id}` | The document: `id`, `title`, `word_count`, `chunks`, `chapters` (`idx`, `title`, `level`, `start`, `end`), `progress` (`chunk`, `word`, `updated_at`, or null), `model`, `voice` (see below) and `text`. |
+| `GET /api/v1/documents/{id}` | The document: `id`, `title`, `word_count`, `chunks`, `chapters` (`idx`, `title`, `level`, `start`, `end`), `progress` (`chunk`, `chapter`, `word`, `updated_at`, or null), `model`, `voice` (see below) and `text`. |
 | `DELETE /api/v1/documents/{id}` | Without `?confirm=1` it changes nothing and answers `409` with `would_remove` (`chunks`, `words`, `text_bytes`). With it, `204`. Recordings are never removed. |
 
 The id is the first 16 hex characters of the SHA-256 of the normalised text, so the same text is the same
@@ -62,6 +62,12 @@ again then (growing waits, eight attempts). `failed` is final and `last_error` s
 not have, or the eighth failed attempt. `done` and `total` count speakable sentences, and a sentence that
 repeats counts once for each place it appears, so a finished job always reads `done` of `total`. A line of
 asterisks has nothing to say and is not counted.
+
+`GET /api/v1/documents/{id}/narration` says how far each chapter is recorded in the document's voice, for a
+contents list: `{"model", "voice", "chapters": [{"idx", "chunks", "narrated", "duration_ms"}]}`. It is separate
+from the document because it hashes every sentence, and opening a book should not pay for that. `narrated ==
+chunks` is a finished chapter. `progress.chapter` is the chapter the saved sentence is in, so a client opens the
+right one without knowing where each chapter's sentences begin; `PUT .../progress` answers with it too.
 
 ## 4. The timeline and the audio
 

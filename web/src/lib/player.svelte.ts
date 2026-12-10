@@ -8,6 +8,7 @@
 //    four times a second and would make the pill visibly lag a fast reader.
 
 import { api, messageOf, type Doc, type Job, type Timeline } from './api.ts';
+import { nextChapter } from './chapters.ts';
 import { buildLayout, type Paragraph } from './layout.ts';
 import {
   byteToIndex,
@@ -51,6 +52,8 @@ export class Player {
   durationMs = $state(0);
   /** The voice being heard, and the one just asked for while its first sentences are still being recorded. */
   voice = $state('');
+  /** The chapter on screen. A chapter is one timeline and one audio file (docs/API.md 4). */
+  chapter = $state(0);
   switchingTo = $state<string | null>(null);
 
   private id = '';
@@ -66,6 +69,8 @@ export class Player {
   // Set when the route is left. A fetch cannot be cancelled once it is on its way, so every continuation
   // checks this before it touches the audio, the layout or the poll timer.
   private destroyed = false;
+  // Bumped whenever the chapter changes, so a fetch for the chapter she just left cannot draw into the new one.
+  private epoch = 0;
 
   constructor() {
     this.audio.preload = 'auto';
@@ -83,8 +88,18 @@ export class Player {
       this.save();
     });
     this.audio.addEventListener('ended', () => {
-      // Out of audio is not out of book: with a job still running, wait for the next piece.
-      if (!this.ready) this.waiting = true;
+      // Out of audio is not out of book: with a job still running, wait for the next piece. With no job
+      // behind it the chapter is a recorded prefix somebody left half done, so ask for the rest rather than
+      // sit on it: the transport offers no Listen button once there is any audio.
+      if (!this.ready) {
+        this.waiting = true;
+        if (!this.poll && this.chunks > 0) void this.narrate();
+      }
+      // A chapter finished: carry on into the next, narrating it first if it has nothing yet.
+      else {
+        const next = nextChapter(this.doc?.chapters.length ?? 0, this.chapter);
+        if (next !== null) void this.openChapter(next, true);
+      }
     });
     this.audio.addEventListener('durationchange', () => {
       if (Number.isFinite(this.audio.duration)) this.durationMs = this.audio.duration * 1000;
@@ -101,7 +116,10 @@ export class Player {
       this.doc = doc;
       this.voice = doc.voice;
       this.map = byteToIndex(doc.text);
-      const timeline = await api.getTimeline(id);
+      // Open where she left off, which may not be the first chapter.
+      const saved = doc.progress?.chapter ?? 0;
+      this.chapter = saved < doc.chapters.length ? saved : 0;
+      const timeline = await api.getTimeline(id, this.chapter);
       if (this.destroyed) return;
       // Before the audio loads, so the load starts where the listener left off and does not start at zero.
       this.restore(timeline.words);
@@ -117,7 +135,10 @@ export class Player {
   async narrate() {
     this.error = '';
     try {
-      const { job } = await api.narrate(this.id, { voice: this.voice || undefined });
+      const { job } = await api.narrate(this.id, {
+        voice: this.voice || undefined,
+        chapter: this.chapter,
+      });
       if (this.destroyed) return;
       this.job = job;
       this.playWhenReady = true;
@@ -136,12 +157,74 @@ export class Player {
     if (!voice || voice === this.voice || voice === this.switchingTo) return;
     this.error = '';
     try {
-      const { job } = await api.narrate(this.id, { voice, model: this.doc?.model });
+      const { job } = await api.narrate(this.id, {
+        voice,
+        model: this.doc?.model,
+        chapter: this.chapter,
+      });
       if (this.destroyed) return;
       this.switchingTo = voice;
       this.job = job;
       // Carry on only if she was listening: choosing a voice while paused must not start the audio.
       this.playWhenReady = this.playing;
+      this.watch();
+    } catch (e) {
+      if (!this.destroyed) this.error = messageOf(e);
+    }
+  }
+
+  /**
+   * Moves to another chapter: its own timeline, its own audio. With `play`, it starts as soon as there is
+   * something to hear, and narrates the chapter first if nobody has. Without it, it waits for a tap.
+   */
+  async openChapter(n: number, play = false) {
+    const count = this.doc?.chapters.length ?? 0;
+    if (n === this.chapter || n < 0 || n >= count) return;
+    const epoch = ++this.epoch;
+    this.chapter = n;
+    // Everything of the old chapter goes: its audio, its words, its job and the poll watching it.
+    if (this.poll) clearTimeout(this.poll);
+    this.poll = null;
+    this.audio.pause();
+    this.audio.removeAttribute('src');
+    this.audio.load();
+    this.src = '';
+    this.job = null;
+    this.switchingTo = null;
+    this.hasAudio = false;
+    this.ready = false;
+    this.waiting = false;
+    this.playing = false;
+    this.words = [];
+    this.paragraphs = [];
+    this.current = -1;
+    this.positionMs = 0;
+    this.durationMs = 0;
+    this.resumeMs = null;
+    this.playWhenReady = play;
+    this.error = '';
+    window.scrollTo({ top: 0 });
+    try {
+      const timeline = await api.getTimeline(this.id, n, this.voice);
+      if (this.destroyed || epoch !== this.epoch) return;
+      this.apply(timeline, play);
+      // Not `narrated === 0`: a chapter that is only partly recorded — a job that stopped midway, or a
+      // "narrate the rest" still running — plays its prefix and then ends, and nothing would ask for more.
+      // A chapter with nothing speakable in it has no audio to end, and narrate() would be refused, so it is
+      // left alone.
+      if (play && timeline.chunks > 0 && !timeline.ready) await this.narrate();
+    } catch (e) {
+      if (!this.destroyed && epoch === this.epoch) this.error = messageOf(e);
+    }
+  }
+
+  /** Narrates every chapter that is not recorded yet, in the voice she is hearing. */
+  async narrateRest() {
+    this.error = '';
+    try {
+      const { job } = await api.narrate(this.id, { voice: this.voice || undefined });
+      if (this.destroyed) return;
+      this.job = job;
       this.watch();
     } catch (e) {
       if (!this.destroyed) this.error = messageOf(e);
@@ -215,9 +298,15 @@ export class Player {
     // still has to be on screen before its first sentence exists.
     if (t.words.length !== this.words.length || this.paragraphs.length === 0) {
       this.words = t.words;
-      this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
+      this.paragraphs = this.layout(t.words);
     }
     if (t.audio && t.audio !== this.src) this.load(t.audio, autoplay);
+  }
+
+  /** The text of the chapter on screen, with the timeline's words in it. */
+  private layout(words: Word[]) {
+    const c = this.doc!.chapters[this.chapter];
+    return buildLayout(this.doc!.text, words, this.map, c ? [c.start, c.end] : undefined);
   }
 
   /**
@@ -238,7 +327,7 @@ export class Player {
     this.switchingTo = null;
     // A new voice is a new set of timings even when there are as many words as before.
     this.words = t.words;
-    this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
+    this.paragraphs = this.layout(t.words);
     if (at >= 0) {
       this.resumeMs = t.words[at]![START_MS];
       this.current = at;
@@ -285,6 +374,7 @@ export class Player {
   /** Polls the job and refreshes the timeline whenever more sentences are ready. */
   private watch() {
     if (this.poll) clearTimeout(this.poll);
+    const epoch = this.epoch;
     const step = async () => {
       this.poll = null;
       // Checked on the way in and again on the way out: a poll already in flight when the route is left
@@ -292,12 +382,16 @@ export class Player {
       if (this.destroyed) return;
       try {
         const job = await api.getJob(this.job!.id);
-        if (this.destroyed) return;
+        if (this.destroyed || epoch !== this.epoch) return;
         const grew = job.done !== this.job!.done || job.state === 'done';
         this.job = job;
         if (grew) {
-          const timeline = await api.getTimeline(this.id, 0, this.switchingTo ?? this.voice);
-          if (this.destroyed) return;
+          const timeline = await api.getTimeline(
+            this.id,
+            this.chapter,
+            this.switchingTo ?? this.voice,
+          );
+          if (this.destroyed || epoch !== this.epoch) return;
           this.apply(timeline, true);
         }
         if (job.state === 'queued' || job.state === 'running')

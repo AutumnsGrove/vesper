@@ -75,6 +75,7 @@ func (a *API) register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/documents/{id}", a.deleteDocument)
 	mux.HandleFunc("POST /api/v1/documents/{id}/narrate", a.narrate)
 	mux.HandleFunc("GET /api/v1/documents/{id}/timeline", a.timeline)
+	mux.HandleFunc("GET /api/v1/documents/{id}/narration", a.docNarration)
 	mux.HandleFunc("PUT /api/v1/documents/{id}/progress", a.putProgress)
 	mux.HandleFunc("GET /api/v1/appearance", a.getAppearance)
 	mux.HandleFunc("PUT /api/v1/appearance", a.putAppearance)
@@ -188,6 +189,7 @@ type chapterJSON struct {
 
 type progressJSON struct {
 	Chunk     int    `json:"chunk"`
+	Chapter   int    `json:"chapter"`
 	Word      int    `json:"word"`
 	UpdatedAt string `json:"updated_at"`
 }
@@ -236,7 +238,7 @@ func (a *API) document(ctx context.Context, id string) (documentJSON, error) {
 	}
 	switch p, err := a.Store.Position(ctx, id); {
 	case err == nil:
-		out.Progress = &progressJSON{Chunk: p.ChunkIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
+		out.Progress = &progressJSON{Chunk: p.ChunkIdx, Chapter: p.ChapterIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
 	case !errors.Is(err, store.ErrNotFound):
 		return documentJSON{}, err
 	}
@@ -388,7 +390,7 @@ func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		}
 		switch p, err := a.Store.Position(r.Context(), row.ID); {
 		case err == nil:
-			it.Progress = &progressJSON{Chunk: p.ChunkIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
+			it.Progress = &progressJSON{Chunk: p.ChunkIdx, Chapter: p.ChapterIdx, Word: p.WordIdx, UpdatedAt: stamp(p.UpdatedAt)}
 		case !errors.Is(err, store.ErrNotFound):
 			a.fail(w, r, err)
 			return
@@ -616,7 +618,13 @@ func (a *API) putProgress(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, progressJSON{Chunk: *in.Chunk, Word: *in.Word, UpdatedAt: stamp(a.now())})
+	// Answer with what was stored, which knows the chapter, rather than with what was sent.
+	pos, err := a.Store.Position(r.Context(), r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, progressJSON{Chunk: pos.ChunkIdx, Chapter: pos.ChapterIdx, Word: pos.WordIdx, UpdatedAt: stamp(pos.UpdatedAt)})
 }
 
 // ---- the catalogue --------------------------------------------------------------------------------------
@@ -729,6 +737,38 @@ func (a *API) serveAudio(w http.ResponseWriter, r *http.Request, rel string) {
 	w.Header().Set("Content-Type", "audio/mpeg")
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeContent(w, r, "", info.ModTime(), f)
+}
+
+// docNarration says how far each chapter is recorded in the document's voice, for a contents list. It is its
+// own endpoint, not part of the document, because it hashes every sentence: opening a book should not pay for it
+// until the contents are asked for.
+func (a *API) docNarration(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, err := a.Store.Document(r.Context(), id); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	spec, err := a.docSpec(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	per, err := a.Narrate.ChapterNarration(r.Context(), id, spec)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	type chapter struct {
+		Idx        int `json:"idx"`
+		Chunks     int `json:"chunks"`
+		Narrated   int `json:"narrated"`
+		DurationMS int `json:"duration_ms"`
+	}
+	out := make([]chapter, len(per))
+	for i, n := range per {
+		out[i] = chapter{Idx: i, Chunks: n.Chunks, Narrated: n.Done, DurationMS: n.DurationMS}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"model": spec.Model, "voice": spec.Voice, "chapters": out})
 }
 
 // ---- appearance -----------------------------------------------------------------------------------------

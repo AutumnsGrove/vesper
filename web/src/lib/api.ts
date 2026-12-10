@@ -6,6 +6,8 @@ import type { Word } from './timeline.ts';
 
 export interface Progress {
   chunk: number;
+  /** The chapter that sentence is in, so a document opens in the right one. */
+  chapter: number;
   word: number;
   updated_at: string;
 }
@@ -95,6 +97,14 @@ export interface Catalogue {
   entries: { name: string; failures: number; open_until: string | null; last_error: string }[];
 }
 
+/** How far each chapter is recorded in the document's voice (GET /documents/{id}/narration). */
+export interface ChapterNarration {
+  idx: number;
+  chunks: number;
+  narrated: number;
+  duration_ms: number;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -143,6 +153,11 @@ export const api = {
     call<Timeline>(
       'GET',
       `/documents/${id}/timeline?chapter=${chapter}${voice ? `&voice=${encodeURIComponent(voice)}` : ''}`,
+    ),
+  getNarration: (id: string) =>
+    call<{ model: string; voice: string; chapters: ChapterNarration[] }>(
+      'GET',
+      `/documents/${id}/narration`,
     ),
   getVoices: () => call<{ models: Catalogue[] }>('GET', '/voices'),
   getAppearance: () => call<{ appearance: Look }>('GET', '/appearance'),

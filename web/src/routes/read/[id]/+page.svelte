@@ -6,12 +6,15 @@
   import Transport from '#lib/Transport.svelte';
   import AppearanceSheet from '#lib/AppearanceSheet.svelte';
   import { appearance } from '#lib/appearance.svelte.ts';
+  import ContentsSheet from '#lib/ContentsSheet.svelte';
+  import { chapterTitle } from '#lib/chapters.ts';
   import VoiceSheet from '#lib/VoiceSheet.svelte';
   import { Player, RATES } from '#lib/player.svelte.ts';
 
   const player = new Player();
   let sheet = $state<HTMLDialogElement>();
   let voiceSheet = $state<VoiceSheet>();
+  let contents = $state<ContentsSheet>();
 
   onMount(() => {
     void player.open(page.params.id!).then(() => {
@@ -25,9 +28,9 @@
     };
   });
 
-  /** The first chapter's title, shown only when there are several: a pasted text's one chapter is just its title. */
+  /** The chapter on screen, named only when there are several: a pasted text's one chapter is just its title. */
   const chapter = $derived(
-    player.doc && player.doc.chapters.length > 1 ? player.doc.chapters[0] : null,
+    player.doc && player.doc.chapters.length > 1 ? player.doc.chapters[player.chapter] : null,
   );
 
   function keys(e: KeyboardEvent) {
@@ -61,8 +64,13 @@
   </a>
   <div class="heading">
     <h1>{player.doc?.title ?? ''}</h1>
-    {#if chapter?.title}<p>{chapter.title}</p>{/if}
+    {#if chapter}<p>{chapterTitle(chapter)}</p>{/if}
   </div>
+  {#if player.doc && player.doc.chapters.length > 1}
+    <button class="contents" aria-label="Chapters" onclick={() => contents?.open()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
+    </button>
+  {/if}
   <button class="aa" aria-label="Appearance" onclick={() => sheet?.showModal()}>Aa</button>
 </header>
 
@@ -81,6 +89,7 @@
   <Transport {player} onvoice={() => voiceSheet?.open()} />
   <AppearanceSheet bind:dialog={sheet} />
   <VoiceSheet bind:this={voiceSheet} {player} />
+  <ContentsSheet bind:this={contents} {player} />
 {/if}
 
 <style>
@@ -111,6 +120,25 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .contents {
+    width: var(--target);
+    height: var(--target);
+    display: grid;
+    place-items: center;
+    margin-right: -0.5rem;
+    border: 0;
+    background: transparent;
+  }
+
+  .contents svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-linecap: round;
   }
 
   .heading {

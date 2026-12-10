@@ -244,7 +244,9 @@ func (s *Store) Chunks(ctx context.Context, docID string, chapter int) ([]Chunk,
 // has a recording in the voice asked about, how long that recording is, and — only when it has none — the
 // chunk's text, which is what decides whether a silent chunk counts as done.
 type Reading struct {
-	DocID      string
+	DocID string
+	// Chapter is the chunk's chapter index, so a caller that wants the same count per chapter can split it.
+	Chapter    int
 	Text       string
 	Narrated   bool
 	DurationMS int
@@ -265,9 +267,10 @@ func (s *Store) Readings(ctx context.Context, docIDs []string, specJSON string) 
 			args = append(args, id)
 		}
 		marks := "?" + strings.Repeat(",?", len(part)-1)
-		const head = `SELECT k.doc_id, CASE WHEN g.id IS NULL THEN k.text ELSE '' END, g.id IS NOT NULL,
+		const head = `SELECT k.doc_id, c.idx, CASE WHEN g.id IS NULL THEN k.text ELSE '' END, g.id IS NOT NULL,
 		                    COALESCE(g.duration_ms, 0)
-		             FROM chunks k LEFT JOIN segments g ON g.text = k.text AND g.spec_json = ?
+		             FROM chunks k JOIN chapters c ON c.id = k.chapter_id
+		             LEFT JOIN segments g ON g.text = k.text AND g.spec_json = ?
 		             WHERE k.doc_id IN (`
 		query := head + marks + `) ORDER BY k.doc_id, k.idx` //nolint:gosec // only "?" placeholders are joined in; every value is bound
 		rows, err := s.db.QueryContext(ctx, query, args...)
@@ -277,7 +280,7 @@ func (s *Store) Readings(ctx context.Context, docIDs []string, specJSON string) 
 		for rows.Next() {
 			var r Reading
 			var narrated int
-			if err = rows.Scan(&r.DocID, &r.Text, &narrated, &r.DurationMS); err != nil {
+			if err = rows.Scan(&r.DocID, &r.Chapter, &r.Text, &narrated, &r.DurationMS); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("read narration row: %w", err)
 			}
@@ -331,9 +334,12 @@ func (s *Store) DeleteDocument(ctx context.Context, id string) error {
 
 // Position is where a reader left off: a chunk and a word within it.
 type Position struct {
-	ChunkIdx  int
-	WordIdx   int
-	UpdatedAt time.Time
+	ChunkIdx int
+	// ChapterIdx is the chapter that sentence is in, so a client can open the right one without knowing where
+	// the chapters' sentences begin.
+	ChapterIdx int
+	WordIdx    int
+	UpdatedAt  time.Time
 }
 
 // SavePosition records the position, replacing the last. The chunk is named by its index in the document,
@@ -359,8 +365,9 @@ func (s *Store) Position(ctx context.Context, docID string) (Position, error) {
 	var p Position
 	var updated string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT k.idx, p.word_idx, p.updated_at FROM positions p JOIN chunks k ON k.id = p.chunk_id WHERE p.doc_id = ?`, docID).
-		Scan(&p.ChunkIdx, &p.WordIdx, &updated)
+		`SELECT k.idx, c.idx, p.word_idx, p.updated_at FROM positions p
+		 JOIN chunks k ON k.id = p.chunk_id JOIN chapters c ON c.id = k.chapter_id WHERE p.doc_id = ?`, docID).
+		Scan(&p.ChunkIdx, &p.ChapterIdx, &p.WordIdx, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Position{}, ErrNotFound
 	}
