@@ -59,7 +59,9 @@
   <div class="own">
     <div>
       <p class="own-title">Only for this document</p>
-      <p class="hint">Off, it applies to everything you read.</p>
+      <p class="hint">
+        {own ? 'On, only this document.' : 'Off, it applies to everything you read.'}
+      </p>
     </div>
     <button
       class="switch"
