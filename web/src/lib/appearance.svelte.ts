@@ -18,6 +18,8 @@ class Appearance {
 
   #timer: ReturnType<typeof setTimeout> | undefined;
   #pending: (() => Promise<unknown>) | null = null;
+  // Counts edits, so a response that was sent before a slider moved cannot land on top of the newer look.
+  #edits = 0;
 
   async load() {
     try {
@@ -50,6 +52,7 @@ class Appearance {
   edit(patch: Partial<Look>) {
     const next = { ...this.effective, ...patch };
     this.error = '';
+    this.#edits++;
     if (this.own !== null && this.docId) {
       const id = this.docId;
       this.own = next;
@@ -61,21 +64,30 @@ class Appearance {
   }
 
   /** The "Only for this document" switch. On gives the document a copy of what it shows; off lets it follow
-   *  the library again, and the library's own look is untouched either way. */
+   *  the library again, and the library's own look is untouched either way. The switch is taken as settled
+   *  before the request goes rather than when it answers: otherwise a slider dragged while the request was in
+   *  flight edited the look that had just stopped being the one on screen, and the answer then replaced the drag
+   *  with the look that was sent. */
   async setOwn(on: boolean) {
     const id = this.docId;
     if (!id) return;
     await this.flush();
+    if (this.docId !== id) return;
     this.error = '';
+    const before = this.own;
+    const edits = this.#edits;
+    // What the doc is being given is what the sheet is showing right now.
+    const look = this.effective;
+    this.own = on ? look : null;
     try {
-      if (on) {
-        this.own = (await api.putDocAppearance(id, this.effective)).appearance;
-      } else {
-        const got = await api.clearDocAppearance(id);
-        this.own = null;
-        this.global = got.appearance;
-      }
+      const got = on ? await api.putDocAppearance(id, look) : await api.clearDocAppearance(id);
+      // Left the document, or edited after this was sent: the answer is stale either way.
+      if (this.docId !== id || this.#edits !== edits) return;
+      if (on) this.own = got.appearance;
+      else this.global = got.appearance;
     } catch (e) {
+      if (this.docId !== id) return;
+      this.own = before;
       this.error = messageOf(e);
     }
   }
