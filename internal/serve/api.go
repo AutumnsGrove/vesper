@@ -504,8 +504,8 @@ func (a *API) timeline(w http.ResponseWriter, r *http.Request) {
 	}
 	if q.Get("model") == "" && q.Get("voice") == "" {
 		// Naming neither asks for the document's own voice (D30), which is the default until one is chosen.
-		own, err := a.docSpec(r.Context(), r.PathValue("id"))
-		if err != nil {
+		var own narrate.Spec
+		if own, err = a.docSpec(r.Context(), r.PathValue("id")); err != nil {
 			a.fail(w, r, err)
 			return
 		}
