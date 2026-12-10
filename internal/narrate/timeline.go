@@ -256,56 +256,67 @@ func (n Narration) Complete() bool { return n.Chunks > 0 && n.Done == n.Chunks }
 // Narration measures how much of a whole document is recorded in spec's model and voice, without assembling
 // or reading any audio. It is the cheap sibling of Timeline: it counts what Timeline would join.
 func (s *Service) Narration(ctx context.Context, docID string, spec Spec) (Narration, error) {
-	per, err := s.ChapterNarration(ctx, docID, spec)
+	all, err := s.Narrations(ctx, []string{docID}, spec)
 	if err != nil {
 		return Narration{}, err
 	}
-	var total Narration
-	for _, n := range per {
-		total.Chunks += n.Chunks
-		total.Done += n.Done
-		total.DurationMS += n.DurationMS
-	}
-	return total, nil
+	return all[docID], nil
 }
 
 // ChapterNarration is Narration for each chapter, indexed by chapter. A chapter with no chunks is there, as
-// zeroes, so the index always matches the chapter.
+// zeroes, so the index always matches the chapter. It is the same measurement as Narrations, split by chapter.
 func (s *Service) ChapterNarration(ctx context.Context, docID string, spec Spec) ([]Narration, error) {
 	chapters, err := s.Store.Chapters(ctx, docID)
 	if err != nil {
 		return nil, err
 	}
-	chunks, err := s.Store.Chunks(ctx, docID, AllChapters)
+	readings, err := s.Store.Readings(ctx, []string{docID}, SegmentSpecJSON(spec.Model, spec.Voice))
 	if err != nil {
 		return nil, err
 	}
-	segSpec := SegmentSpecJSON(spec.Model, spec.Voice)
 	out := make([]Narration, len(chapters))
-	ids := make([]string, 0, len(chunks))
-	owner := make([]int, 0, len(chunks)) // the chapter of each id in ids
-	for _, k := range chunks {
-		if k.ChapterIdx < 0 || k.ChapterIdx >= len(out) {
+	for _, r := range readings {
+		if r.Chapter < 0 || r.Chapter >= len(out) {
 			continue
 		}
-		out[k.ChapterIdx].Chunks++
-		if Speakable(k.Text) {
-			ids = append(ids, SegmentID(k.Text, segSpec))
-			owner = append(owner, k.ChapterIdx)
-		} else {
-			out[k.ChapterIdx].Done++
+		n := &out[r.Chapter]
+		n.Chunks++
+		switch {
+		case r.Narrated:
+			n.Done++
+			n.DurationMS += r.DurationMS
+		case !Speakable(r.Text):
+			// Nothing to say, so nothing to record: already done, as the job queue treats it.
+			n.Done++
 		}
 	}
-	lengths, err := s.Store.SegmentDurations(ctx, ids)
+	return out, nil
+}
+
+// Narrations is Narration for a page of documents in one pass, so listing the shelf does not read and hash every
+// chunk of every book once per row. Two sentences with the same text share one segment (D10), so this counts by
+// chunk, not by distinct text: a document that repeats a sentence is complete when both places are recorded.
+func (s *Service) Narrations(ctx context.Context, docIDs []string, spec Spec) (map[string]Narration, error) {
+	out := make(map[string]Narration, len(docIDs))
+	if len(docIDs) == 0 {
+		return out, nil
+	}
+	readings, err := s.Store.Readings(ctx, docIDs, SegmentSpecJSON(spec.Model, spec.Voice))
 	if err != nil {
 		return nil, err
 	}
-	// Two sentences with the same text share one segment (D10), so count by chunk, not by distinct id.
-	for i, id := range ids {
-		if ms, ok := lengths[id]; ok {
-			out[owner[i]].Done++
-			out[owner[i]].DurationMS += ms
+	for _, r := range readings {
+		n := out[r.DocID]
+		n.Chunks++
+		switch {
+		case r.Narrated:
+			n.Done++
+			n.DurationMS += r.DurationMS
+		case !Speakable(r.Text):
+			// Nothing to say, so nothing to record: already done, as the job queue treats it.
+			n.Done++
 		}
+		out[r.DocID] = n
 	}
 	return out, nil
 }

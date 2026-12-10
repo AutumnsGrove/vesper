@@ -109,3 +109,23 @@ export function coverHue(id: string): number {
   }
   return (h >>> 0) % 360;
 }
+
+/**
+ * Every page of a paged endpoint, in order. The service lists fifty at a time behind an opaque cursor, so the
+ * whole shelf — which search, the filter pills and Continue all rank against — means following the cursor to
+ * the end. A cursor the server hands back twice would loop forever, so a repeated one is treated as the end.
+ */
+export async function everyPage<T>(
+  fetchPage: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  const followed = new Set<string>();
+  let cursor: string | null = null;
+  for (;;) {
+    const page = await fetchPage(cursor);
+    out.push(...page.items);
+    if (page.next === null || followed.has(page.next)) return out;
+    followed.add(page.next);
+    cursor = page.next;
+  }
+}

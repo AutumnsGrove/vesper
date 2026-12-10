@@ -6,6 +6,7 @@
   import {
     FILTERS,
     continueWith,
+    everyPage,
     coverHue,
     coverLetter,
     metaLine,
@@ -25,7 +26,11 @@
 
   onMount(async () => {
     try {
-      docs = (await api.listDocuments()).documents;
+      // Every page, not the first fifty: search, the pills and Continue all rank against the whole shelf.
+      docs = await everyPage(async (cursor) => {
+        const page = await api.listDocuments(cursor ?? undefined);
+        return { items: page.documents, next: page.next_cursor };
+      });
     } catch (e) {
       error = messageOf(e);
     } finally {
@@ -110,13 +115,15 @@
           <p id="continue" class="eyebrow">Continue</p>
           <h2>{resume.title}</h2>
           <p class="meta">{metaLine(resume)}</p>
-          <div class="bar" aria-hidden="true">
-            <span style="width: {readFraction(resume) * 100}%"></span>
+          <div class="foot">
+            <div class="bar" aria-hidden="true">
+              <span style="width: {readFraction(resume) * 100}%"></span>
+            </div>
+            <a class="resume" href={resolve('/read/[id]', { id: resume.id })}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              Resume
+            </a>
           </div>
-          <a class="resume" href={resolve('/read/[id]', { id: resume.id })}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            Resume
-          </a>
         </div>
       </section>
     {/if}
@@ -332,10 +339,25 @@
     color: var(--text-2);
   }
 
+  /* The line fills the space the pill does not: stacked, the two fought for the card's height, and the pill at
+     the full width of the column was more weight than one word needs. It wraps on a narrow phone because the
+     pill cannot shrink below its label: without the wrap it went out of the card at 360 px and off the screen
+     at 320. */
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.375rem;
+  }
+
   .bar {
-    display: block;
+    /* A zero basis, so line breaking does not reserve room the bar does not need, and a floor of the board's own
+       24 px so the bar cannot shrink to a sliver before the row wraps: below about 355 px the line wraps and the
+       bar takes the whole first row instead. */
+    flex: 1 1 0;
+    min-width: 1.5rem;
     height: 0.25rem;
-    margin: 0.5rem 0;
     border-radius: 999px;
     background: var(--line);
     overflow: hidden;
@@ -348,11 +370,13 @@
   }
 
   .resume {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 3rem;
+    gap: 0.4rem;
+    min-height: var(--target);
+    padding: 0 1.25rem;
     border-radius: 999px;
     background: var(--pill);
     color: var(--pill-ink);

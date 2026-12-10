@@ -4,6 +4,7 @@ import type { DocumentSummary } from './api.ts';
 import {
   continueWith,
   coverHue,
+  everyPage,
   coverLetter,
   formatDuration,
   isFinished,
@@ -118,5 +119,32 @@ describe('words on the shelf', () => {
     assert.equal(coverLetter('***'), '·');
     assert.equal(coverHue('abc'), coverHue('abc'));
     assert.ok(coverHue('abc') >= 0 && coverHue('abc') < 360);
+  });
+});
+
+describe('everyPage', () => {
+  it('follows the cursor to the end, so the shelf is the whole library', async () => {
+    const pages = [
+      { items: ['a', 'b'], next: 'c1' },
+      { items: ['c', 'd'], next: 'c2' },
+      { items: ['e'], next: null },
+    ];
+    const asked: (string | null)[] = [];
+    const got = await everyPage(async (cursor) => {
+      asked.push(cursor);
+      return pages[asked.length - 1]!;
+    });
+    assert.deepEqual(got, ['a', 'b', 'c', 'd', 'e']);
+    assert.deepEqual(asked, [null, 'c1', 'c2']);
+  });
+
+  it('stops when the server hands back a cursor it already gave', async () => {
+    let calls = 0;
+    const got = await everyPage(async () => {
+      calls++;
+      return { items: [calls], next: 'same' };
+    });
+    assert.deepEqual(got, [1, 2]);
+    assert.equal(calls, 2);
   });
 });

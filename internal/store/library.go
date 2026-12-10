@@ -226,6 +226,62 @@ func (s *Store) Chunks(ctx context.Context, docID string, chapter int) ([]Chunk,
 	return out, rows.Err()
 }
 
+// Reading is one chunk of a page of documents as the list needs it: which document it belongs to, whether it
+// has a recording in the voice asked about, how long that recording is, and — only when it has none — the
+// chunk's text, which is what decides whether a silent chunk counts as done.
+type Reading struct {
+	DocID string
+	// Chapter is the chunk's chapter index, so a caller that wants the same count per chapter can split it.
+	Chapter    int
+	Text       string
+	Narrated   bool
+	DurationMS int
+}
+
+// Readings returns every chunk of these documents with its state in one voice, in one query for the whole
+// page. A segment is found by the pair SegmentID hashes (the chunk's text and the spec), so the join needs no
+// hashing, and the text is only read back for chunks without a recording: a narrated chunk's text is never
+// needed to say that it is narrated.
+func (s *Store) Readings(ctx context.Context, docIDs []string, specJSON string) ([]Reading, error) {
+	var out []Reading
+	const batch = 200 // documents per query, well inside SQLite's variable limit once the spec is added
+	for start := 0; start < len(docIDs); start += batch {
+		part := docIDs[start:min(start+batch, len(docIDs))]
+		args := make([]any, 0, len(part)+1)
+		args = append(args, specJSON)
+		for _, id := range part {
+			args = append(args, id)
+		}
+		marks := "?" + strings.Repeat(",?", len(part)-1)
+		const head = `SELECT k.doc_id, c.idx, CASE WHEN g.id IS NULL THEN k.text ELSE '' END, g.id IS NOT NULL,
+		                    COALESCE(g.duration_ms, 0)
+		             FROM chunks k JOIN chapters c ON c.id = k.chapter_id
+		             LEFT JOIN segments g ON g.text = k.text AND g.spec_json = ?
+		             WHERE k.doc_id IN (`
+		query := head + marks + `) ORDER BY k.doc_id, k.idx` //nolint:gosec // only "?" placeholders are joined in; every value is bound
+		rows, err := s.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, fmt.Errorf("read the narration of %d documents: %w", len(part), err)
+		}
+		for rows.Next() {
+			var r Reading
+			var narrated int
+			if err = rows.Scan(&r.DocID, &r.Chapter, &r.Text, &narrated, &r.DurationMS); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("read narration row: %w", err)
+			}
+			r.Narrated = narrated != 0
+			out = append(out, r)
+		}
+		err = rows.Err()
+		_ = rows.Close()
+		if err != nil {
+			return nil, fmt.Errorf("read the narration of %d documents: %w", len(part), err)
+		}
+	}
+	return out, nil
+}
+
 // Footprint is what deleting a document would remove, which the API reports before it does anything
 // (AGENTS.md, irreversible actions are confirmed and measured first).
 type Footprint struct {
@@ -357,41 +413,6 @@ func (s *Store) Segments(ctx context.Context, ids []string) (map[string]Segment,
 			args[i] = id
 		}
 		if err := s.scanSegments(ctx, query, args, out); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// SegmentDurations returns the length in milliseconds of each of these segments that exists. It is the cheap
-// form of Segments for a caller that only adds lengths up: the timing of every word stays on disk.
-func (s *Store) SegmentDurations(ctx context.Context, ids []string) (map[string]int, error) {
-	out := make(map[string]int, len(ids))
-	const batch = 500
-	for start := 0; start < len(ids); start += batch {
-		part := ids[start:min(start+batch, len(ids))]
-		args := make([]any, len(part))
-		for i, id := range part {
-			args[i] = id
-		}
-		query := `SELECT id, duration_ms FROM segments WHERE id IN (?` + //nolint:gosec // only "?" placeholders are joined in; every value is bound
-			strings.Repeat(",?", len(part)-1) + `)`
-		rows, err := s.db.QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, fmt.Errorf("read segment lengths: %w", err)
-		}
-		for rows.Next() {
-			var id string
-			var ms int
-			if err = rows.Scan(&id, &ms); err != nil {
-				_ = rows.Close()
-				return nil, fmt.Errorf("read segment length row: %w", err)
-			}
-			out[id] = ms
-		}
-		err = rows.Err()
-		_ = rows.Close()
-		if err != nil {
 			return nil, err
 		}
 	}

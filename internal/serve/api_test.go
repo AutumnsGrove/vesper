@@ -365,6 +365,26 @@ func TestADocumentIsReadInTheVoiceItWasLastNarratedIn(t *testing.T) {
 	if row := page.Documents[0]; row["narrated"] != row["chunks"] {
 		t.Errorf("the list shows %v of %v chunks narrated after narrating all of them", row["narrated"], row["chunks"])
 	}
+
+	// A document narrated only in another voice is finished too: the list measures it in its own voice (D30),
+	// which is the case a list fixed to Heart cannot pass.
+	only := w.paste(t, "The other book says a different thing. And then it stops.")["id"].(string)
+	w.narrateAndWait(t, only, `{"voice": "am_adam"}`)
+	var alone map[string]any
+	for _, r := range decodeBody[struct {
+		Documents []map[string]any `json:"documents"`
+	}](t, w.do(t, http.MethodGet, "/api/v1/documents", "")).Documents {
+		if r["id"] == only {
+			alone = r
+		}
+	}
+	if alone == nil {
+		t.Fatal("the book read in am_adam is not in the list")
+	}
+	if alone["narrated"] != alone["chunks"] || alone["duration_ms"] == nil {
+		t.Errorf("a book read only in am_adam lists as %v of %v with duration %v",
+			alone["narrated"], alone["chunks"], alone["duration_ms"])
+	}
 }
 
 func TestChaptersAreNarratedAndFoundOneAtATime(t *testing.T) {
