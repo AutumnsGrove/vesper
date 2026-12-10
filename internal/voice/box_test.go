@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -263,5 +264,48 @@ func TestVoicesReportsABoxThatCannotSay(t *testing.T) {
 	box := serve(t, timed(map[string]string{"detail": "model is still loading"}, http.StatusServiceUnavailable))
 	if _, err := box.Voices(t.Context()); err == nil {
 		t.Error("a 503 produced a voice list")
+	}
+}
+
+// The box counts characters, because it is Python and indexes a str (voicebox/README.md). Everything after
+// the driver counts bytes, because Go does and so does the API. The two agree on ASCII and drift by one for
+// every accent and two for every curly quote, which is most of a novel, so the conversion has its own test
+// with text that is not ASCII.
+func TestSpeakConvertsTheBoxsCharacterOffsetsToBytes(t *testing.T) {
+	const text = "Café “wet” now."
+	body := goodResponse()
+	body["text"] = text
+	body["timings"] = []map[string]any{
+		{"text": "Café", "start": 0, "end": 4, "t_start": 0.0, "t_end": 0.4},
+		{"text": "wet", "start": 6, "end": 9, "t_start": 0.4, "t_end": 0.7},
+		{"text": "now", "start": 11, "end": 14, "t_start": 0.7, "t_end": 1.0},
+		{"text": ".", "start": 14, "end": 15, "t_start": 1.0, "t_end": 1.0},
+	}
+	box := serve(t, timed(body, http.StatusOK))
+
+	res, err := box.Speak(t.Context(), Request{Text: text, Model: ModelKokoro, Voice: "af_heart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, w := range res.Words {
+		got = append(got, text[w.Start:w.End])
+	}
+	if want := []string{"Café", "wet", "now"}; !slices.Equal(got, want) {
+		t.Errorf("words = %q, want %q: the offsets were read as bytes", got, want)
+	}
+}
+
+func TestSpeakRefusesACharacterOffsetPastTheEndOfTheText(t *testing.T) {
+	const text = "Café"
+	body := goodResponse()
+	body["text"] = text
+	// 5 is the byte length of the text and one past its character length: it must not slip through.
+	body["timings"] = []map[string]any{{"text": "Café", "start": 0, "end": 5, "t_start": 0.0, "t_end": 0.4}}
+	box := serve(t, timed(body, http.StatusOK))
+
+	if _, err := box.Speak(t.Context(), Request{Text: text, Model: ModelKokoro, Voice: "af_heart"}); err == nil {
+		t.Fatal("a timing past the last character was accepted")
 	}
 }

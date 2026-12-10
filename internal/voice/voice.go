@@ -20,7 +20,8 @@ type Request struct {
 	Voice string
 }
 
-// Word is one spoken word. Start and End are byte offsets into Request.Text; the times are milliseconds into
+// Word is one spoken word. Start and End are byte offsets into Request.Text, whatever unit the engine counted
+// in (a driver converts at the edge); the times are milliseconds into
 // the audio. They are rounded here, at the edge, because the engines hand back float32 noise such as
 // 0.3499999940395355 and nothing downstream should compare those for equality.
 type Word struct {
