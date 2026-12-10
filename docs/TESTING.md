@@ -51,11 +51,17 @@ need.
 
 ## 4. The frontend
 
-`svelte-check --fail-on-warnings`, ESLint and Prettier run in `make web-check`. There are no unit tests
-yet: at stage 0 the app is a page, and a test of a page with no behaviour is a test of the framework.
-They arrive with the player (S1), where the binary search from `audio.currentTime` to the word span has
-edge cases worth naming: a position before the first word, a position after the last, a gap between
-sentences, and a timeline that ends before the audio does.
+`svelte-check --fail-on-warnings`, ESLint, Prettier and the unit tests run in `make web-check`. The tests are
+`*.test.ts` beside the code in `web/src/lib/`, run by `node --test` directly on the TypeScript (Node strips the
+types), so there is no test framework to keep up to date. They cover what has edge cases worth naming and
+needs no browser: the byte-to-UTF-16 table, the search from `audio.currentTime` to a word (before the first
+word, after the last, the gap between sentences, a timeline that ends before the audio does), the tap and
+the stored position to a word, and the layout that turns text and a timeline into paragraphs (a heading
+nobody narrated, a quote that opens a paragraph, a timeline that is a prefix, non-ASCII text).
+
+What they cannot cover is the player itself, which owns an `Audio` element: advancing the highlight,
+swapping the source as a job grows, resuming where you left off. That is checked in a real browser against a
+running service (see section 5), because resume was once wrong in a way only a browser showed.
 
 The built app is scanned for outside addresses. The patterns and their tests live beside each other in
 `scripts/`, so a guard that stops guarding is a failing test rather than a quiet gap.
@@ -71,6 +77,11 @@ down in `docs/` rather than asserted in CI:
   models that claim it (the shootout);
 - a real chapter, not a paragraph: timings start at zero, are monotonic, and cover the audio. Short
   inputs hid a chunk-offset bug once, which is why the chapter is the unit;
+- the player in a real browser against a running service (`pnpm dev` in `web/`, `make run` with
+  `VESPER_TTS_URL` set): paste a few paragraphs with accents and curly quotes, press "Add and listen", watch
+  the pill advance, tap a word and see it land there, pause, reload and see it resume at the same word, and
+  check that the text on screen is exactly the text you pasted. Use a fresh `VESPER_DATA_DIR`, because the
+  vault keeps every recording, wrong offsets included;
 - the rollback drill: a deliberately broken image, rolled back to the previous digest, with a `result`
   written (`docs/UPDATE.md` §6).
 

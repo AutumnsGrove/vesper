@@ -52,7 +52,7 @@ curl -s -H "$H" -d '{"text":"The curb was wet."}' http://127.0.0.1:8900/api/v1/d
 Narration needs a voice box. Without one the app still starts and reads, and says in its log that nothing can
 be narrated; point `VESPER_TTS_URL` at a box (`make run VESPER_TTS_URL=http://127.0.0.1:8880`, or export it)
 to hear it. A browser pointed at the port gets a 401 for the same reason. The built app is meant to be opened through
-the tailnet address, and the frontend's dev server will send the header itself once the player lands.
+the tailnet address, and the frontend's dev server (`pnpm dev` in `web/`) sends the header itself and forwards `/api`, `/audio` and `/healthz` to `127.0.0.1:8900` (`VESPER_DEV_TARGET` and `VESPER_DEV_LOGIN` override the target and the login).
 
 ## 3. The tree
 

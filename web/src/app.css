@@ -1,30 +1,44 @@
-/* Vesper: evening light, one warm hue, dark only.
+/* Vesper: evening reading, dark only (mockups/README.md).
  *
- * System fonts, deliberately. A webfont is a network request, a licence and a flash of unstyled text on
- * a slow connection, and none of those belong in a pane whose whole job is to hold still while you read
- * (AGENTS.md: no third-party font, icon or script at runtime). The reading stack is a serif the device
- * already has; the interface stack is the system UI face. */
+ * The fonts are bundled, not fetched (AGENTS.md: no third-party font at runtime): Atkinson Hyperlegible
+ * for reading and titles, Lexend for the interface, Asimovian as an occasional accent. They are imported in
+ * src/routes/+layout.svelte, so Vite fingerprints the files into the build and the CSP's `font-src 'self'`
+ * is all they need. The stacks below are the fallback while a file loads. */
 
 :root {
   color-scheme: dark;
 
-  /* Warm neutrals, one hue, no pure black or pure white */
-  --bg: oklch(0.16 0.012 65);
-  --panel: oklch(0.22 0.014 65);
-  --line: oklch(0.34 0.014 65);
-  --text: oklch(0.94 0.012 84);
-  --text-2: oklch(0.72 0.012 80);
-  --text-3: oklch(0.58 0.01 76);
+  /* A violet-navy ground, one step lighter for panels, never pure black or white */
+  --bg: oklch(0.175 0.03 295);
+  --panel: oklch(0.225 0.035 295);
+  --raised: oklch(0.275 0.04 295);
+  --line: oklch(0.34 0.04 295);
+  --text: oklch(0.96 0.01 295);
+  --text-2: oklch(0.76 0.03 295);
+  --text-3: oklch(0.6 0.035 295);
 
-  /* Candlelight: the accent is warm, not a brand colour */
-  --accent: oklch(0.8 0.09 88);
-  --accent-soft: oklch(0.3 0.04 88);
+  /* The highlight. The pill color is a setting, never a constant (AGENTS.md): everything that draws it
+     reads --pill, and the text on it is the same dark ink whatever the color. */
+  --pill: oklch(0.82 0.15 80);
+  --pill-ink: oklch(0.2 0.03 80);
+  /* Written out, not mixed from --pill: interpolating amber into violet in oklch passes through magenta */
+  --band: oklch(0.31 0.05 75);
+  --read: oklch(0.25 0.04 295);
 
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --accent: var(--pill);
+  --danger: oklch(0.75 0.14 25);
+
+  --reading: 'Atkinson Hyperlegible', 'Iowan Old Style', Georgia, serif;
+  --ui: 'Lexend', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --accent-face: 'Asimovian', 'Lexend', sans-serif;
 
   --gutter: clamp(1.25rem, 5vw, 3rem);
-  --measure: 34rem;
+  --measure: 40rem;
+  /* Every control is at least this tall and wide (AGENTS.md) */
+  --target: 2.75rem;
+
+  --text-size: 1.25rem;
+  --line-height: 1.7;
 }
 
 *,
@@ -44,9 +58,9 @@ body {
     env(safe-area-inset-left);
   background: var(--bg);
   color: var(--text);
-  font-family: var(--sans);
+  font-family: var(--ui);
   font-size: 1rem;
-  line-height: 1.6;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -54,8 +68,8 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-family: var(--reading);
+  font-weight: 700;
   line-height: 1.15;
   text-wrap: balance;
   margin: 0;
@@ -69,8 +83,19 @@ a {
   color: var(--accent);
 }
 
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--pill);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -81,5 +106,6 @@ a {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

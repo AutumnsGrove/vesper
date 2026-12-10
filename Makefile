@@ -61,6 +61,7 @@ web: ## Build the frontend into web/build
 web-check: ## Frontend types, lint, formatting, build, and the no-outside-addresses guard
 	cd $(WEB_DIR) && $(PNPM) install --frozen-lockfile
 	cd $(WEB_DIR) && $(PNPM) run check
+	cd $(WEB_DIR) && $(PNPM) run test
 	cd $(WEB_DIR) && $(PNPM) run lint
 	cd $(WEB_DIR) && $(PNPM) run format:check
 	cd $(WEB_DIR) && $(PNPM) run build
