@@ -30,7 +30,10 @@ class Appearance {
 
   async load() {
     try {
-      this.global = (await api.getAppearance()).appearance;
+      const got = await api.getAppearance();
+      // Same rule as openDoc: an edit made while this was in the air is newer than the answer, and taking the
+      // answer would then be final, because #written stops every later fetch from correcting it.
+      if (!this.#written) this.global = got.appearance;
     } catch {
       // The default is a fine look. Drawing the page matters more than reporting that settings are away.
     }
@@ -39,9 +42,12 @@ class Appearance {
   async openDoc(id: string) {
     this.docId = id;
     this.own = null;
+    // Every change, edit or flip, bumps this: one made while the answer is in the air is newer than the answer.
+    const seq = this.#seq;
     try {
       const got = await api.getDocAppearance(id);
       if (this.docId !== id) return;
+      if (this.#seq !== seq) return;
       if (got.own) this.own = got.appearance;
       // The library's look is seeded from the server only until this client writes one. A save can still be on
       // its way from the document that was open a moment ago, and this answer may have been read before it
