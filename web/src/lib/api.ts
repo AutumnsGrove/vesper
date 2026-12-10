@@ -75,6 +75,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The words to show for a failure: the service's own, which already say what to do. */
+export function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : 'Something went wrong. Try again.';
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {

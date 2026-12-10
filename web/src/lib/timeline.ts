@@ -110,3 +110,20 @@ export function wordAtPosition(words: readonly Word[], chunk: number, index: num
   }
   return -1;
 }
+
+/** The first word of sentence `chunk`, or -1 if the timeline does not reach it (it is a prefix). */
+export function firstWordOfChunk(words: readonly Word[], chunk: number): number {
+  let lo = 0;
+  let hi = words.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (words[mid]![CHUNK] >= chunk) {
+      found = mid;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return found >= 0 && words[found]![CHUNK] === chunk ? found : -1;
+}

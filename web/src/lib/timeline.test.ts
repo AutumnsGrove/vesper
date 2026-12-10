@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { byteToIndex, wordAtOffset, wordAtPosition, wordAtTime, type Word } from './timeline.ts';
+import {
+  byteToIndex,
+  firstWordOfChunk,
+  wordAtOffset,
+  wordAtPosition,
+  wordAtTime,
+  type Word,
+} from './timeline.ts';
 
 // "Call me." then a gap (the silence between sentences) then "Go on."
 const words: Word[] = [
@@ -107,5 +114,18 @@ describe('byteToIndex', () => {
 
   it('handles an empty text', () => {
     assert.deepEqual([...byteToIndex('')], [0]);
+  });
+});
+
+describe('firstWordOfChunk', () => {
+  it('finds where a sentence starts', () => {
+    assert.equal(firstWordOfChunk(words, 0), 0);
+    assert.equal(firstWordOfChunk(words, 1), 2);
+  });
+
+  it('is -1 past the end of a prefix, before the start, and for no words', () => {
+    assert.equal(firstWordOfChunk(words, 2), -1);
+    assert.equal(firstWordOfChunk(words, -1), -1);
+    assert.equal(firstWordOfChunk([], 0), -1);
   });
 });

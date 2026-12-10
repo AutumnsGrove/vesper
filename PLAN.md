@@ -486,7 +486,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`), player UI next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume and add-text done; library, voice, appearance and the server settings next |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
@@ -807,3 +807,18 @@ which Mac is which. Not drawn yet, and so not covered by this decision: Settings
 - [ ] `doctor` names each check and passes on the box.
 - [ ] Meridian tile green, four buttons work, audit log has a receipt.
 - [ ] Nightly backup ran, and a restore into an empty directory matched counts.
+
+**D27 — The first player build, and four calls Autumn made.** Settled 2026-12-10. The player is built in
+pieces, each its own pull request: the reading pane and transport first (paste, narrate, read along, tap a
+word, resume), then the library, then the voice and appearance screens. Autumn's answers to the questions the
+mockups raised: *fonts are bundled* (Atkinson Hyperlegible, Lexend and Asimovian from `@fontsource`, all
+SIL OFL 1.1, Latin subsets, self-hosted by Vite with inlining switched off so the CSP's `font-src 'self'`
+holds), and `docs/STANDARDS.md` section 5 is corrected to say so; *pill color, typeface and size are server
+settings*, not `localStorage`, so they follow her across devices, which makes them a new table and endpoints
+and is the next piece after the library, not part of the reading pane; *the Add sheet shows all three tabs*,
+with link and file marked as arriving soon until S2; *the library list gets `chunks` and `progress` and a
+`duration_ms`*, the last null until a chapter has been narrated, because a duration cannot be known before
+the audio exists. Two build facts worth keeping: SvelteKit 3 has no `$lib`, so the frontend imports
+`#lib/...` through `package.json` `imports` and writes the file extension; and the word lookups in
+`web/src/lib/timeline.ts` are plain TypeScript that Node runs directly, so the frontend tests need no
+framework (`pnpm run test`, in `make web-check`).

@@ -1,0 +1,262 @@
+// The player: one document, one audio element, and the state the reading pane and the transport draw.
+//
+// Three things here are easy to get wrong, and each has a reason:
+//  - The timeline is a prefix while a job runs, and every new length is a new immutable audio URL
+//    (docs/API.md 4). So the audio source is swapped mid-listen, at the same position, without a gap.
+//  - Speed is `playbackRate` and nothing else (AGENTS.md). Nothing in here writes audio.
+//  - The highlight follows `audio.currentTime` on animation frames, not on `timeupdate`, which fires about
+//    four times a second and would make the pill visibly lag a fast reader.
+
+import { api, messageOf, type Doc, type Job, type Timeline } from './api.ts';
+import { buildLayout, type Paragraph } from './layout.ts';
+import {
+  byteToIndex,
+  firstWordOfChunk,
+  wordAtPosition,
+  wordAtTime,
+  CHUNK,
+  INDEX,
+  START_MS,
+  type Word,
+} from './timeline.ts';
+
+const POLL_MS = 1000;
+const SAVE_MS = 5000;
+
+export const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+
+export class Player {
+  // Large, replaced whole and never mutated: `raw` keeps Svelte from wrapping tens of thousands of words in
+  // proxies.
+  doc = $state.raw<Doc | null>(null);
+  words = $state.raw<Word[]>([]);
+  paragraphs = $state.raw<Paragraph[]>([]);
+  job = $state.raw<Job | null>(null);
+
+  loading = $state(true);
+  error = $state('');
+  chunks = $state(0);
+  narrated = $state(0);
+  ready = $state(false);
+  /** True once any narrated audio is loaded, so the transport can tell "nothing yet" from "paused". */
+  hasAudio = $state(false);
+
+  /** Index into `words` of the word being read, or -1 before the first. */
+  current = $state(-1);
+  playing = $state(false);
+  /** The audio ran out while more is still being narrated; it resumes by itself when more arrives. */
+  waiting = $state(false);
+  rate = $state(1);
+  positionMs = $state(0);
+  durationMs = $state(0);
+
+  private id = '';
+  private map: Uint32Array = new Uint32Array(1);
+  private audio = new Audio();
+  private src = '';
+  private resumeMs: number | null = null;
+  private playWhenReady = false;
+  private poll: ReturnType<typeof setTimeout> | null = null;
+  private saver: ReturnType<typeof setInterval> | null = null;
+  private frame = 0;
+  private lastSaved = '';
+
+  constructor() {
+    this.audio.preload = 'auto';
+    this.audio.addEventListener('play', () => {
+      this.playing = true;
+      this.waiting = false;
+      this.tick();
+      this.saver ??= setInterval(() => this.save(), SAVE_MS);
+    });
+    this.audio.addEventListener('pause', () => {
+      this.playing = false;
+      cancelAnimationFrame(this.frame);
+      if (this.saver) clearInterval(this.saver);
+      this.saver = null;
+      this.save();
+    });
+    this.audio.addEventListener('ended', () => {
+      // Out of audio is not out of book: with a job still running, wait for the next piece.
+      if (!this.ready) this.waiting = true;
+    });
+    this.audio.addEventListener('durationchange', () => {
+      if (Number.isFinite(this.audio.duration)) this.durationMs = this.audio.duration * 1000;
+    });
+  }
+
+  async open(id: string) {
+    this.id = id;
+    this.loading = true;
+    this.error = '';
+    try {
+      const doc = await api.getDocument(id);
+      this.doc = doc;
+      this.map = byteToIndex(doc.text);
+      const timeline = await api.getTimeline(id);
+      // Before the audio loads, so the load starts where the listener left off and does not start at zero.
+      this.restore(timeline.words);
+      this.apply(timeline, false);
+    } catch (e) {
+      this.error = messageOf(e);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  /** Starts narration, and playback as soon as the first sentences exist. */
+  async narrate() {
+    this.error = '';
+    try {
+      const { job } = await api.narrate(this.id);
+      this.job = job;
+      this.playWhenReady = true;
+      this.watch();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  toggle() {
+    if (!this.src) return;
+    if (this.audio.paused) void this.audio.play().catch(() => (this.playing = false));
+    else this.audio.pause();
+  }
+
+  seekWord(i: number) {
+    const w = this.words[i];
+    if (!w || !this.src) return;
+    this.seekMs(w[START_MS]);
+  }
+
+  seekMs(ms: number) {
+    if (!this.src) return;
+    const clamped = Math.max(0, Math.min(ms, this.durationMs || ms));
+    this.audio.currentTime = clamped / 1000;
+    this.positionMs = clamped;
+    this.current = wordAtTime(this.words, clamped);
+    this.save();
+  }
+
+  /**
+   * Previous or next sentence. Going back from the middle of a sentence returns to its start first, as a
+   * music player's back button does, and only a second press goes to the sentence before.
+   */
+  sentence(direction: 1 | -1) {
+    const w = this.words[this.current];
+    if (!w) return;
+    let target = w[CHUNK] + direction;
+    if (direction === -1 && w[INDEX] > 0) target = w[CHUNK];
+    const i = firstWordOfChunk(this.words, Math.max(0, target));
+    if (i >= 0) this.seekWord(i);
+  }
+
+  skip(deltaMs: number) {
+    this.seekMs(this.audio.currentTime * 1000 + deltaMs);
+  }
+
+  setRate(rate: number) {
+    this.rate = rate;
+    // Both: a new `src` resets `playbackRate` to the default, so the default has to hold the choice too.
+    this.audio.defaultPlaybackRate = rate;
+    this.audio.playbackRate = rate;
+  }
+
+  destroy() {
+    this.save();
+    cancelAnimationFrame(this.frame);
+    if (this.poll) clearTimeout(this.poll);
+    if (this.saver) clearInterval(this.saver);
+    this.audio.pause();
+    this.audio.removeAttribute('src');
+    this.audio.load();
+  }
+
+  /** Takes a timeline in. `autoplay` is true when this is the audio the listener asked for. */
+  private apply(t: Timeline, autoplay: boolean) {
+    this.chunks = t.chunks;
+    this.narrated = t.narrated;
+    this.ready = t.ready;
+    // A timeline of the same length is the same timeline; do not rebuild tens of thousands of spans for it.
+    if (t.words.length !== this.words.length) {
+      this.words = t.words;
+      this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
+    }
+    if (t.audio && t.audio !== this.src) this.load(t.audio, autoplay);
+  }
+
+  private load(url: string, autoplay: boolean) {
+    const at = this.resumeMs ?? this.audio.currentTime * 1000;
+    const carryOn = this.playing || this.waiting || (autoplay && this.playWhenReady);
+    this.resumeMs = null;
+    this.src = url;
+    this.hasAudio = true;
+    this.audio.src = url;
+    this.audio.defaultPlaybackRate = this.rate;
+    this.audio.playbackRate = this.rate;
+    this.audio.addEventListener(
+      'loadedmetadata',
+      () => {
+        this.audio.currentTime = at / 1000;
+        this.positionMs = at;
+        this.current = wordAtTime(this.words, at);
+        if (carryOn) {
+          this.playWhenReady = false;
+          // A play() outside the tap that asked for it can be refused (iOS); then it simply waits paused.
+          void this.audio.play().catch(() => (this.playing = false));
+        }
+      },
+      { once: true },
+    );
+  }
+
+  /** Where the listener left off, as a pending seek that the first audio load applies. */
+  private restore(words: readonly Word[]) {
+    const p = this.doc?.progress;
+    if (!p) return;
+    const i = wordAtPosition(words, p.chunk, p.word);
+    if (i < 0) return;
+    this.current = i;
+    this.resumeMs = words[i]![START_MS];
+    this.positionMs = this.resumeMs;
+  }
+
+  /** Polls the job and refreshes the timeline whenever more sentences are ready. */
+  private watch() {
+    if (this.poll) clearTimeout(this.poll);
+    const step = async () => {
+      this.poll = null;
+      try {
+        const job = await api.getJob(this.job!.id);
+        const grew = job.done !== this.job!.done || job.state === 'done';
+        this.job = job;
+        if (grew) this.apply(await api.getTimeline(this.id), true);
+        if (job.state === 'queued' || job.state === 'running')
+          this.poll = setTimeout(step, POLL_MS);
+        else if (job.state === 'failed')
+          this.error = job.last_error || 'Narration failed. Try again.';
+      } catch (e) {
+        this.error = messageOf(e);
+      }
+    };
+    this.poll = setTimeout(step, 0);
+  }
+
+  private tick = () => {
+    const ms = this.audio.currentTime * 1000;
+    this.positionMs = ms;
+    const i = wordAtTime(this.words, ms);
+    if (i !== this.current) this.current = i;
+    if (!this.audio.paused) this.frame = requestAnimationFrame(this.tick);
+  };
+
+  private save() {
+    const w = this.words[this.current];
+    if (!w || !this.id) return;
+    const key = `${w[CHUNK]}:${w[INDEX]}`;
+    if (key === this.lastSaved) return;
+    this.lastSaved = key;
+    // Progress is a convenience: a failed save must never interrupt the listener.
+    api.saveProgress(this.id, w[CHUNK], w[INDEX]).catch(() => (this.lastSaved = ''));
+  }
+}
