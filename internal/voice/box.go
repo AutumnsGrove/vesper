@@ -121,6 +121,7 @@ type timedRequest struct {
 	ResponseFormat string `json:"response_format"`
 }
 
+// timedWord is one token as the box sends it. Start and End are character offsets (code points), not bytes.
 type timedWord struct {
 	Text   string  `json:"text"`
 	Start  int     `json:"start"`
@@ -198,17 +199,28 @@ func (b *Box) result(req Request, out timedResponse) (Result, error) {
 		return Result{}, fmt.Errorf("%s echoed different text than it was sent, so its offsets cannot be trusted", b.Name())
 	}
 
+	// The box counts characters (it indexes a Python str) and everything after this counts bytes, so the
+	// offsets are converted here, once, at the edge. byteAt[i] is where character i starts, and the last entry
+	// is the length of the text, so the end of the final word converts like any other.
+	byteAt := make([]int, 0, len(req.Text)+1)
+	for i := range req.Text {
+		byteAt = append(byteAt, i)
+	}
+	chars := len(byteAt)
+	byteAt = append(byteAt, len(req.Text))
+
 	words := make([]Word, 0, len(out.Timings))
 	for _, w := range out.Timings {
 		// Punctuation comes back as its own token with no voice of its own. It stays in the text and out of the
 		// timeline, which is the canonical-text discipline working: the offsets still slice the string.
-		if w.Start < 0 || w.End > len(req.Text) || w.End <= w.Start {
-			return Result{}, fmt.Errorf("%s returned a timing outside the text (%d..%d of %d)", b.Name(), w.Start, w.End, len(req.Text))
+		if w.Start < 0 || w.End > chars || w.End <= w.Start {
+			return Result{}, fmt.Errorf("%s returned a timing outside the text (%d..%d of %d characters)", b.Name(), w.Start, w.End, chars)
 		}
-		if !strings.ContainsFunc(req.Text[w.Start:w.End], func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+		start, end := byteAt[w.Start], byteAt[w.End]
+		if !strings.ContainsFunc(req.Text[start:end], func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
 			continue
 		}
-		word := Word{Start: w.Start, End: w.End, StartMS: millis(w.TStart), EndMS: millis(w.TEnd)}
+		word := Word{Start: start, End: end, StartMS: millis(w.TStart), EndMS: millis(w.TEnd)}
 		if word.EndMS < word.StartMS {
 			return Result{}, fmt.Errorf("%s returned a word that ends before it starts", b.Name())
 		}
