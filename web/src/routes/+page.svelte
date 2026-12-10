@@ -115,13 +115,15 @@
           <p id="continue" class="eyebrow">Continue</p>
           <h2>{resume.title}</h2>
           <p class="meta">{metaLine(resume)}</p>
-          <div class="bar" aria-hidden="true">
-            <span style="width: {readFraction(resume) * 100}%"></span>
+          <div class="foot">
+            <div class="bar" aria-hidden="true">
+              <span style="width: {readFraction(resume) * 100}%"></span>
+            </div>
+            <a class="resume" href={resolve('/read/[id]', { id: resume.id })}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              Resume
+            </a>
           </div>
-          <a class="resume" href={resolve('/read/[id]', { id: resume.id })}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            Resume
-          </a>
         </div>
       </section>
     {/if}
@@ -337,10 +339,19 @@
     color: var(--text-2);
   }
 
+  /* The line fills the space the pill does not: stacked, the two fought for the card's height, and the pill at
+     the full width of the column was more weight than one word needs. */
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.375rem;
+  }
+
   .bar {
-    display: block;
+    flex: 1;
+    min-width: 2rem;
     height: 0.25rem;
-    margin: 0.5rem 0;
     border-radius: 999px;
     background: var(--line);
     overflow: hidden;
@@ -353,11 +364,13 @@
   }
 
   .resume {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 3rem;
+    gap: 0.4rem;
+    min-height: var(--target);
+    padding: 0 1.25rem;
     border-radius: 999px;
     background: var(--pill);
     color: var(--pill-ink);
