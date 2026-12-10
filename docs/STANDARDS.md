@@ -57,8 +57,11 @@ standard here is wrong, change it in the same pull request that proves it wrong.
   exists to get someone into it.
 - **No third-party font, icon, script or stylesheet at runtime.** Bundled or absent. The CSP in
   `web/vite.config.ts` and `scripts/check-no-external.mjs` both enforce it.
-- System font stacks. A webfont is a network request and a flash of unstyled text in the pane whose job is
-  to hold still.
+- **Bundled fonts, never fetched.** Atkinson Hyperlegible (reading and titles), Lexend (the interface) and
+  Asimovian (an occasional accent) come from `@fontsource` packages and are imported in
+  `src/routes/+layout.svelte`, Latin subsets only. Vite fingerprints the woff2 files into the build, so the
+  app makes no request to anyone else, and `assetsInlineLimit` is 0 so none becomes a `data:` URI that the
+  CSP's `font-src 'self'` would block. The stacks in `app.css` are the fallback while a file loads.
 - **UI copy:** no em dashes, no emojis, second person, present tense, plain words. The reading pane talks
   about the book, not about the software.
 - The phone comes first. It has to be genuinely good on an iPad and a laptop too, but a control that is

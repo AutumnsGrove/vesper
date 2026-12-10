@@ -14,6 +14,9 @@ export default defineConfig(async () => ({
   server: {
     proxy: { '/api': forward, '/audio': forward, '/healthz': forward },
   },
+  // Never inline an asset as a data: URI. The CSP allows fonts from 'self' only, and a small woff2 that Vite
+  // inlined would be blocked without an error anyone sees (docs/STANDARDS.md 5).
+  build: { assetsInlineLimit: 0 },
   plugins: [
     await sveltekit({
       // A static fallback document, because the app routes on the client (src/routes/+layout.ts) and the
