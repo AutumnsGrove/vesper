@@ -60,6 +60,9 @@ export class Player {
   private saver: ReturnType<typeof setInterval> | null = null;
   private frame = 0;
   private lastSaved = '';
+  // Set when the route is left. A fetch cannot be cancelled once it is on its way, so every continuation
+  // checks this before it touches the audio, the layout or the poll timer.
+  private destroyed = false;
 
   constructor() {
     this.audio.preload = 'auto';
@@ -91,14 +94,16 @@ export class Player {
     this.error = '';
     try {
       const doc = await api.getDocument(id);
+      if (this.destroyed) return;
       this.doc = doc;
       this.map = byteToIndex(doc.text);
       const timeline = await api.getTimeline(id);
+      if (this.destroyed) return;
       // Before the audio loads, so the load starts where the listener left off and does not start at zero.
       this.restore(timeline.words);
       this.apply(timeline, false);
     } catch (e) {
-      this.error = messageOf(e);
+      if (!this.destroyed) this.error = messageOf(e);
     } finally {
       this.loading = false;
     }
@@ -109,11 +114,12 @@ export class Player {
     this.error = '';
     try {
       const { job } = await api.narrate(this.id);
+      if (this.destroyed) return;
       this.job = job;
       this.playWhenReady = true;
       this.watch();
     } catch (e) {
-      this.error = messageOf(e);
+      if (!this.destroyed) this.error = messageOf(e);
     }
   }
 
@@ -163,6 +169,7 @@ export class Player {
   }
 
   destroy() {
+    this.destroyed = true;
     this.save();
     cancelAnimationFrame(this.frame);
     if (this.poll) clearTimeout(this.poll);
@@ -178,7 +185,9 @@ export class Player {
     this.narrated = t.narrated;
     this.ready = t.ready;
     // A timeline of the same length is the same timeline; do not rebuild tens of thousands of spans for it.
-    if (t.words.length !== this.words.length) {
+    // No paragraphs is the exception: a document nobody has narrated yet has no words at all, and the text
+    // still has to be on screen before its first sentence exists.
+    if (t.words.length !== this.words.length || this.paragraphs.length === 0) {
       this.words = t.words;
       this.paragraphs = buildLayout(this.doc!.text, t.words, this.map);
     }
@@ -226,17 +235,25 @@ export class Player {
     if (this.poll) clearTimeout(this.poll);
     const step = async () => {
       this.poll = null;
+      // Checked on the way in and again on the way out: a poll already in flight when the route is left
+      // would otherwise re-arm the timer and keep asking for a page nobody is on until the job ends.
+      if (this.destroyed) return;
       try {
         const job = await api.getJob(this.job!.id);
+        if (this.destroyed) return;
         const grew = job.done !== this.job!.done || job.state === 'done';
         this.job = job;
-        if (grew) this.apply(await api.getTimeline(this.id), true);
+        if (grew) {
+          const timeline = await api.getTimeline(this.id);
+          if (this.destroyed) return;
+          this.apply(timeline, true);
+        }
         if (job.state === 'queued' || job.state === 'running')
           this.poll = setTimeout(step, POLL_MS);
         else if (job.state === 'failed')
           this.error = job.last_error || 'Narration failed. Try again.';
       } catch (e) {
-        this.error = messageOf(e);
+        if (!this.destroyed) this.error = messageOf(e);
       }
     };
     this.poll = setTimeout(step, 0);
