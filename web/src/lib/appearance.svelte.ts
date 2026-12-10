@@ -24,6 +24,10 @@ class Appearance {
   // Counts every change, edits and switch flips alike, so an answer sent before the state moved on can be told
   // from one that is still wanted.
   #seq = 0;
+  // Counts changes to the open document's own look only. A library edit does not make the document's stored look
+  // stale, so the two cannot share a counter: with one, dragging the library slider while a document's look was
+  // loading threw that look away and the sheet then reported the document as following the library.
+  #docSeq = 0;
   // Switch flips run one after another: a second click while the first request is still out has to be applied
   // after it, or the override the person turned off is created by the request that lands last.
   #switches: Promise<unknown> = Promise.resolve();
@@ -42,12 +46,12 @@ class Appearance {
   async openDoc(id: string) {
     this.docId = id;
     this.own = null;
-    // Every change, edit or flip, bumps this: one made while the answer is in the air is newer than the answer.
-    const seq = this.#seq;
+    // A change to this document's own look while the answer is in the air is newer than the answer.
+    const docSeq = this.#docSeq;
     try {
       const got = await api.getDocAppearance(id);
       if (this.docId !== id) return;
-      if (this.#seq !== seq) return;
+      if (this.#docSeq !== docSeq) return;
       if (got.own) this.own = got.appearance;
       // The library's look is seeded from the server only until this client writes one. A save can still be on
       // its way from the document that was open a moment ago, and this answer may have been read before it
@@ -74,6 +78,7 @@ class Appearance {
     if (this.own !== null && this.docId) {
       const id = this.docId;
       this.own = next;
+      this.#docSeq++;
       this.#later(() => api.putDocAppearance(id, next));
     } else {
       this.global = next;
@@ -102,6 +107,7 @@ class Appearance {
     if (this.docId !== id) return;
     this.error = '';
     this.#written = true;
+    this.#docSeq++;
     const before = this.own;
     const mine = ++this.#seq;
     // What the doc is being given is what the sheet is showing right now.
