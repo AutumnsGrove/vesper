@@ -352,10 +352,11 @@
   }
 
   .bar {
-    /* A zero basis, so the row wraps only when the pill alone will not fit: line breaking uses the basis, and a
-       4rem one wrapped on every phone up to 410 px, including the 390 px the board is drawn at. */
+    /* A zero basis, so line breaking does not reserve room the bar does not need, and a floor of the board's own
+       24 px so the bar cannot shrink to a sliver before the row wraps: below about 355 px the line wraps and the
+       bar takes the whole first row instead. */
     flex: 1 1 0;
-    min-width: 0;
+    min-width: 1.5rem;
     height: 0.25rem;
     border-radius: 999px;
     background: var(--line);
