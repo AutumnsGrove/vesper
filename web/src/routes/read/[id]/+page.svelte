@@ -4,9 +4,11 @@
   import { page } from '$app/state';
   import Reader from '#lib/Reader.svelte';
   import Transport from '#lib/Transport.svelte';
+  import VoiceSheet from '#lib/VoiceSheet.svelte';
   import { Player, RATES } from '#lib/player.svelte.ts';
 
   const player = new Player();
+  let voiceSheet = $state<VoiceSheet>();
 
   onMount(() => {
     void player.open(page.params.id!).then(() => {
@@ -68,7 +70,8 @@
 </main>
 
 {#if player.doc}
-  <Transport {player} />
+  <Transport {player} onvoice={() => voiceSheet?.open()} />
+  <VoiceSheet bind:this={voiceSheet} {player} />
 {/if}
 
 <style>
