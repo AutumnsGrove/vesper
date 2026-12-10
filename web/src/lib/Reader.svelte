@@ -68,7 +68,7 @@
     max-width: var(--measure);
     margin: 0 auto;
     padding: 0 var(--gutter);
-    font-family: var(--reading);
+    font-family: var(--read-face, var(--reading));
     font-size: var(--text-size);
     line-height: var(--line-height);
   }
