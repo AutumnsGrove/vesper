@@ -23,6 +23,23 @@ type EPUB struct {
 	Title    string
 	Author   string
 	Chapters []Chapter
+	Stats    Stats
+}
+
+// Stats is what S2 should log: which document the chapter list came from, how many entries it had, and
+// how many of those entries actually started a chapter. A book where AnchorsHit is far below NavEntries
+// is a book being read wrongly, and nothing else in the system would notice.
+type Stats struct {
+	NavSource   string // "nav", "ncx" or "spine"
+	NavEntries  int
+	NavAnchors  int // entries that named an anchor rather than a whole file
+	AnchorsHit  int
+	SpineFiles  int
+	FromNav     int
+	FromHeading int
+	FromTitle   int
+	Fallback    int
+	Continued   int // files folded into the chapter before them
 }
 
 // Q1, part one: the container is XML the standard library reads without complaint.
@@ -90,7 +107,8 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 	base := path.Dir(opfPath)
 
 	// The one place a book's furniture hides: the contents document is in the spine of most epubs, and
-	// narrating "Contents Chapter One 3 Chapter Two 41" is the bug this skips.
+	// narrating "Contents Chapter One 3 Chapter Two 41" is the bug this skips. The NCX below is the same
+	// list in the older format, and the spine order is the fallback when a book has neither.
 	navPath, navEntries := "", []navEntry{}
 	for _, it := range opf.Manifest.Items {
 		if strings.Contains(" "+it.Properties+" ", " nav ") {
@@ -98,6 +116,28 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 			navEntries = readNav(g, navPath)
 			break
 		}
+	}
+
+	// An epub 2 book has no nav document and keeps its chapter list in an NCX, named by the spine's toc
+	// attribute. Three of the four books this was tried on have one and one of them has no nav at all,
+	// so the NCX is not optional: without it, that book's chapter titles are "Chapter 1" through
+	// "Chapter 21" and its anchor structure is invisible.
+	navSource := "nav"
+	if len(navEntries) == 0 {
+		ncxPath := ""
+		for _, it := range opf.Manifest.Items {
+			if it.ID == opf.Spine.Toc || it.MediaType == "application/x-dtbncx+xml" {
+				ncxPath = resolve(base, it.Href)
+				break
+			}
+		}
+		if ncxPath != "" && g.Has(ncxPath) {
+			navEntries = readNCX(g, ncxPath)
+			navSource = "ncx"
+		}
+	}
+	if len(navEntries) == 0 {
+		navSource = "spine"
 	}
 
 	out := &EPUB{}
@@ -158,16 +198,37 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		}
 		segments := extractSegments(doc, anchorIDs)
 
-		// The contents entries for this file, consumed in order. An entry starts a chapter at the segment
-		// that carries its anchor id, which is the one rule. A title match was tried and dropped: it
-		// split again at a repeated heading and bought nothing once the ids were read correctly
-		// (see the note, Q1). An entry whose anchor is missing from the body simply never fires, and
-		// that file stays one chapter.
-		anchors := anchorsByFile[href]
-		next := 0
+		// A file the contents page never names, with no heading of its own, is a *split* of the chapter
+		// before it. Calibre cuts books into text/part0000_split_013.html with the original filename in
+		// <title> and no heading at all; giving each one a chapter of its own turns a 13-chapter book
+		// into 30 chapters called "Chapter 1" to "Chapter 30". Its paragraphs join the chapter it
+		// belongs to instead.
+		if len(anchorsByFile[href]) == 0 && fileTitles[href] == "" && headingOf(doc) == "" &&
+			len(out.Chapters) > 0 {
+			text := joinSegments(segments)
+			if text != "" {
+				last := &out.Chapters[len(out.Chapters)-1]
+				last.Text += "\n\n" + text
+				out.Stats.Continued++
+			}
+			continue
+		}
+
+		// The contents entries for this file, by anchor. An entry starts a chapter at the segment that
+		// carries its anchor id, which is the one rule. A title match was tried and dropped: it split
+		// again at a repeated heading and bought nothing once the ids were read correctly (see the note,
+		// Q1). An entry whose anchor is missing from the body simply never fires, and it does not block
+		// the entries after it, which is why this is a lookup and not a queue.
+		titleByID := make(map[string]string, len(anchorsByFile[href]))
+		for _, a := range anchorsByFile[href] {
+			if _, seen := titleByID[a.id]; !seen {
+				titleByID[a.id] = a.title
+			}
+		}
 
 		var group []segment
 		groupTitle := ""
+		titleFromNav := false
 		flush := func() {
 			text := joinSegments(group)
 			group = group[:0]
@@ -175,23 +236,43 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				return
 			}
 			title := groupTitle
+			fromNav := titleFromNav
 			if title == "" {
 				title = fileTitles[href]
+				fromNav = title != ""
 			}
 			if title == "" {
 				title = headingOf(doc)
+				if title != "" {
+					out.Stats.FromHeading++
+				}
+			}
+			if title == "" {
+				// The publisher's own <title> is often the only name a front-matter file has ("Cover",
+				// "Title Page"). It is rejected when it is the book's own title or a filename, which is
+				// what Calibre leaves behind ("zk_book1_11ft_REFLOW3_2FINAL1_5").
+				if t := docTitle(doc); sensibleTitle(t, out.Title) {
+					title = t
+					out.Stats.FromTitle++
+				}
 			}
 			if title == "" {
 				title = fmt.Sprintf("Chapter %d", len(out.Chapters)+1)
+				out.Stats.Fallback++
+			}
+			if fromNav {
+				out.Stats.FromNav++
 			}
 			groupTitle = ""
+			titleFromNav = false
 			out.Chapters = append(out.Chapters, Chapter{Title: title, Text: text})
 		}
 		for _, s := range segments {
-			if next < len(anchors) && s.id != "" && s.id == anchors[next].id {
+			if title, ok := titleByID[s.id]; ok && s.id != "" {
 				flush()
-				groupTitle = anchors[next].title
-				next++
+				groupTitle = title
+				titleFromNav = true
+				out.Stats.AnchorsHit++
 			}
 			group = append(group, s)
 		}
@@ -200,6 +281,14 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 	if len(out.Chapters) == 0 {
 		return nil, errors.New("book has no chapters with text")
 	}
+	out.Stats.NavSource = navSource
+	out.Stats.NavEntries = len(navEntries)
+	for _, e := range navEntries {
+		if e.id != "" {
+			out.Stats.NavAnchors++
+		}
+	}
+	out.Stats.SpineFiles = len(opf.Spine.Items)
 	return out, nil
 }
 
@@ -356,6 +445,33 @@ func joinSegments(segs []segment) string {
 	return strings.Join(parts, "\n\n")
 }
 
+// docTitle is the text of the document's <title>.
+func docTitle(doc *html.Node) string {
+	var found string
+	walk(doc, func(n *html.Node) {
+		if found == "" && n.Type == html.ElementNode && n.Data == "title" {
+			found = strings.Join(strings.Fields(textOf(n)), " ")
+		}
+	})
+	return found
+}
+
+// sensibleTitle answers whether a <title> is worth showing as a chapter title.
+func sensibleTitle(title, bookTitle string) bool {
+	t := strings.TrimSpace(title)
+	switch {
+	case t == "", len(t) > 120:
+		return false
+	case bookTitle != "" && strings.EqualFold(t, strings.TrimSpace(bookTitle)):
+		return false
+	case strings.ContainsAny(t, "_\\/"):
+		return false
+	case strings.Contains(t, ".xhtm"), strings.Contains(t, ".htm"), strings.Contains(t, ".html"):
+		return false
+	}
+	return true
+}
+
 func headingOf(doc *html.Node) string {
 	var found string
 	walk(doc, func(n *html.Node) {
@@ -471,4 +587,53 @@ func unmarshalEntry(g *Guard, name string, v any) error {
 		return fmt.Errorf("parse %q: %w", name, err)
 	}
 	return nil
+}
+
+// The NCX is epub 2's contents document: a nested navMap of navPoints, each with a label and a src that
+// looks like "../html/01_Chapter.xhtml#ch1". It is the same file#anchor shape as the nav, so it feeds the
+// same splitting rule.
+type ncxXML struct {
+	NavMap struct {
+		Points []ncxPoint `xml:"navPoint"`
+	} `xml:"navMap"`
+}
+
+type ncxPoint struct {
+	Label struct {
+		Text string `xml:"text"`
+	} `xml:"navLabel"`
+	Content struct {
+		Src string `xml:"src,attr"`
+	} `xml:"content"`
+	Children []ncxPoint `xml:"navPoint"`
+}
+
+// readNCX flattens the navMap in reading order. Nesting is common (a part containing chapters) and the
+// depth is the book's opinion, so it is walked rather than trusted.
+func readNCX(g *Guard, ncxPath string) []navEntry {
+	var doc ncxXML
+	if err := unmarshalEntry(g, ncxPath, &doc); err != nil {
+		return nil
+	}
+	base := path.Dir(ncxPath)
+	var entries []navEntry
+	var visit func([]ncxPoint)
+	visit = func(points []ncxPoint) {
+		for _, p := range points {
+			src := strings.TrimSpace(p.Content.Src)
+			title := strings.Join(strings.Fields(p.Label.Text), " ")
+			if src != "" && title != "" {
+				file, anchor := src, ""
+				if i := strings.IndexByte(src, '#'); i >= 0 {
+					file, anchor = src[:i], src[i+1:]
+				}
+				if file != "" {
+					entries = append(entries, navEntry{file: resolve(base, file), id: anchor, title: title})
+				}
+			}
+			visit(p.Children)
+		}
+	}
+	visit(doc.NavMap.Points)
+	return entries
 }

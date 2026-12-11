@@ -360,3 +360,170 @@ func TestAnchorBeatsTheFirstIDAtABoundary(t *testing.T) {
 		t.Error("chapter 8 swallowed chapter 9")
 	}
 }
+
+// An epub 2 book keeps its chapter list in an NCX and has no nav document. One of the four real books
+// this was tried on is exactly this, and without the NCX its chapter titles are "Chapter 1" to
+// "Chapter 21" with no anchor structure visible at all.
+func TestNCXSuppliesChapters(t *testing.T) {
+	body := `<div id="ch1"><h2>One</h2><p>The first chapter.</p></div>
+<div id="ch2"><h2>Two</h2><p>The second chapter.</p></div>
+<div id="ch3"><h2>Three</h2><p>The third chapter.</p></div>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <navMap>
+    <navPoint id="n1"><navLabel><text>One</text></navLabel><content src="book.xhtml#ch1"/>
+      <navPoint id="n1a"><navLabel><text>One, part one</text></navLabel><content src="book.xhtml#ch1b"/></navPoint>
+    </navPoint>
+    <navPoint id="n2"><navLabel><text>Two</text></navLabel><content src="book.xhtml#ch2"/></navPoint>
+    <navPoint id="n3"><navLabel><text>Three</text></navLabel><content src="book.xhtml#ch3"/></navPoint>
+  </navMap>
+</ncx>`
+
+	book, err := ReadEPUB(buildNCXBook(t, body, ncx))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.NavSource != "ncx" {
+		t.Errorf("nav source = %q, want ncx", book.Stats.NavSource)
+	}
+	if book.Stats.NavEntries != 4 {
+		t.Errorf("nav entries = %d, want 4 (the nested one included)", book.Stats.NavEntries)
+	}
+	// The nested "One, part one" points at an anchor the body does not have, so it never fires and does
+	// not block "Two" or "Three": front matter plus three chapters, and the stats say so.
+	if len(book.Chapters) != 4 {
+		t.Fatalf("got %d chapters, want 4: %+v", len(book.Chapters), book.Chapters)
+	}
+	if book.Chapters[2].Title != "Two" {
+		t.Errorf("chapter 2 title = %q, want Two", book.Chapters[2].Title)
+	}
+	if book.Stats.AnchorsHit != 3 {
+		t.Errorf("anchors hit = %d, want 3", book.Stats.AnchorsHit)
+	}
+}
+
+// A book with both a nav and an NCX uses the nav: it is the newer format and the one epub 3 readers check
+// first.
+func TestNavWinsOverNCX(t *testing.T) {
+	body := `<div id="ch1"><h2>One</h2><p>First.</p></div><div id="ch2"><h2>Two</h2><p>Second.</p></div>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol>
+  <li><a href="book.xhtml#ch1">From the nav</a></li>
+  <li><a href="book.xhtml#ch2">Also from the nav</a></li>
+</ol></nav></body></html>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>
+  <navPoint><navLabel><text>From the NCX</text></navLabel><content src="book.xhtml#ch1"/></navPoint>
+</navMap></ncx>`
+
+	book, err := ReadEPUB(buildNCXBook(t, body, ncx, withNav(nav)))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.NavSource != "nav" {
+		t.Errorf("nav source = %q, want nav", book.Stats.NavSource)
+	}
+	if got := book.Chapters[1].Title; got != "From the nav" {
+		t.Errorf("chapter title = %q, want the nav's", got)
+	}
+}
+
+type ncxBookOpt struct{ nav string }
+
+func withNav(nav string) ncxBookOpt { return ncxBookOpt{nav: nav} }
+
+// buildNCXBook is a one-file book whose chapter list lives in an NCX, optionally with a nav as well.
+func buildNCXBook(t *testing.T, body, ncx string, opts ...ncxBookOpt) []byte {
+	t.Helper()
+	navItem, navSpine := "", ""
+	if len(opts) > 0 && opts[0].nav != "" {
+		navItem = `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`
+	}
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>An Older Book</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:2</dc:identifier>
+  </metadata>
+  <manifest>
+    ` + navItem + `
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="book" href="book.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">` + navSpine + `<itemref idref="book"/></spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	files := map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/book.xhtml":       xhtml("An Older Book", body),
+		"OEBPS/toc.ncx":          ncx,
+	}
+	if navItem != "" {
+		files["OEBPS/nav.xhtml"] = opts[0].nav
+	}
+	return zipOf(t, files)
+}
+
+// Calibre cuts a book into text/part0000_split_013.html, gives every piece the same garbage <title>, and
+// gives the pieces no headings. Each one is a continuation of the chapter before it, not a chapter: the
+// real book that showed this came out as 30 chapters called "Chapter 1" to "Chapter 30".
+func TestSplitFilesContinueTheChapterBefore(t *testing.T) {
+	body1 := `<p>The chapter starts here.</p>`
+	body2 := `<p>and carries on in another file.</p>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol>
+  <li><a href="part1.xhtml">The Only Chapter</a></li>
+</ol></nav></body></html>`
+	book, err := ReadEPUB(buildTwoPartBook(t, nav, body1, body2))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(book.Chapters) != 1 {
+		t.Fatalf("got %d chapters, want 1: %+v", len(book.Chapters), book.Chapters)
+	}
+	if got := book.Chapters[0].Text; !strings.Contains(got, "carries on in another file") {
+		t.Errorf("the split half was dropped: %q", got)
+	}
+	if book.Stats.Continued != 1 {
+		t.Errorf("continued = %d, want 1", book.Stats.Continued)
+	}
+}
+
+// buildTwoPartBook is one contents entry, two files, and no heading in the second.
+func buildTwoPartBook(t *testing.T, nav, body1, body2 string) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Split Book</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:3</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="p1" href="part1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="p2" href="part2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="p1"/><itemref idref="p2"/></spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/nav.xhtml":        nav,
+		"OEBPS/part1.xhtml":      `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>part0000_split_001</title></head><body>` + body1 + `</body></html>`,
+		"OEBPS/part2.xhtml":      `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>part0000_split_002</title></head><body>` + body2 + `</body></html>`,
+	})
+}

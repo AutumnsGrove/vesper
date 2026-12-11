@@ -10,7 +10,7 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 
     cd docs/spikes/ingest && go test -v ./...
 
-25 tests, 1,768 lines of Go across six files, no network and no fixture files: every epub is built in the
+28 tests, 2,100 lines of Go across six files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
 ---
@@ -19,7 +19,7 @@ test from string literals and every URL test uses `httptest`.
 
 | Part | Answer | The condition |
 |---|---|---|
-| **Epub** (Q1) | **Go**, with one new dependency | `golang.org/x/net/html` for the content documents; the package documents need nothing beyond `archive/zip` and `encoding/xml`. Chapters come from the contents anchors, preferring the id the contents page quotes when a boundary carries two. |
+| **Epub** (Q1) | **Go**, with one new dependency | `golang.org/x/net/html` for the content documents; the package documents (container, OPF, NCX) need nothing beyond `archive/zip` and `encoding/xml`. Chapters come from the contents anchors, preferring the id the contents page quotes when a boundary carries two, and folding our split files back into the chapter they belong to. Four real books agree. |
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
 | **URL extraction** (Q2) | **Not asked tonight** | The fetch *machinery* is proven; which extractor is worth its weight is not. |
@@ -36,11 +36,12 @@ The whole pipeline, in `docs/spikes/ingest/epub.go`:
 2. `META-INF/container.xml` → `encoding/xml` → the OPF path.
 3. The OPF → `encoding/xml` → `dc:title`, `dc:creator`, the manifest, the spine, and the item whose
    `properties` contains `nav`.
-4. The nav document → `golang.org/x/net/html` → contents entries, in order, with their anchors.
+4. The nav document → `golang.org/x/net/html` → contents entries, in order, with their anchors; or the
+   NCX, when a book has no nav, through `encoding/xml`.
 5. Each spine document → `x/net/html` → paragraphs, skipping `script`, `style`, `head`, the contents
    document and any `<nav>`.
-6. Chapters split at contents entries, and paragraphs joined with one blank line (the shape
-   `text.Normalise` keeps).
+6. Chapters split at the anchors the contents page names, a file the contents never names folded into the
+   chapter before it, and paragraphs joined with one blank line (the shape `text.Normalise` keeps).
 
 ### The one measurement that decides the dependency
 
@@ -52,66 +53,74 @@ XHTML is not XML. It carries named entities, and `encoding/xml` refuses them:
 So the content documents need a tokenizer and `x/net/html` is the standard library's in all but address.
 The package documents stay on `encoding/xml`, which is exactly what they are for.
 
-### The finding that changed the design: one boundary, two ids
+### Four real books, and the four things they taught
 
-The first version had one chapter per spine item. On a real book that is wrong by an order of magnitude.
-Project Gutenberg's *Moby-Dick* (`#2701`, `pg2701-images-3.epub`, a **live check, not committed**):
+*Moby-Dick* was the first live check. Three more came from Autumn's own library (a trade paperback, a
+memoir and a self-published book), which is where the structure stopped being one book's opinion. All four
+are **live checks, not committed**: the committed fixtures are hand-built epubs of a few hundred bytes.
 
-| | |
-|---|---|
-| zip | 22 entries, 1,665,912 bytes uncompressed, 699,716 on disk |
-| spine | 13 items, minus the contents document = 12 content files |
-| contents | **145** entries, every one of them an anchor |
-| one chapter per spine item | **12 chapters**, each around 100 KB, titled with whichever chapter came first |
+| Book | zip | spine | text | chapters | read + offsets | spans slice |
+|---|---|---|---|---|---|---|
+| A System for Writing (Doto) | 5.0 MB | 22 | 250,752 B | **23** | 11 ms | 23/23 |
+| A World of My Own (Knox-Johnston) | 8.5 MB | 23 | 528,526 B | **30** | 15 ms | 30/30 |
+| Anxious People (Backman) | 2.8 MB | 85 | 551,448 B | **80** | 19 ms | 80/80 |
+| Moby-Dick (Gutenberg) | 0.7 MB | 13 | 1,252,214 B | **147** | 36 ms | 147/147 |
 
-The contents anchors are the chapters; a spine item is a packaging unit. But reading the anchors is not
-the obvious loop it looks like, because **one chapter boundary carries two different ids**:
+Every span on every book slices back to exactly its normalised chapter, which is the one claim Q3 has to
+make. The largest text is a third of the 4 MiB cap and the largest upload is a third of the 25 MiB cap.
+The slowest book is 36 ms against a 30 s deadline.
+
+The four things the books changed, each now pinned by a test:
+
+**1. The NCX is not optional.** All four books carry one, and *A System for Writing* has no nav document at
+all. Reading only the epub 3 nav left it with 21 chapters called "Chapter 1" to "Chapter 21", its contents
+page unread. Reading the NCX gave its 13 real entries, 9 of which fired (`TestNCXSuppliesChapters`,
+`TestNavWinsOverNCX`). An epub 2 book is not a rare bird; it was one book in four.
+
+**2. One chapter boundary carries two ids, and the contents page names the second.** Gutenberg's epubmaker
+writes:
 
 ```html
-<p>
-  <a id="link2HCH0009"><!--  H2 anchor --> </a>
-</p>
+<p><a id="link2HCH0009"><!-- H2 anchor --></a></p>
 <div style="height: 4em;"><br/><br/><br/><br/></div>
-<h2 id="pgepubid00013">
-  CHAPTER 9. The Sermon.
-</h2>
+<h2 id="pgepubid00013">CHAPTER 9. The Sermon.</h2>
 ```
 
-The contents page points at `pgepubid00013`. A walker that keeps the first id it meets on the boundary
-keeps `link2HCH0009`, which no contents entry names, and the anchor match silently finds nothing: the
-book comes out as **19 chapters** instead of 147, with whole blocks of ten stuck together. All 145 anchors
-*are* in the body; they just are not the first id at their boundary.
+The contents page points at `pgepubid00013`. A walker that keeps the first id on the boundary keeps
+`link2HCH0009`, which no contents entry names, and the match silently finds nothing: *Moby-Dick* came out
+as 19 chapters instead of 147, with blocks of ten stuck together. All 145 anchors *are* in the body; they
+are just not the first id at their boundary. Preferring the id the contents page quotes
+(`TestAnchorBeatsTheFirstIDAtABoundary`) fixed it, and that one rule is all it took.
 
-So the walk prefers the id the contents page quotes when a boundary offers several
-(`TestAnchorBeatsTheFirstIDAtABoundary`). That one rule, plus nothing else:
+**3. A file the contents page never names, with no heading, is a split of the chapter before it.** Calibre
+cuts books into `text/part0000_split_013.html`, gives every piece the same garbage `<title>`, and gives
+the pieces no headings. Giving each one a chapter turned a 13-chapter book into 30 chapters called
+"Chapter 1" to "Chapter 30". Folding such a file into the chapter before it (`TestSplitFilesContinue
+TheChapterBefore`) gave 23 chapters, 7 of them folds.
 
-| | |
-|---|---|
-| chapters | **147**: the 145 contents entries plus two of the publisher's chrome |
-| text | 1,252,214 bytes, 1,236,544 runes |
-| `ReadEPUB` | 28 to 32 ms |
-| `Assemble` (normalise and offsets) | 10 to 11 ms |
-| peak resident memory, whole run | 21 MiB |
-| peak Go heap | 11.6 MiB |
+**4. The publisher's `<title>` is often the only name a front-matter file has.** *Anxious People* names
+its files "Cover", "Title Page", "Dedication" in `<title>` and nowhere else. Using it as the last resort
+before "Chapter N" is right most of the time, so it is used with three refusals: the book's own title, a
+filename with an underscore or a slash in it, and anything containing `.htm`, which is what Calibre leaves
+behind. `sensibleTitle` is that rule.
 
-**A title match was tried and dropped.** Matching a contents entry's title against a paragraph's text
-was the second rule in the first draft of this spike; with it, the book still had 147 chapters, but one
-chapter boundary moved to a *second* occurrence of the same heading, which is exactly the sort of split
-nobody can predict from the code. Ids were sufficient on the one real book, so the rule went, and an
-entry whose anchor is missing from the body now simply never fires (that file stays one chapter).
+Two more things worth writing down:
 
-Three residuals, all recorded rather than hidden:
+- **A contents page can be wrong in the source**, and the reader should repeat it rather than fix it.
+  *A World of My Own*'s nav literally says `eCopyright` for the copyright page. The extractor reproduces
+  it, which is correct: fixing another publisher's typo silently is how a reader stops trusting the app.
+- **A trade book is normally one file per chapter.** *Anxious People* has 81 contents entries, none of them
+  with an anchor, across 85 spine files, and 80 chapters is the right answer. So "chapters == spine items"
+  is not the smell it looks like; what matters is whether the *anchors* matched when the contents page had
+  any. That is what `Stats` records.
 
-- **Two chapters of publisher chrome.** In *Moby-Dick* the Project Gutenberg header block comes out as
-  front matter, including the licence page the contents lists as an entry. Deciding what counts as chrome
-  is Q2's job, and it should be done once for every source rather than per format.
-- **An anchor that is missing from the body never fires**, so that spine file stays one chapter. The
-  spike does not count how many entries failed to match; S2 should count them and log the number, because
-  it is the one signal that a book is being read wrongly.
-- **Epub 2's NCX is not read.** The spike reads the epub 3 nav document and falls back to the spine. An
-  epub 2 book with an NCX and no nav gets chapter-per-file titles, not NCX titles.
-  `TestReadEPUBWithoutNavFallsBackToSpine` is the shape of that fallback. Reading the NCX is the `toc`
-  attribute on `spine` and the same `encoding/xml` work; it was left out of an hour, not out of difficulty.
+### Stats, so S2 notices a book being read wrongly
+
+`EPUB.Stats` carries what a log line needs: which document supplied the chapter list (`nav`, `ncx` or
+`spine`), how many entries it had, how many of those named an anchor, how many anchors fired, and where
+the titles came from (`FromNav`, `FromHeading`, `FromTitle`, `Fallback`, `Continued`). Every real failure
+in this section showed up as a number in that struct before it showed up in a chapter list, and nothing
+else in the system would have noticed at all.
 
 ### The other things it got right
 
