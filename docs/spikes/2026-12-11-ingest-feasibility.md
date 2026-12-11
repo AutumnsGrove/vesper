@@ -27,7 +27,7 @@ half needs the network and its table is recorded here rather than asserted; the 
 | **Epub** (Q1) | **Go**, with one new dependency | `golang.org/x/net/html` for the content documents; the package documents (container, OPF, NCX) need nothing beyond `archive/zip` and `encoding/xml`. Chapters come from the contents anchors, preferring the id the contents page quotes when a boundary carries two, and folding our split files back into the chapter they belong to. Four real books agree. |
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
-| **URL extraction** (Q2) | **Measured, one recommendation** (§6) | The hand-written pass and the two Go readability ports are level on the ten pages; the dependency is what separates them. Autumn's call, because it is a dependency standing rule, not a measurement. |
+| **URL extraction** (Q2) | **Go, hand-written** (D34) | The hand pass and the two ports were level on the ten pages, so the dependency decided it. Autumn chose the hand-written pass on 2026-12-11: `internal/ingest/url.go` with `x/net/html`, no new module. The measurement and its bias are in §6. |
 | **speed on more books** (Q5) | **Mostly answered** | 45 books, 172 KB to 3.2 MB of text, 7 to 89 ms, median 15. The largest is 79% of the 4 MiB text cap and the deadline is 30 s, so the bound is not in doubt; a book *at* the cap is still unmeasured. |
 | **md/txt** (Q6) | **Answered, and shipped** | `internal/ingest/markdown.go` landed in `d6f1a19` after this note was written: level 1 and 2 ATX headings are chapters, deeper headings stay as text, fenced code, tables, images and a leading front-matter block are dropped, links keep their text, and a text file is one chapter. |
 
@@ -544,9 +544,8 @@ Two things make that a recommendation and not a verdict:
    would close it in minutes. The other half of Q5, a deliberately *bad* book (300 files, every entry
    near a cap), is the guard's job and its tests cover the caps one at a time rather than together.
 2. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
-3. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
-   voice box and `openrouter.ai`, and a URL fetch contradicts it. `AGENTS.md` was **not** edited. The
-   sentence to accept:
+3. **Q8, the outbound-host sentence in `AGENTS.md`.** **Answered 2026-12-11:** Autumn accepted it as
+   drafted, and the URL slice applied it word for word. For the record, the sentence:
    > **Audio is never sent to a provider that is not in the config.** The only outbound hosts are the
    > voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc, plus, only
    > when she asks for it, the one URL she pasted, fetched under the SSRF bounds in `docs/API.md`.
