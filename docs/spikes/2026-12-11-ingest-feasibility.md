@@ -10,7 +10,7 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 
     cd docs/spikes/ingest && go test -v ./...
 
-36 tests, 2,659 lines of Go across nine files, no network and no fixture files: every epub is built in the
+37 tests, 2,738 lines of Go across nine files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
 ---
@@ -122,8 +122,9 @@ Two more things worth writing down:
   The rule is deliberately narrower than a heading heuristic, and narrower than the first version of it:
   the numeral must be valid roman syntax, **printed in upper case**, starting at I and counting up. A file
   with no numeral in it joins the chapter before it *only if it has no heading and no contents name of its
-  own*, because a book with no contents page but real `<h1>` headings is not degenerate and its headings
-  must keep making chapters. A lone lower-case `i` is a page number, and a page number does not start a
+  own, anchored or file-level*, because a book with no contents page but real `<h1>` headings is not
+  degenerate and its headings must keep making chapters, and a degenerate book's single entry may point at
+  an anchor inside a middle file. A lone lower-case `i` is a page number, and a page number does not start a
   chapter because it is neither upper case nor I.
 
 ### Prior art: ebook2audiobook

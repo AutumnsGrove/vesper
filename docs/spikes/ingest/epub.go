@@ -209,10 +209,13 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		var marks []numeralMark
 		if degenerate {
 			marks = numeralMarkers(segments, nextRoman)
-			// Only a file that is genuinely nameless continues the chapter before it. A book with no
-			// contents page but real <h1> headings is not degenerate, and its headings must keep making
-			// chapters: folding without this guard turned five headed files into one 200-page chapter.
-			if len(marks) == 0 && len(out.Chapters) > 0 && headingOf(doc) == "" && fileTitles[href] == "" {
+			// Only a file that is genuinely nameless continues the chapter before it, which means no
+			// heading, no file-level contents name and no anchored one either. A book with no contents
+			// page but real <h1> headings is not degenerate, and its headings must keep making chapters:
+			// folding without this guard turned five headed files into one 200-page chapter. The anchored
+			// check is the asymmetry that lost a degenerate book's single contents entry entirely.
+			if len(marks) == 0 && len(out.Chapters) > 0 && headingOf(doc) == "" &&
+				fileTitles[href] == "" && len(anchorsByFile[href]) == 0 {
 				if text := joinSegments(segments); text != "" {
 					last := &out.Chapters[len(out.Chapters)-1]
 					last.Text += "\n\n" + text

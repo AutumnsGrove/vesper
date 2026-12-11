@@ -840,3 +840,79 @@ func buildHeadedBook(t *testing.T) []byte {
 	}
 	return zipOf(t, files)
 }
+
+// A degenerate book's one contents entry may point at an anchor inside a middle file rather than at a
+// file. Folding on "no file-level name" alone loses it: the entry never fires and every file joins the
+// first chapter.
+func TestDegenerateBookKeepsItsAnchoredEntry(t *testing.T) {
+	book, err := ReadEPUB(buildAnchoredDegenerateBook(t))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.AnchorsHit != 1 {
+		t.Errorf("anchors hit = %d, want 1: the book's only contents entry", book.Stats.AnchorsHit)
+	}
+	if len(book.Chapters) < 2 {
+		t.Fatalf("got %d chapters, want at least 2: %+v", len(book.Chapters), book.Chapters)
+	}
+	found := false
+	for _, ch := range book.Chapters {
+		if ch.Title == "The Named One" {
+			found = true
+			if !strings.Contains(ch.Text, "named chapter") {
+				t.Errorf("named chapter text = %q", ch.Text)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("the contents entry's title is not a chapter: %+v", book.Chapters)
+	}
+}
+
+// buildAnchoredDegenerateBook is five heading-less spine files whose only contents entry is an anchor
+// inside the second one.
+func buildAnchoredDegenerateBook(t *testing.T) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Anchored</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:7</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="b1" href="b1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b2" href="b2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b3" href="b3.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b4" href="b4.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b5" href="b5.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="b1"/><itemref idref="b2"/><itemref idref="b3"/>
+    <itemref idref="b4"/><itemref idref="b5"/>
+  </spine>
+</package>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>
+  <navPoint><navLabel><text>The Named One</text></navLabel><content src="b2.xhtml#c2"/></navPoint>
+</navMap></ncx>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	html := func(inner string) string {
+		return `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>unnamed</title></head><body>` + inner + `</body></html>`
+	}
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/toc.ncx":          ncx,
+		"OEBPS/b1.xhtml":         html(`<p>Front matter with no name.</p>`),
+		"OEBPS/b2.xhtml":         html(`<div id="c2"><p>The named chapter begins here.</p></div>`),
+		"OEBPS/b3.xhtml":         html(`<p>A continuation.</p>`),
+		"OEBPS/b4.xhtml":         html(`<p>Another continuation.</p>`),
+		"OEBPS/b5.xhtml":         html(`<p>The last page.</p>`),
+	})
+}
