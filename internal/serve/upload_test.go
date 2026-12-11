@@ -44,10 +44,27 @@ func TestUploadRefusesAFileThatIsNotABook(t *testing.T) {
 	}
 }
 
-// A text file is a 501 with a sentence that says what to do, because that half of S2 has not landed yet.
+// A markdown file arrives as chapters, the same way an epub does.
+func TestUploadMarkdown(t *testing.T) {
+	w := newWorld(t)
+	body := []byte("# First\n\nWords.\n\n## Second\n\nMore words.")
+	rec := w.post(t, "/api/v1/documents?name=notes-on-reading.md", body, "text/markdown")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201: %s", rec.Code, rec.Body)
+	}
+	doc := decodeBody[documentJSON](t, rec)
+	if doc.Source != "md" || doc.Title != "Notes on reading" {
+		t.Errorf("doc = %q / %q", doc.Title, doc.Source)
+	}
+	if len(doc.Chapters) != 2 || doc.Chapters[1].Level != 2 {
+		t.Fatalf("chapters = %+v", doc.Chapters)
+	}
+}
+
+// A format this box does not read is a 501 with a sentence that says what to do, not a 500.
 func TestUploadRefusesFormatsThatAreNotReadYet(t *testing.T) {
 	w := newWorld(t)
-	rec := w.post(t, "/api/v1/documents?name=notes.md", []byte("# A heading\n\nWords."), "text/markdown")
+	rec := w.post(t, "/api/v1/documents?name=paper.pdf", []byte("%PDF-1.7"), "application/pdf")
 	if rec.Code != http.StatusNotImplemented {
 		t.Fatalf("status = %d, want 501: %s", rec.Code, rec.Body)
 	}

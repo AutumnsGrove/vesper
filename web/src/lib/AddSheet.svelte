@@ -93,7 +93,8 @@
       onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)}
     />
     <p class="hint">
-      An epub arrives with its chapters, so the contents list is the book's own. Up to 25 MiB.
+      An epub arrives with its chapters, so the contents list is the book's own. A markdown file's
+      headings become its chapters. Up to 25 MiB.
     </p>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}

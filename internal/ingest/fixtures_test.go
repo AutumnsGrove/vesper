@@ -161,8 +161,9 @@ func TestIngestFileSendsAnEpubToTheReader(t *testing.T) {
 	}
 }
 
-func TestIngestRefusesATextFileForNow(t *testing.T) {
-	_, err := Ingest(t.Context(), Source{Data: []byte("# A heading"), Name: "notes.md"})
+// A format this box does not read is refused as unsupported, which the API answers with a 501 and a sentence.
+func TestIngestRefusesAFormatItCannotRead(t *testing.T) {
+	_, err := Ingest(t.Context(), Source{Data: []byte("%PDF-1.7"), Name: "paper.pdf"})
 	if !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("err = %v, want ErrUnsupported", err)
 	}

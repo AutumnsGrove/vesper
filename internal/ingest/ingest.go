@@ -53,8 +53,10 @@ func fromFile(src Source) (Doc, error) {
 	switch {
 	case isEPUB(src):
 		return ReadEPUB(src.Data)
+	case isMarkdown(src):
+		return ReadMarkdown(src.Data, src.Name)
 	case isText(src):
-		return Doc{}, fmt.Errorf("%w: markdown and plain text files arrive with the next slice; paste the text for now", ErrUnsupported)
+		return ReadText(src.Data, src.Name)
 	}
 	return Doc{}, fmt.Errorf("%w: %q is not a book this box reads", ErrUnsupported, src.Name)
 }
@@ -69,10 +71,14 @@ func isEPUB(src Source) bool {
 	return len(src.Data) > 4 && string(src.Data[:4]) == "PK\x03\x04"
 }
 
+func isMarkdown(src Source) bool {
+	name := strings.ToLower(src.Name)
+	return strings.HasSuffix(name, ".md") || strings.HasSuffix(name, ".markdown")
+}
+
 func isText(src Source) bool {
 	name := strings.ToLower(src.Name)
-	return strings.HasSuffix(name, ".md") || strings.HasSuffix(name, ".markdown") ||
-		strings.HasSuffix(name, ".txt") || strings.HasSuffix(name, ".text")
+	return strings.HasSuffix(name, ".txt") || strings.HasSuffix(name, ".text")
 }
 
 // The intake's bounds. MaxUpload is what the HTTP layer accepts; MaxText is the ceiling on the *normalised*
