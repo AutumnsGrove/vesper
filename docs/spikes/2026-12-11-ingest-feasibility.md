@@ -29,7 +29,7 @@ half needs the network and its table is recorded here rather than asserted; the 
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
 | **URL extraction** (Q2) | **Measured, one recommendation** (§6) | The hand-written pass and the two Go readability ports are level on the ten pages; the dependency is what separates them. Autumn's call, because it is a dependency standing rule, not a measurement. |
 | **speed on more books** (Q5) | **Mostly answered** | 45 books, 172 KB to 3.2 MB of text, 7 to 89 ms, median 15. The largest is 79% of the 4 MiB text cap and the deadline is 30 s, so the bound is not in doubt; a book *at* the cap is still unmeasured. |
-| **md/txt** (Q6) | **Not started** | It is the cheapest of the six and the least risky; it should still be answered before S2 is green-lit. |
+| **md/txt** (Q6) | **Answered, and shipped** | `internal/ingest/markdown.go` landed in `d6f1a19` after this note was written: level 1 and 2 ATX headings are chapters, deeper headings stay as text, fenced code, tables, images and a leading front-matter block are dropped, links keep their text, and a text file is one chapter. |
 
 ---
 
@@ -539,21 +539,20 @@ Two things make that a recommendation and not a verdict:
 
 ## 7. Still unanswered, in the order to ask them
 
-1. **Q6, markdown and plain text.** Which structure becomes chapters, what is dropped. An hour.
-2. **Q5, the last 21% of the text cap.** 45 books measured, the largest 3.2 MB against a 4 MiB ceiling,
+1. **Q5, the last 21% of the text cap.** 45 books measured, the largest 3.2 MB against a 4 MiB ceiling,
    so the shape of the curve is known but its end is not: one synthetic book padded to exactly 4 MiB
    would close it in minutes. The other half of Q5, a deliberately *bad* book (300 files, every entry
    near a cap), is the guard's job and its tests cover the caps one at a time rather than together.
-3. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
-4. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
+2. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
+3. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
    voice box and `openrouter.ai`, and a URL fetch contradicts it. `AGENTS.md` was **not** edited. The
    sentence to accept:
    > **Audio is never sent to a provider that is not in the config.** The only outbound hosts are the
    > voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc, plus, only
    > when she asks for it, the one URL she pasted, fetched under the SSRF bounds in `docs/API.md`.
-5. **Q9, PDF.** One paragraph, still owed: pure-Go PDF text extraction is a font-metric and text-layout
+4. **Q9, PDF.** One paragraph, still owed: pure-Go PDF text extraction is a font-metric and text-layout
    problem, not a parsing one, and nothing in the intake needs it before S3.
-6. **Epub 2's NCX**, and **epub 3 fixed-layout** (a comic is a page of images; there is no text to
+5. **Epub 2's NCX**, and **epub 3 fixed-layout** (a comic is a page of images; there is no text to
    narrate). Both are one-paragraph decisions for S2's design.
 
 ---

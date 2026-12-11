@@ -2,7 +2,7 @@
 
 **The epub reader has moved out of here.** `epub.go`, the archive guard and the charset widening are now
 `internal/ingest`, with the fixtures the corpus taught, so this directory keeps the URL fetch and the Q2
-extractor comparison, both recorded in `../../2026-12-11-ingest-feasibility.md`.
+extractor comparison, both recorded in `../2026-12-11-ingest-feasibility.md`.
 
 This is a spike in the sense `docs/spikes/x1` is one: its own module, nothing of it imported by
 `internal/`, a note that ends in go or no-go (`../2026-12-11-ingest-feasibility.md`).
