@@ -1,0 +1,362 @@
+package ingest
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"strings"
+	"testing"
+)
+
+// bookOpts keeps the fixture builder honest: every test says which of the two shapes it wants.
+type bookOpts struct {
+	noNav  bool // the manifest has no nav item at all
+	omit   []string
+	navDoc string // override the contents document
+}
+
+// buildBook writes a three-chapter epub in memory. It is a few hundred bytes of string literals, which
+// is what docs/TESTING.md asks for: a fixture is text in the repository, not a recording.
+func buildBook(t *testing.T, chapters [][2]string, o bookOpts) []byte {
+	t.Helper()
+
+	manifest := []string{
+		`<item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/>`,
+	}
+	spine := []string{`<itemref idref="c1"/>`}
+	files := map[string]string{
+		"OEBPS/ch1.xhtml": xhtml(chapters[0][0], chapters[0][1]),
+	}
+	for i, ch := range chapters[1:] {
+		id := string(rune('c' + i + 2))
+		file := "ch" + string(rune('1'+i+1)) + ".xhtml"
+		manifest = append(manifest, `<item id="`+id+`" href="`+file+`" media-type="application/xhtml+xml"/>`)
+		spine = append(spine, `<itemref idref="`+id+`"/>`)
+		files["OEBPS/"+file] = xhtml(ch[0], ch[1])
+	}
+
+	if !o.noNav {
+		manifest = append(manifest, `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`)
+		navDoc := o.navDoc
+		if navDoc == "" {
+			navDoc = navFor(chapters)
+		}
+		files["OEBPS/nav.xhtml"] = navDoc
+	}
+
+	for _, name := range o.omit {
+		delete(files, name)
+	}
+
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>The Tide Book</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:0</dc:identifier>
+  </metadata>
+  <manifest>
+    ` + strings.Join(manifest, "\n    ") + `
+  </manifest>
+  <spine>
+    ` + strings.Join(spine, "\n    ") + `
+  </spine>
+</package>`
+
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`
+
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/ch1.xhtml":        files["OEBPS/ch1.xhtml"],
+		"OEBPS/ch2.xhtml":        files["OEBPS/ch2.xhtml"],
+		"OEBPS/ch3.xhtml":        files["OEBPS/ch3.xhtml"],
+		"OEBPS/nav.xhtml":        files["OEBPS/nav.xhtml"],
+	})
+}
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range files {
+		if body == "" {
+			continue
+		}
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatalf("create %q: %v", name, err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatalf("write %q: %v", name, err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("close zip: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func xhtml(title, body string) string {
+	return `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>` + title + `</title>
+<style>p { margin: 0 }</style></head>
+<body>
+  <h1>` + title + `</h1>
+  ` + body + `
+</body></html>`
+}
+
+func navFor(chapters [][2]string) string {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Contents</title></head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <h1>Contents</h1>
+    <ol>
+`)
+	for i, ch := range chapters {
+		b.WriteString(`      <li><a href="ch` + string(rune('1'+i)) + `.xhtml">` + ch[0] + `</a></li>
+`)
+	}
+	b.WriteString(`    </ol>
+  </nav>
+</body></html>`)
+	return b.String()
+}
+
+var threeChapters = [][2]string{
+	{"The First Tide", `<p>The water came in over the wall and did not stop.</p><p>Nobody had told the town.</p>`},
+	{"The Second Tide", `<p>It went out again at four, taking the road with it.</p>`},
+	{"The Third Tide", `<p>By then the ferry had stopped running for the winter.</p>`},
+}
+
+// Q1's test: a three-chapter book, stdlib package readers, and a real chapter list with clean text.
+func TestReadEPUBThreeChapters(t *testing.T) {
+	book, err := ReadEPUB(buildBook(t, threeChapters, bookOpts{}))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Title != "The Tide Book" || book.Author != "Example Author" {
+		t.Fatalf("metadata = %q / %q", book.Title, book.Author)
+	}
+	if len(book.Chapters) != 3 {
+		t.Fatalf("got %d chapters, want 3: %+v", len(book.Chapters), book.Chapters)
+	}
+	for i, ch := range book.Chapters {
+		if ch.Title != threeChapters[i][0] {
+			t.Errorf("chapter %d title = %q, want %q", i, ch.Title, threeChapters[i][0])
+		}
+		if strings.Contains(ch.Text, "Contents") || strings.Contains(ch.Text, "margin") {
+			t.Errorf("chapter %d text carries the contents page or the stylesheet: %q", i, ch.Text)
+		}
+		if !strings.Contains(ch.Text, strings.Fields(threeChapters[i][1])[4]) {
+			t.Errorf("chapter %d lost its body: %q", i, ch.Text)
+		}
+	}
+	if got, want := book.Chapters[0].Text, "The First Tide\n\nThe water came in over the wall and did not stop.\n\nNobody had told the town."; got != want {
+		t.Errorf("chapter 0 text =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// The spine is the fallback when a book has no nav document, which is every epub 2 book without an NCX
+// this spike reads. The heading is the next best title.
+func TestReadEPUBWithoutNavFallsBackToSpine(t *testing.T) {
+	book, err := ReadEPUB(buildBook(t, threeChapters, bookOpts{noNav: true}))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(book.Chapters) != 3 {
+		t.Fatalf("got %d chapters, want 3", len(book.Chapters))
+	}
+	if book.Chapters[1].Title != "The Second Tide" {
+		t.Errorf("title from heading = %q", book.Chapters[1].Title)
+	}
+}
+
+// A spine entry the zip does not contain is a broken book, and the answer has to name it.
+func TestReadEPUBMissingSpineFile(t *testing.T) {
+	_, err := ReadEPUB(buildBook(t, threeChapters, bookOpts{omit: []string{"OEBPS/ch2.xhtml"}}))
+	if !errors.Is(err, ErrMissingEntry) {
+		t.Fatalf("err = %v, want ErrMissingEntry", err)
+	}
+	if !strings.Contains(err.Error(), "ch2.xhtml") {
+		t.Errorf("error does not name the file: %v", err)
+	}
+}
+
+// The one measurement behind "stdlib plus the tokenizer, no epub library": XHTML carries named
+// entities, and encoding/xml refuses them. This is why the content documents go through x/net/html and
+// only the package documents go through encoding/xml.
+func TestXMLEntityIsWhyNotEncodingXML(t *testing.T) {
+	doc := `<p>The tide&nbsp;came in &mdash; and stayed.</p>`
+
+	var out struct {
+		Text string `xml:",chardata"`
+	}
+	err := xml.Unmarshal([]byte(doc), &out)
+	if err == nil {
+		t.Fatalf("encoding/xml accepted an undefined entity and produced %q", out.Text)
+	}
+	if !strings.Contains(err.Error(), "entity") {
+		t.Fatalf("unexpected failure shape: %v", err)
+	}
+
+	book, err := ReadEPUB(buildBook(t, [][2]string{
+		{"Entities", `<p>The tide&nbsp;came in &mdash; and stayed.</p>`},
+		{"Second", `<p>Another chapter so the book has two.</p>`},
+		{"Third", `<p>A third, for symmetry.</p>`},
+	}, bookOpts{}))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if got := book.Chapters[0].Text; !strings.Contains(got, "The tide came in \u2014 and stayed.") {
+		t.Errorf("tokenizer lost the entity: %q", got)
+	}
+}
+
+// An epub 2 chapter that declares latin-1 has to arrive as UTF-8, or every accented word is mojibake.
+func TestReadEPUBLatin1Chapter(t *testing.T) {
+	book, err := ReadEPUB(buildBook(t, threeChapters, bookOpts{}))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if label := declaredCharset([]byte(`<meta charset="iso-8859-1">`)); label != "iso-8859-1" {
+		t.Errorf("declaredCharset = %q", label)
+	}
+	raw := []byte("Le caf\xe9 \xe0 Paris")
+	if got := string(decodeXHTML(append([]byte(`<meta charset="iso-8859-1">`), raw...))); !strings.Contains(got, "Le café à Paris") {
+		t.Errorf("latin-1 decode = %q", got)
+	}
+	if len(book.Chapters) != 3 {
+		t.Fatalf("book changed shape: %d chapters", len(book.Chapters))
+	}
+}
+
+// The case that killed the first version of this spike: Project Gutenberg's Moby-Dick has 145 contents
+// entries across 12 spine files, so "one spine item is one chapter" gives twelve 100 KB chapters whose
+// titles are whichever chapter happened to come first. The contents anchors are the real boundaries.
+func TestNavAnchorsSplitOneSpineFile(t *testing.T) {
+	body := `<div id="pgepubid00001"><h2>CHAPTER 1. Loomings.</h2><p>Call me Ishmael.</p></div>
+<div id="pgepubid00002"><h2>CHAPTER 2. The Carpet-Bag.</h2><p>I stuffed a shirt or two into my old carpet-bag.</p></div>
+<div id="pgepubid00003"><h2>CHAPTER 3. The Spouter-Inn.</h2><p>Entering that gable-ended Spouter-Inn.</p></div>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Contents</title></head>
+<body><nav epub:type="toc" id="toc"><ol>
+  <li><a href="book.xhtml#pgepubid00001">CHAPTER 1. Loomings.</a></li>
+  <li><a href="book.xhtml#pgepubid00002">CHAPTER 2. The Carpet-Bag.</a></li>
+  <li><a href="book.xhtml#pgepubid00003">CHAPTER 3. The Spouter-Inn.</a></li>
+</ol></nav></body></html>`
+
+	book, err := ReadEPUB(buildSingleFileBook(t, body, nav))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	// Four, not three, and the first one is the finding: everything before the first contents entry
+	// becomes a chapter of its own, titled from its heading. In this fixture that is the wrapper's
+	// <h1>; in a Gutenberg book it is the publisher's header block. Whether S2 drops that as chrome or
+	// keeps it is a question for the design, not a bug in the walk.
+	if len(book.Chapters) != 4 {
+		t.Fatalf("got %d chapters, want 4 (front matter plus three): %+v", len(book.Chapters), book.Chapters)
+	}
+	if book.Chapters[0].Title != "A Book In One File" {
+		t.Errorf("front matter title = %q", book.Chapters[0].Title)
+	}
+	wantTitles := []string{"CHAPTER 1. Loomings.", "CHAPTER 2. The Carpet-Bag.", "CHAPTER 3. The Spouter-Inn."}
+	for i, want := range wantTitles {
+		if book.Chapters[i+1].Title != want {
+			t.Errorf("chapter %d title = %q, want %q", i+1, book.Chapters[i+1].Title, want)
+		}
+	}
+	if got := book.Chapters[2].Text; got != "CHAPTER 2. The Carpet-Bag.\n\nI stuffed a shirt or two into my old carpet-bag." {
+		t.Errorf("chapter 2 text = %q", got)
+	}
+	if !strings.Contains(book.Chapters[1].Text, "Ishmael") {
+		t.Error("chapter 1 lost its text")
+	}
+}
+
+// buildSingleFileBook is a whole book in one XHTML file, which is the shape that needs anchors.
+func buildSingleFileBook(t *testing.T, body, nav string) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>A Book In One File</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:1</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="book" href="book.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="book"/></spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/book.xhtml":       xhtml("A Book In One File", body),
+		"OEBPS/nav.xhtml":        nav,
+	})
+}
+
+// One chapter boundary can carry two different ids, and the contents page names the second. Project
+// Gutenberg's epubmaker writes exactly this:
+//
+//	<p><a id="link2HCH0009"></a></p><div><br/></div><h2 id="pgepubid00013">CHAPTER 9. The Sermon.</h2>
+//
+// A walker that takes the first id it meets gets link2HCH0009, never matches the contents entry, and
+// turns twelve spine files into twelve chapters. Preferring the id the contents page quotes is what
+// makes this book have 147 chapters instead of 19.
+func TestAnchorBeatsTheFirstIDAtABoundary(t *testing.T) {
+	body := `<div id="pgepubid00012"><h2>CHAPTER 8. The Pulpit.</h2><p>I had not been seated very long.</p></div>
+<p><a id="link2HCH0009"></a></p>
+<div style="height: 4em;"><br/><br/></div>
+<h2 id="pgepubid00013">CHAPTER 9. The Sermon.</h2>
+<p>Father Mapple rose, in a mild voice of unassuming authority.</p>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Contents</title></head>
+<body><nav epub:type="toc" id="toc"><ol>
+  <li><a href="book.xhtml#pgepubid00012">CHAPTER 8. The Pulpit.</a></li>
+  <li><a href="book.xhtml#pgepubid00013">CHAPTER 9. The Sermon.</a></li>
+</ol></nav></body></html>`
+
+	book, err := ReadEPUB(buildSingleFileBook(t, body, nav))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	// Front matter (the wrapper's h1) plus the two anchored chapters.
+	if len(book.Chapters) != 3 {
+		t.Fatalf("got %d chapters, want 3: %+v", len(book.Chapters), book.Chapters)
+	}
+	if got := book.Chapters[2].Title; got != "CHAPTER 9. The Sermon." {
+		t.Errorf("second anchored chapter title = %q", got)
+	}
+	if !strings.Contains(book.Chapters[2].Text, "Father Mapple rose") {
+		t.Errorf("chapter 9 text = %q", book.Chapters[2].Text)
+	}
+	if strings.Contains(book.Chapters[2].Text, "CHAPTER 8") {
+		t.Error("chapter 9 swallowed chapter 8")
+	}
+	if strings.Contains(book.Chapters[1].Text, "Father Mapple") {
+		t.Error("chapter 8 swallowed chapter 9")
+	}
+}
