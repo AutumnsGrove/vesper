@@ -190,7 +190,8 @@ else in the system would have noticed at all.
 
 ## 2. Q3: the offsets survive normalisation
 
-The construction is four lines in `chapter.go` and it is the whole answer:
+The construction is four lines in `chapter.go` (now `internal/text/assemble.go`, where it lives with
+`Normalise`) and it is the whole answer:
 
 ```go
 for each chapter:  n := Normalise(chapter.Text)     // final length, before any offset is counted
@@ -336,9 +337,9 @@ type Doc struct {
 ```
 
 - **One text string, built once.** `internal/ingest` returns chapters of raw text; the caller does the
-  one thing that makes the coordinate space: `text.Assemble` over `text.Normalise`. `Assemble` moves into
-  `internal/text` beside `Normalise`, with the construction from this spike and its four tests, so the
-  rule and the normaliser live in one package.
+  one thing that makes the coordinate space: `text.Assemble`. **`Assemble` now lives in `internal/text`
+  beside `Normalise`**, with this construction and its tests, so the rule and the normaliser are in one
+  package and the spike imports it rather than keeping a copy.
 - **Bounds are constants in one file**, `internal/ingest/bounds.go`, quoted from the intake: upload
   25 MiB, text 4 MiB normalised, deadline 30 s, URL fetch 5 MiB / 10 s / 3 redirects, zip 2,000 entries /
   32 MiB per entry / 128 MiB total. A *normalised* text over 4 MiB is a `413` with the number in it.
@@ -356,7 +357,8 @@ type Doc struct {
 | a network failure that is not ours | `502` |
 
 - **Proposed S2 pull requests, in order, each one green on its own:**
-  1. `internal/text`: move `Assemble` and its tests out of the spike. No behaviour change.
+  1. ~~`internal/text`: move `Assemble` and its tests out of the spike.~~ **Done** (`feat/text-assemble`):
+     `text.Chapter`, `text.ChapterSpan` and `text.Assemble`, with the spike importing it.
   2. `internal/ingest`: `Source`, `Doc`, the bounds, the errors, and pasted text end to end. `Ingest`
      with `Text` set only, wired to `POST /documents` behind the same `501` it answers now.
   3. epub: the guard, the package readers, the walker, the anchor-then-title split, and the fixture
