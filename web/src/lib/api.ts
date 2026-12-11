@@ -172,6 +172,9 @@ export const api = {
   // upload bound is already 25 MiB. The name rides in the query so the box knows what it was given, because
   // browsers send application/octet-stream for an epub more often than the right type.
   addFile: (file: File) => upload<Doc>(`/documents?name=${encodeURIComponent(file.name)}`, file),
+  // A link is one page, fetched by the box at the moment it is added: the title comes from the page, so there
+  // is nothing to send but the address.
+  addLink: (url: string) => call<Doc>('POST', '/documents', { url }),
   narrate: (id: string, opts: { voice?: string; model?: string; chapter?: number } = {}) =>
     call<{ job: Job; created: boolean }>('POST', `/documents/${id}/narrate`, opts),
   getJob: (id: string) => call<Job>('GET', `/jobs/${id}`),

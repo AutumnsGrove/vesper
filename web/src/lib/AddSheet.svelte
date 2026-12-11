@@ -10,6 +10,7 @@
   let tab = $state<Tab>('text');
   let title = $state('');
   let text = $state('');
+  let link = $state('');
   let file = $state<File | null>(null);
   let busy = $state(false);
   let error = $state('');
@@ -20,6 +21,19 @@
     error = '';
     try {
       const doc = await api.addText(text, title.trim());
+      await goto(resolve('/read/[id]', { id: doc.id }), { state: { listen } });
+    } catch (e) {
+      error = messageOf(e);
+      busy = false;
+    }
+  }
+
+  async function addLink(listen: boolean) {
+    if (!link.trim() || busy) return;
+    busy = true;
+    error = '';
+    try {
+      const doc = await api.addLink(link.trim());
       await goto(resolve('/read/[id]', { id: doc.id }), { state: { listen } });
     } catch (e) {
       error = messageOf(e);
@@ -83,7 +97,30 @@
       </button>
     </div>
   {:else if tab === 'link'}
-    <p class="soon">Links arrive soon. For now, paste the text of the page.</p>
+    <label for="link">Link</label>
+    <input
+      id="link"
+      type="url"
+      inputmode="url"
+      bind:value={link}
+      placeholder="https://example.com/an-article"
+      autocomplete="off"
+    />
+    <p class="hint">
+      One page at a time. The box keeps the words and drops the menus, the cookie banners and the
+      footers, and takes the title from the page itself. Up to 5 MiB.
+    </p>
+
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    <div class="actions">
+      <button class="quiet" disabled={!link.trim() || busy} onclick={() => addLink(false)}>
+        Add only
+      </button>
+      <button class="primary" disabled={!link.trim() || busy} onclick={() => addLink(true)}>
+        Add and listen
+      </button>
+    </div>
   {:else}
     <label for="file">File</label>
     <input
@@ -236,15 +273,10 @@
     resize: vertical;
   }
 
-  .hint,
-  .soon {
+  .hint {
     margin: 0;
     font-size: 0.875rem;
     color: var(--text-2);
-  }
-
-  .soon {
-    padding: 2rem 0;
   }
 
   .error {
