@@ -866,3 +866,9 @@ because text is owned and audio is a cache (D10, S5). What is missing is the scr
 affordance, which is a gap in S1's library rather than an accident. It lands with S3's library work, next to
 bookmarks and the rest of what a shelf does to a document, so the confirmation it needs is designed once, with
 the mockup, rather than improvised here.
+
+**D33 — Focus mode is per tab, not a saved look.** Settled 2026-12-11, in the build of U1. Focus dims every
+sentence but the current one and keeps the pill on the current word. It is a view, not a look: it lives in
+`sessionStorage`, so it lasts for the tab and is gone when the tab closes, and it is never a server setting. A
+saved preference would follow the reader to every device, and a phone would open dimmed because the laptop was
+left in focus. `F` toggles it, `Esc` and the visible "Leave focus" control leave it.

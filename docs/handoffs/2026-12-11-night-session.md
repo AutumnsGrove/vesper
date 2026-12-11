@@ -39,8 +39,9 @@ go or no-go for each of the parts it covers.
 
 **Wrap-up** is a one-screen `docs/handoffs/2026-12-12-morning.md`, not the full §7: the PRs in merge order, the
 status of the mini's wiring (what ran, what Autumn still has to do), what was not done, and the next three
-things to do. **Do not edit `PLAN.md` tonight**, in any of tonight's pull requests; the status update, including
-the S1 and S4 rows, waits for the next session's full §7 wrap-up, so there is no stacked doc to conflict with.
+things to do. **Do not touch `PLAN.md`'s status rows tonight**; that status update, including the S1 and S4
+rows, waits for the next session's full §7 wrap-up, so there is no stacked doc to conflict with. A new decision
+(D33 and on) is still appended in the pull request that makes it, as §2 says.
 
 **Deferred to the next session, in this order:** U2 wide reader (iPad and laptop), U3 library on a laptop
 and deleting, F2 OpenRouter parts, U4 bookmarks, U5 mini player, U6 settings and the update handshake, U7
