@@ -13,6 +13,11 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 37 tests, 2,738 lines of Go across nine files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
+**Amended later the same day, on branch `feat/a-link-she-pasted`:** §6 answers Q2, the last question the
+note left open, with a harness in `docs/spikes/ingest/cmp` and `docs/spikes/ingest/cmd/extractcmp`. That
+half needs the network and its table is recorded here rather than asserted; the offline half (`go test
+./...`, which now also runs `cmp`) is unchanged in kind.
+
 ---
 
 ## 0. The verdict
@@ -22,7 +27,7 @@ test from string literals and every URL test uses `httptest`.
 | **Epub** (Q1) | **Go**, with one new dependency | `golang.org/x/net/html` for the content documents; the package documents (container, OPF, NCX) need nothing beyond `archive/zip` and `encoding/xml`. Chapters come from the contents anchors, preferring the id the contents page quotes when a boundary carries two, and folding our split files back into the chapter they belong to. Four real books agree. |
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
-| **URL extraction** (Q2) | **Not asked tonight** | The fetch *machinery* is proven; which extractor is worth its weight is not. |
+| **URL extraction** (Q2) | **Measured, one recommendation** (§6) | The hand-written pass and the two Go readability ports are level on the ten pages; the dependency is what separates them. Autumn's call, because it is a dependency standing rule, not a measurement. |
 | **speed on more books** (Q5) | **Mostly answered** | 45 books, 172 KB to 3.2 MB of text, 7 to 89 ms, median 15. The largest is 79% of the 4 MiB text cap and the deadline is 30 s, so the bound is not in doubt; a book *at* the cap is still unmeasured. |
 | **md/txt** (Q6) | **Not started** | It is the cheapest of the six and the least risky; it should still be answered before S2 is green-lit. |
 
@@ -371,32 +376,189 @@ type Doc struct {
 
 ---
 
-## 6. Still unanswered, in the order to ask them
+## 6. Q2: which extractor, measured
 
-1. **Q2, the URL extractor comparison.** Ten real articles of different shapes, at least two candidates
-   or one against a hand-rolled `x/net/html` pass. This is the largest remaining unknown and the one with
-   the most third-party risk, because every Go readability port is a fork of a fork. Ask it before S2 is
-   green-lit, not during.
-2. **Q6, markdown and plain text.** Which structure becomes chapters, what is dropped. An hour.
-3. **Q5, the last 21% of the text cap.** 45 books measured, the largest 3.2 MB against a 4 MiB ceiling,
+The question was left open on 2026-12-11: the fetch machinery is proven, but a fetched page is not prose
+until something picks the prose out of it. Three candidates, ten real pages, one measurement:
+
+| | Candidate | What it is | Modules added |
+|---|---|---|---|
+| **A** | `cmp/hand.go` | a hand-written `x/net/html` pass: strip chrome, score the containers, prune the winner | **none** (`x/net/html` is already required by the epub reader) |
+| **B** | `github.com/ryanfowler/readability` v0.1.1 | an independent Go port of Mozilla Readability.js, tracking its 130-case test corpus | one (`x/net` only) |
+| **C** | `codeberg.org/readeck/go-readability/v2` v2.1.3 | the maintained fork of `go-shiori/go-readability` that the Readeck app ships | five, including `x/text` and `cascadia` |
+
+The harness is committed in `docs/spikes/ingest/cmp` and `docs/spikes/ingest/cmd/extractcmp`, and it is
+the measurement rather than an assertion:
+
+    cd docs/spikes/ingest && go run ./cmd/extractcmp        # ten live pages, dumps into /tmp/extractcmp
+    cd docs/spikes/ingest && go test ./cmp/                 # the offline half: shape, hostile pages, decoding
+
+### The method
+
+- **Ten pages of different shapes, not ten sites of one shape:** Wikipedia (reference, citations, nav
+  rail), MDN (docs with a sidebar), the Go blog (code), *How to Do Great Work* (a 1998 table layout with
+  no semantic markup), danluu.com (minimal personal blog), the Guardian (news behind a consent wall),
+  King Arthur Baking (a recipe in a React app), a Substack post (newsletter chrome), Aozora Bunko
+  (Shift_JIS XHTML with furigana), and Hacker News (a thread, not an article at all).
+- **Gold written off the source, not off an answer.** For each page, three passages from its own content
+  (start, middle, end) and two or three strings from its chrome (navigation, consent, newsletter, related
+  links, footer). The harness reports passages kept and chrome kept. The snippets are in `main.go` beside
+  the URL they come from.
+- **One converter for all three.** Each candidate returns a `*html.Node`, and `cmp.String` turns any node
+  into paragraphs the same way. The comparison measures extraction, not text conversion, and the output
+  is the shape `text.Normalise` keeps.
+- **Matched with paragraph breaks flattened**, because a candidate that splits a paragraph in two places
+  has still kept the words, and the product re-flattens every block through `Normalise` anyway.
+
+### What the ten pages say
+
+| page | bytes | source chars | extractor | chars | blocks | kept | chrome kept | ms |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| wikipedia | 359768 | 56077 | hand | 48676 | 412 | 3/3 | 0/3 | 15.2 |
+| | | | fowler | 50755 | 425 | 3/3 | 0/3 | 7.5 |
+| | | | readeck | 50755 | 425 | 3/3 | 0/3 | 11.3 |
+| mdn | 190423 | 8630 | hand | 3137 | 22 | 3/3 | 0/3 | 0.8 |
+| | | | fowler | 3611 | 44 | 3/3 | 0/3 | 1.5 |
+| | | | readeck | 3611 | 44 | 3/3 | 0/3 | 2.5 |
+| goblog | 42252 | 10445 | hand | 8423 | 31 | 3/3 | 0/3 | 1.4 |
+| | | | fowler | 8423 | 31 | 3/3 | 0/3 | 0.9 |
+| | | | readeck | 8423 | 31 | 3/3 | 0/3 | 1.5 |
+| pg | 79767 | 66532 | hand | 66532 | 236 | 3/3 | n/a | 7.6 |
+| | | | fowler | 66503 | 292 | 3/3 | n/a | 4.2 |
+| | | | readeck | 66532 | 236 | 3/3 | n/a | 6.8 |
+| danluu | 47459 | 41655 | hand | 40929 | 75 | 3/3 | 0/2 | 2.2 |
+| | | | fowler | 33393 | 60 | **2/3** | 0/2 | 1.5 |
+| | | | readeck | 41468 | 78 | 3/3 | 0/2 | 2.5 |
+| guardian | 333981 | 9039 | hand | 6749 | 17 | 3/3 | 0/3 | 1.2 |
+| | | | fowler | 6308 | 13 | 3/3 | 0/3 | 1.8 |
+| | | | readeck | 6308 | 13 | 3/3 | 0/3 | 1.5 |
+| kingarthur | 338393 | 12601 | hand | 3632 | 19 | 3/3 | 0/3 | 2.9 |
+| | | | fowler | 3675 | 21 | 3/3 | 0/3 | 4.2 |
+| | | | readeck | 3733 | 27 | 3/3 | 0/3 | 8.6 |
+| substack | 220372 | 8552 | hand | 6793 | 25 | 3/3 | 0/3 | 2.1 |
+| | | | fowler | 8014 | 50 | 3/3 | **1/3** | 1.4 |
+| | | | readeck | 7988 | 49 | 3/3 | 0/3 | 2.3 |
+| aozora | 618230 | 546771 | hand | 544963 | 1220 | 3/3 | 0/2 | 19.1 |
+| | | | fowler | 545728 | 1333 | 3/3 | 0/2 | 27.7 |
+| | | | readeck | 545728 | 10346 | **1/3** | 0/2 | 27.0 |
+| hn | 99662 | 28139 | hand | 24158 | 129 | 2/3 | 0/3 | 8.6 |
+| | | | fowler | 23014 | 113 | 1/3 | 0/3 | 11.0 |
+| | | | readeck | 23014 | 113 | 1/3 | 0/3 | 21.4 |
+
+| | passages kept | missed | chrome kept | ms, ten pages |
+|---|---:|---:|---:|---:|
+| hand | **29 of 30** | 1 | **0** | 61.3 |
+| fowler | 27 of 30 | 3 | 1 | 61.5 |
+| readeck | 26 of 30 | 4 | **0** | 85.3 |
+
+Ten pages is not a benchmark and this is not a ranking. What it is: no candidate failed a page, all three
+are far under the 30 s budget (the worst is 28 ms on a 546,000-character novel), and the differences are
+edge cases rather than classes of page.
+
+### The pages that differ, and why
+
+- **danluu: fowler drops 8,200 characters, 20% of the page**, and misses the end of the essay. The hand
+  pass and readeck keep it. This is the only miss that loses real prose.
+- **substack: fowler keeps the heading "Discussion about this post"** and the comment section under it. A
+  newsletter's comments are not the newsletter.
+- **aozora: readeck breaks furigana out of the sentence.** Every `<ruby>` becomes its own paragraph, so
+  the answer is 10,346 blocks where the source has 1,220 and the prose reads `私（わたくし）` / `はその人を
+  常に…` instead of in one line. The characters are all there; the sentence is cut. A Japanese book would
+  be read this way.
+- **mdn: the hand pass is the cleanest answer** (it drops "See full compatibility" and "Try it", which
+  fowler keeps), and it is also the least complete: 22 blocks against 44, because a few real headings
+  ("Attributes", "Usage notes") sit in a region it prunes.
+- **hn: nobody keeps the story title**, because on Hacker News the title is an anchor in a table cell and
+  the body is the comment table. The fix is `<title>` for the document title, not a better extractor, and
+  it is a reason for the URL slice to take a title from metadata before it takes one from prose.
+- **guardian: all three start with the image caption** ("…pictured in the 1970s. Photograph: …"). It is a
+  real part of the page, but it is not the first thing anyone wants read aloud. Worth a rule: a caption
+  before the first body paragraph is not the first paragraph.
+- **The hand pass's own leftovers**: "For more recipes like this subscribe to our newsletter" at the end
+  of the King Arthur page, a bare `[return]` at the end of danluu, and Wikipedia's "Look up in Wiktionary"
+  rail at the tail. None is a gold snippet, all are visible in the dumps, and all are cheap to tune.
+
+### The dependency, measured rather than argued
+
+| | fowler | readeck |
+|---|---|---|
+| modules added | 1 (`golang.org/x/net`, already in the product's `go.mod`) | 5 (`x/net`, `x/text`, `cascadia`, `go-shiori/dom`, `gogs/chardet`, `itlightning/dateparse`) |
+| packages in the build | 94 | 232 |
+| binary, a program that only extracts | 5.28 MB | 8.78 MB |
+| cgo | none, `CGO_ENABLED=0` builds and `go list -deps` reports no `CgoFiles` | none, same check |
+| licence | Apache-2.0, with a `NOTICE` naming Mozilla Readability | MIT (cascadia BSD-3, chardet MIT, dateparse MIT, dom MIT) |
+| release measured | v0.1.1, 2026-08-25 | v2.1.3, 2026-09-30 |
+| imported by | 0 modules | 83 modules |
+| upstream | Mozilla Readability.js, pinned at a commit, with its 130-case corpus in-tree | `go-shiori/go-readability`, itself a line-by-line port of Readability.js v0.6 |
+| the risk | young: one maintainer, no downstream users yet | five modules deep, and `x/text` alone is a bigger surface than the epub reader needed |
+
+`STANDARDS.md` §1 says a dependency has to earn its place: pure Go, maintained, and replacing something
+we would otherwise get wrong. Readability is a real algorithm and a hand pass is not the same thing, so
+the argument for a port is not "it is a parser" but "it has been wrong on 2,659 pages already and been
+fixed". The counter-argument is measured above: on the ten pages she would actually paste, the hand pass
+did not do worse, and it costs nothing.
+
+### Hostile pages
+
+`TestExtractorsSurviveHostilePages` runs all three against an empty body, a JSON document, a page with no
+prose, a single two-megabyte word, ten thousand paragraphs, table soup, unclosed tags, a comment-only
+document and a 400-deep nest. All three return. None panics, none hangs.
+
+The bound that makes the recursive hand pass safe is in `x/net/html`, not in the pass: **the parser refuses
+an open stack deeper than 512 elements** (`html: open stack of elements exceeds 512 nodes`), so no fetched
+page can hand any extractor a tree deep enough to threaten a walk. The test pins that refusal, because a
+recursive walk with a parser-side limit is only safe as long as the limit is there.
+
+### One thing the fetch has to do that the fetch spike does not
+
+King Arthur's `<meta charset="utf-8">` sits below a few long `<script>` tags, and `x/net/html`'s own
+`charset.DetermineEncoding` only reads the first 1,024 bytes. Read with only that sniffer, every page from
+that site arrives as windows-1252 mojibake, and every extractor then does its job on nonsense. `cmp.Decode`
+takes the declaration first (including an XHTML `<?xml ... encoding="Shift_JIS"?>`, which `DetermineEncoding`
+does not read at all), then trusts a body that is already valid UTF-8, then sniffs. The Aozora page is the
+test for the first case and King Arthur for the second; `TestDecodeReadsTheDeclaration` pins both.
+
+The spike's `Fetcher` returns the body and no headers. The URL slice needs the declared content type too,
+or the same resolution above, and it must not skip this step: a page that arrives as mojibake looks exactly
+like an extractor that failed.
+
+### The recommendation
+
+**The hand-written pass, for the first URL slice, with the harness kept** so that the next page that reads
+wrong can be added in a minute and the decision re-measured against the ports rather than re-argued.
+
+Two things make that a recommendation and not a verdict:
+
+- **The bias is real.** The hand pass had ten pages of feedback during the same session in which it was
+  written; neither port was tuned at all. 29 of 30 is an upper bound on what mine does with fresh pages,
+  and 27 and 26 are lower bounds on what theirs do.
+- **The dependency rule is hers, not the measurement's.** If a young module doing extraction is cheaper to
+  carry than a few hundred lines to own, fowler is the swap-in and it does not fail the ten pages.
+
+---
+
+## 7. Still unanswered, in the order to ask them
+
+1. **Q6, markdown and plain text.** Which structure becomes chapters, what is dropped. An hour.
+2. **Q5, the last 21% of the text cap.** 45 books measured, the largest 3.2 MB against a 4 MiB ceiling,
    so the shape of the curve is known but its end is not: one synthetic book padded to exactly 4 MiB
    would close it in minutes. The other half of Q5, a deliberately *bad* book (300 files, every entry
    near a cap), is the guard's job and its tests cover the caps one at a time rather than together.
-4. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
-5. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
+3. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
+4. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
    voice box and `openrouter.ai`, and a URL fetch contradicts it. `AGENTS.md` was **not** edited. The
    sentence to accept:
    > **Audio is never sent to a provider that is not in the config.** The only outbound hosts are the
    > voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc, plus, only
    > when she asks for it, the one URL she pasted, fetched under the SSRF bounds in `docs/API.md`.
-6. **Q9, PDF.** One paragraph, still owed: pure-Go PDF text extraction is a font-metric and text-layout
+5. **Q9, PDF.** One paragraph, still owed: pure-Go PDF text extraction is a font-metric and text-layout
    problem, not a parsing one, and nothing in the intake needs it before S3.
-7. **Epub 2's NCX**, and **epub 3 fixed-layout** (a comic is a page of images; there is no text to
+6. **Epub 2's NCX**, and **epub 3 fixed-layout** (a comic is a page of images; there is no text to
    narrate). Both are one-paragraph decisions for S2's design.
 
 ---
 
-## 7. What this note does not do
+## 8. What this note does not do
 
 - No product code changed: `internal/` and the root `go.mod` are untouched, and `make check` does not see
   this module.
