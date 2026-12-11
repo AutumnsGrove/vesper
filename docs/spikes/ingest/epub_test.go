@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // bookOpts keeps the fixture builder honest: every test says which of the two shapes it wants.
@@ -610,5 +611,160 @@ func TestLatin1ChapterIsWindows1252(t *testing.T) {
 		if r >= 0x80 && r <= 0x9F {
 			t.Fatalf("a C1 control character survived: %q", got)
 		}
+	}
+}
+
+// House of Leaves is a book whose converter threw the structure away: 252 spine files, a contents page
+// with one entry in it, no headings, and no ids but Calibre's page breaks. What is left is the book's own
+// habit of putting a chapter number alone in a paragraph, I to XXIII. Without this the whole novel is one
+// chapter of 1.1 MB.
+func TestDegenerateContentsSplitsOnNumerals(t *testing.T) {
+	body := `<p>Front matter about the house.</p>
+<p>I</p><p>Once there was a film.</p>
+<p>II</p><p>Zampano writes on the wall.</p>
+<p>XXXXX</p><p>The book's own mistake, and not a chapter.</p>
+<p>III</p><p>Johnny goes back to the tattoo parlour.</p>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="body.xhtml">Unnamed</a></li></ol></nav></body></html>`
+
+	book, err := ReadEPUB(buildManyFilesBook(t, body, nav))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.Numerals != 3 {
+		t.Fatalf("numerals found = %d, want 3 (XXXXX is not a numeral)", book.Stats.Numerals)
+	}
+	want := []string{"Front matter", "I", "II", "III"}
+	if len(book.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(book.Chapters), len(want), book.Chapters)
+	}
+	for i, w := range want {
+		if i == 0 {
+			continue // the front matter is numbered, not named
+		}
+		if book.Chapters[i].Title != w {
+			t.Errorf("chapter %d title = %q, want %q", i, book.Chapters[i].Title, w)
+		}
+	}
+	if !strings.Contains(book.Chapters[1].Text, "Once there was a film") {
+		t.Errorf("chapter I lost its text: %q", book.Chapters[1].Text)
+	}
+	if strings.Contains(book.Chapters[1].Text, "Zampano writes") {
+		t.Error("chapter I swallowed chapter II")
+	}
+	if !strings.Contains(book.Chapters[2].Text, "The book's own mistake") {
+		t.Errorf("XXXXX's paragraph was dropped rather than joined: %q", book.Chapters[2].Text)
+	}
+}
+
+// romanValue is the guard that keeps near-misses out. The sequence has to start at I and count up, so
+// page numbers and stray numerals never start a chapter.
+func TestRomanValue(t *testing.T) {
+	for s, want := range map[string]int{
+		"I": 1, "II": 2, "IV": 4, "IX": 9, "XIV": 14, "XXIII": 23, "XL": 40, "MCMXCIV": 1994,
+	} {
+		if got, ok := romanValue(s); !ok || got != want {
+			t.Errorf("romanValue(%q) = %d, %v; want %d, true", s, got, ok, want)
+		}
+	}
+	for _, s := range []string{"", "XXXXX", "IIII", "VV", "IC", "hello", "I I", "XVII.", "12"} {
+		if got, ok := romanValue(s); ok {
+			t.Errorf("romanValue(%q) accepted it as %d", s, got)
+		}
+	}
+	if got := numeralMarkers([]segment{{text: "I"}, {text: "page 7"}, {text: "II"}, {text: "IV"}}, 1); len(got) != 2 {
+		t.Errorf("markers = %+v, want I and II only (IV is out of order)", got)
+	}
+}
+
+// An unnamed chapter is numbered against every title in the book, because the collision that matters is
+// with a chapter further down the spine.
+func TestUnnamedChaptersAreNumberedAroundRealTitles(t *testing.T) {
+	chapters := []Chapter{
+		{Title: "", Text: "front matter"},
+		{Title: "Chapter 1", Text: "the real one"},
+		{Title: "", Text: "back matter"},
+	}
+	numberUnnamed(chapters)
+	if chapters[0].Title != "Chapter 2" {
+		t.Errorf("front matter = %q, want Chapter 2", chapters[0].Title)
+	}
+	if chapters[2].Title != "Chapter 3" {
+		t.Errorf("back matter = %q, want Chapter 3", chapters[2].Title)
+	}
+}
+
+// buildManyFilesBook is a book of many spine files with a one-entry contents page: the shape that makes
+// the numeral rule apply.
+func buildManyFilesBook(t *testing.T, body, nav string) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Degenerate</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:5</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="b1" href="b1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b2" href="b2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b3" href="b3.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b4" href="b4.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b5" href="b5.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="b1"/><itemref idref="b2"/><itemref idref="b3"/>
+    <itemref idref="b4"/><itemref idref="b5"/>
+  </spine>
+</package>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>
+  <navPoint><navLabel><text>Whole Book</text></navLabel><content src="b1.xhtml"/></navPoint>
+</navMap></ncx>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	html := func(inner string) string {
+		return `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>unnamed</title></head><body>` + inner + `</body></html>`
+	}
+	_ = nav
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/toc.ncx":          ncx,
+		"OEBPS/b1.xhtml":         html(body),
+		"OEBPS/b2.xhtml":         html(`<p>Middle of the book, no numeral.</p>`),
+		"OEBPS/b3.xhtml":         html(`<p>More of the same file.</p>`),
+		"OEBPS/b4.xhtml":         html(`<p>Still no numeral here.</p>`),
+		"OEBPS/b5.xhtml":         html(`<p>The last page.</p>`),
+	})
+}
+
+// labelFromPath is the last resort before a chapter is numbered, so it has to refuse the shapes the
+// <title> check already refuses, and it has to be rune-safe: resolve() percent-decodes hrefs, so a
+// non-ASCII stem arrives as one.
+func TestLabelFromPath(t *testing.T) {
+	for href, want := range map[string]string{
+		"OEBPS/01_Cover.xhtml":                "Cover",
+		"OEBPS/copyright.html":                "Copyright",
+		"OEBPS/titlepage.xhtml":               "Titlepage",
+		"OEBPS/éloge.xhtml":                   "Éloge",
+		"OEBPS/88_Acknowledgements.xhtml":     "Acknowledgements",
+		"text/part0000_split_013.html":        "",
+		"OEBPS/index_split_007.xhtml":         "",
+		"OEBPS/zk_book1_11ft_REFLOW3_2.xhtml": "",
+		"OEBPS/unnamed.xhtml":                 "",
+		"OEBPS/004.xhtml":                     "",
+	} {
+		if got := labelFromPath(href); got != want {
+			t.Errorf("labelFromPath(%q) = %q, want %q", href, got, want)
+		}
+	}
+	if got := labelFromPath("OEBPS/éloge.xhtml"); !utf8.ValidString(got) {
+		t.Errorf("labelFromPath produced invalid UTF-8: %q", got)
 	}
 }

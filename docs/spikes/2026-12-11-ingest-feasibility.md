@@ -23,7 +23,7 @@ test from string literals and every URL test uses `httptest`.
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
 | **URL extraction** (Q2) | **Not asked tonight** | The fetch *machinery* is proven; which extractor is worth its weight is not. |
-| **speed on more books** (Q5) | **45 books** | One real book, 1.25 MB of text, 41 ms all in. Three orders of magnitude inside the 30 s deadline, but it is one book. |
+| **speed on more books** (Q5) | **Mostly answered** | 45 books, 172 KB to 3.2 MB of text, 7 to 89 ms, median 15. The largest is 79% of the 4 MiB text cap and the deadline is 30 s, so the bound is not in doubt; a book *at* the cap is still unmeasured. |
 | **md/txt** (Q6) | **Not started** | It is the cheapest of the six and the least risky; it should still be answered before S2 is green-lit. |
 
 ---
@@ -64,13 +64,15 @@ What the corpus says, in one line each:
 
 | | |
 |---|---|
-| books read | **45 of 45**, 1,956 chapters |
+| books read | **45 of 45**, 1,979 chapters |
 | read failures | **0** |
-| spans that did not slice back exactly | **0** (1,956 chapters, every one checked) |
+| spans that did not slice back exactly | **0** (1,979 chapters, every one checked) |
 | largest text | 3,293,000 bytes, *Infinite Jest*, 79% of the 4 MiB cap, 93 ms |
-| slowest | 93 ms (*Infinite Jest*), against a 30 s deadline |
+| slowest | 89 ms (*Infinite Jest*), against a 30 s deadline |
 | median | 15 ms |
+| fewest chapters | 7 (*Before the Coffee Gets Cold*) |
 | books whose contents anchors fired | 11 |
+| books needing the numeral fallback | 1 |
 | smallest / largest book | 172 KB / 3.2 MB of text |
 | books read chapter-per-file | 33 |
 
@@ -112,10 +114,14 @@ Two more things worth writing down:
   *A World of My Own*'s nav literally says `eCopyright`, and *Kundera* numbers its chapters 1 to 29 again
   in every part, so five of the 45 books have repeated chapter titles that are the book's own doing. A
   title repeated is not by itself a bug.
-- **One book has a contents page that is simply broken.** *House of Leaves* has 252 spine files and an NCX
-  with one entry in it, so it comes out as one chapter of 1.1 MB. The extractor reports what the book says
-  (`Stats.SpineFiles` against the chapter count) rather than inventing a structure; whether S2 should fall
-  back to the spine for a book like that is a question to answer with her, not a decision to take here.
+- **One book's contents page is broken, and the structure was somewhere else.** *House of Leaves* has 252
+  spine files, an NCX with one entry in it, no headings at all and 252 files called `unnamed`. Its chapters
+  are real, though: the book puts a chapter number alone in a paragraph, `I` to `XXIII`, with the book's own
+  `XXXXX` between XVI and XVII. Reading those, and only when the contents page is degenerate like this,
+  gives **24 chapters** where there was one chapter of 1.1 MB, and `Stats.Numerals` counts 23 of them.
+  The rule is deliberately narrower than a heading heuristic: the numeral must be valid roman syntax, it
+  must start at I and count up, and a file with no numeral in it joins the chapter before it. Page numbers
+  cannot start a chapter, because they are not roman and because they do not begin at I.
 
 ### Prior art: ebook2audiobook
 
@@ -146,6 +152,11 @@ What is deliberately not taken:
   "ACCLAIM FOR HARUKl MURAKAMI' S". A heading-shaped first line in an epub is usually front-matter
   furniture, not a chapter name, so the rule was reverted rather than kept "because a big project has it".
   It is the right rule for OCR, where there is nothing else; there is something else here.
+
+  The book that did need structure out of its own text got a **narrower** rule than theirs: *House of
+  Leaves* is only readable because a paragraph that is validly a roman numeral, starting at I and counting
+  up, is a chapter, and the `XXXXX` the book itself prints is refused by the roman round trip. Their
+  heuristic would have taken "PENGUIN BOOKS" as a chapter name; this one cannot.
 - **Synthesis by sentence with no map back to the text.** That design cannot draw a highlight over the
   word being spoken, which is the whole product (PLAN.md). Vesper's segments are content-addressed and
   carry per-word timings; theirs are one file per sentence with a sentence-level VTT, which is a different
@@ -359,8 +370,10 @@ type Doc struct {
    the most third-party risk, because every Go readability port is a fork of a fork. Ask it before S2 is
    green-lit, not during.
 2. **Q6, markdown and plain text.** Which structure becomes chapters, what is dropped. An hour.
-3. **Q5, speed on more books.** One book measured at 43 ms, which is not a distribution. A second
-   oversized case: a Gutenberg book at the 4 MiB text cap, and one *bad* book, an epub with 300 files.
+3. **Q5, the last 21% of the text cap.** 45 books measured, the largest 3.2 MB against a 4 MiB ceiling,
+   so the shape of the curve is known but its end is not: one synthetic book padded to exactly 4 MiB
+   would close it in minutes. The other half of Q5, a deliberately *bad* book (300 files, every entry
+   near a cap), is the guard's job and its tests cover the caps one at a time rather than together.
 4. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
 5. **Q8, the outbound-host sentence in `AGENTS.md`.** It currently says the only outbound hosts are the
    voice box and `openrouter.ai`, and a URL fetch contradicts it. `AGENTS.md` was **not** edited. The
