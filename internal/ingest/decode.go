@@ -147,8 +147,11 @@ func declaredPageCharset(head []byte) string {
 				return v
 			}
 			if v := attrValue(tag, "content"); v != "" {
-				if k := strings.Index(strings.ToLower(v), "charset="); k >= 0 {
-					return trimLabel(v[k+len("charset="):])
+				if k := strings.Index(asciiLower(v), "charset="); k >= 0 {
+					// An empty label is a malformed meta, not a declaration: keep looking rather than stop.
+					if label := trimLabel(v[k+len("charset="):]); label != "" {
+						return label
+					}
 				}
 			}
 			i = end
@@ -256,9 +259,10 @@ func attrValue(tag, name string) string {
 }
 
 // asciiLower lowercases A-Z and nothing else, so the result has the same length and the same byte offsets as
-// its input. strings.ToLower does not: a Kelvin sign is three bytes and lowercases to one, and an İ is two and
-// lowercases to three. Every scanner above finds a tag in the lowered copy and then slices the original with
-// those offsets, so a page whose bytes are not ASCII was a panic, or a scan reading the wrong place.
+// its input. strings.ToLower does not: a Kelvin sign is three bytes and lowercases to one, and Ⱥ is two and
+// lowercases to three, so a copy can be shorter or longer than its input. Every scanner above finds a tag in the
+// lowered copy and then slices the original with those offsets, so a page whose bytes are not ASCII was a panic,
+// or a scan reading the wrong place.
 func asciiLower(s string) string {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 'A' && s[i] <= 'Z' {
