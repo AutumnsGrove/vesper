@@ -38,8 +38,9 @@ type Stats struct {
 	FromNav     int
 	FromHeading int
 	FromTitle   int
+	FromFile    int
 	Fallback    int
-	Continued   int // files folded into the chapter before them
+	Continued   int // front matter and split files folded into the chapter they belong to
 }
 
 // Q1, part one: the container is XML the standard library reads without complaint.
@@ -229,11 +230,16 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		var group []segment
 		groupTitle := ""
 		titleFromNav := false
-		flush := func() {
+		anchored := false
+		used := map[string]bool{}
+		for _, ch := range out.Chapters {
+			used[ch.Title] = true
+		}
+		flush := func() int {
 			text := joinSegments(group)
 			group = group[:0]
 			if text == "" {
-				return
+				return -1
 			}
 			title := groupTitle
 			fromNav := titleFromNav
@@ -257,7 +263,15 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				}
 			}
 			if title == "" {
-				title = fmt.Sprintf("Chapter %d", len(out.Chapters)+1)
+				// The file's own name is the last thing that knows what a front-matter file is:
+				// 01_Cover.xhtml, copyright.html, titlepage.xhtml. It is a fallback, not a preference.
+				if t := labelFromPath(href); t != "" {
+					title = t
+					out.Stats.FromFile++
+				}
+			}
+			if title == "" {
+				title = nextFreeNumber(out.Chapters, used)
 				out.Stats.Fallback++
 			}
 			if fromNav {
@@ -265,13 +279,25 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 			}
 			groupTitle = ""
 			titleFromNav = false
+			used[title] = true
 			out.Chapters = append(out.Chapters, Chapter{Title: title, Text: text})
+			return len(out.Chapters) - 1
 		}
 		for _, s := range segments {
 			if title, ok := titleByID[s.id]; ok && s.id != "" {
-				flush()
+				idx := flush()
+				// The text before a file's first anchor is the title page, and it is often headed with
+				// the same words as the chapter that follows. Standing alone it becomes a second chapter
+				// called "Chapter 1", which reads as a bug in the contents list. Fold it in.
+				if !anchored && idx >= 0 && out.Chapters[idx].Title == title {
+					lead := out.Chapters[idx].Text
+					out.Chapters = out.Chapters[:idx]
+					group = append(group, segment{text: lead})
+					out.Stats.Continued++
+				}
 				groupTitle = title
 				titleFromNav = true
+				anchored = true
 				out.Stats.AnchorsHit++
 			}
 			group = append(group, s)
@@ -636,4 +662,47 @@ func readNCX(g *Guard, ncxPath string) []navEntry {
 	}
 	visit(doc.NavMap.Points)
 	return entries
+}
+
+// labelFromPath is the file name with its directory, extension, leading ordering digits and separators
+// removed: "OEBPS/01_Cover.xhtml" is "Cover", "text/copyright.html" is "copyright". It returns "" when
+// what is left is not a word, which is most Calibre output ("part0000_split_013").
+func labelFromPath(href string) string {
+	base := path.Base(href)
+	if i := strings.LastIndexByte(base, '.'); i > 0 {
+		base = base[:i]
+	}
+	base = strings.TrimLeft(base, "0123456789-_ .")
+	if !strings.ContainsAny(base, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+		return ""
+	}
+	fields := strings.FieldsFunc(base, func(r rune) bool {
+		return r == '_' || r == '-' || r == '.' || r == ' '
+	})
+	if len(fields) == 0 {
+		return ""
+	}
+	// A stem that is only digits and one noise word is not a name.
+	words := 0
+	for _, f := range fields {
+		if strings.Trim(f, "0123456789") != "" {
+			words++
+		}
+	}
+	if words == 0 || len(base) > 60 {
+		return ""
+	}
+	out := strings.Join(fields, " ")
+	return strings.ToUpper(out[:1]) + out[1:]
+}
+
+// nextFreeNumber names a chapter "Chapter N" without taking a number a real chapter has, which is what
+// gave four books a second chapter called "Chapter 1".
+func nextFreeNumber(chapters []Chapter, used map[string]bool) string {
+	for n := len(chapters) + 1; ; n++ {
+		candidate := fmt.Sprintf("Chapter %d", n)
+		if !used[candidate] {
+			return candidate
+		}
+	}
 }

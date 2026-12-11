@@ -113,6 +113,12 @@ func blocked(addr netip.Addr) bool {
 	if !addr.IsValid() {
 		return true
 	}
+	// A zone is a local interface name, as in ::1%lo or fe80::1%en0. Prefix.Contains answers false for
+	// every zoned address, so a zone would slip past all of blockList and reach loopback or a link-local
+	// peer. Nothing she pastes has a zone in it, so it is refused rather than stripped.
+	if addr.Zone() != "" {
+		return true
+	}
 	for _, p := range blockList {
 		if p.Contains(addr) {
 			return true

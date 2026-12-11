@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -36,6 +37,12 @@ func TestBlockedAddresses(t *testing.T) {
 		{"::", true},
 		{"::ffff:127.0.0.1", true},  // v4-mapped loopback
 		{"fd7a:115c:a1e0::1", true}, // unique local, which is what a tailnet name resolves to
+		// A zone is a local interface name. Prefix.Contains answers false for every zoned address, so
+		// without an explicit refusal these reach loopback and link-local peers.
+		{"::1%lo", true},
+		{"fe80::1%lo", true},
+		{"fe80::1%en0", true},
+		{"2001:db8::1%en0", true},
 		{"fe80::1", true},
 		{"8.8.8.8", false},
 		{"1.1.1.1", false},
@@ -62,6 +69,17 @@ func TestFetchRefusesLoopback(t *testing.T) {
 	_, err := NewFetcher().Fetch(context.Background(), srv.URL)
 	if !errors.Is(err, ErrBlockedAddress) {
 		t.Fatalf("err = %v, want ErrBlockedAddress", err)
+	}
+
+	// The same server, reached through a zoned loopback literal. This is the shape that walked past the
+	// first version of the check and returned a loopback server's body.
+	_, port, splitErr := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	if splitErr != nil {
+		t.Fatal(splitErr)
+	}
+	zoned := "http://[::1%25lo]:" + port + "/"
+	if _, err := NewFetcher().Fetch(context.Background(), zoned); !errors.Is(err, ErrBlockedAddress) {
+		t.Fatalf("%s: err = %v, want ErrBlockedAddress", zoned, err)
 	}
 }
 

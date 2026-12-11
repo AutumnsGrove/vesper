@@ -527,3 +527,88 @@ func buildTwoPartBook(t *testing.T, nav, body1, body2 string) []byte {
 		"OEBPS/part2.xhtml":      `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>part0000_split_002</title></head><body>` + body2 + `</body></html>`,
 	})
 }
+
+// The title page before a file's first anchor is often headed with the chapter's own words. Standing
+// alone it becomes a second chapter called "Chapter 1", which reads as a contents-list bug: four of the
+// forty-five books this was tried on did exactly that.
+func TestFrontMatterWithTheChapterTitleFolds(t *testing.T) {
+	body := `<h1>CHAPTER ONE</h1>
+<div id="ch1"><h2>CHAPTER ONE</h2><p>The chapter itself.</p></div>
+<div id="ch2"><h2>CHAPTER TWO</h2><p>The next one.</p></div>`
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol>
+  <li><a href="body.xhtml#ch1">CHAPTER ONE</a></li>
+  <li><a href="body.xhtml#ch2">CHAPTER TWO</a></li>
+</ol></nav></body></html>`
+
+	book, err := ReadEPUB(buildBodyOnlyBook(t, body, nav))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(book.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(book.Chapters), book.Chapters)
+	}
+	if book.Chapters[0].Title != "CHAPTER ONE" || book.Chapters[1].Title != "CHAPTER TWO" {
+		t.Errorf("titles = %q, %q", book.Chapters[0].Title, book.Chapters[1].Title)
+	}
+	if !strings.Contains(book.Chapters[0].Text, "The chapter itself") {
+		t.Errorf("chapter one lost its text: %q", book.Chapters[0].Text)
+	}
+}
+
+// buildBodyOnlyBook puts the body in without a wrapper heading, so the leading text is what the test says.
+func buildBodyOnlyBook(t *testing.T, body, nav string) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>A Book</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:4</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="body" href="body.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="body"/></spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	return zipOf(t, map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/nav.xhtml":        nav,
+		"OEBPS/body.xhtml":       `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>A Book</title></head><body>` + body + `</body></html>`,
+	})
+}
+
+// A book that says it is iso-8859-1 is really windows-1252, which is how every browser has read the
+// label: 0x93 and 0x94 are curly quotes, 0x96 is an en dash, 0x92 an apostrophe. Decoding it as strict
+// latin-1 turns those into C1 control characters, and they would travel on to the reading pane and the
+// voice chain as invisible junk.
+func TestLatin1ChapterIsWindows1252(t *testing.T) {
+	// Raw bytes, not escapes: this is what the file on disk holds.
+	body := "<meta charset=\"iso-8859-1\"><p>He said \x93hello\x94 \x96 it\x92s fine, caf\xe9.</p>"
+	nav := `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="body.xhtml">Only</a></li></ol></nav></body></html>`
+
+	book, err := ReadEPUB(buildBodyOnlyBook(t, body, nav))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	got := book.Chapters[0].Text
+	want := "He said \u201chello\u201d \u2013 it\u2019s fine, caf\u00e9."
+	if got != want {
+		t.Fatalf("text = %q, want %q", got, want)
+	}
+	for _, r := range got {
+		if r >= 0x80 && r <= 0x9F {
+			t.Fatalf("a C1 control character survived: %q", got)
+		}
+	}
+}

@@ -10,7 +10,7 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 
     cd docs/spikes/ingest && go test -v ./...
 
-28 tests, 2,100 lines of Go across six files, no network and no fixture files: every epub is built in the
+30 tests, 2,275 lines of Go across six files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
 ---
@@ -23,7 +23,7 @@ test from string literals and every URL test uses `httptest`.
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
 | **URL extraction** (Q2) | **Not asked tonight** | The fetch *machinery* is proven; which extractor is worth its weight is not. |
-| **speed on more books** (Q5) | **Measured once** | One real book, 1.25 MB of text, 41 ms all in. Three orders of magnitude inside the 30 s deadline, but it is one book. |
+| **speed on more books** (Q5) | **45 books** | One real book, 1.25 MB of text, 41 ms all in. Three orders of magnitude inside the 30 s deadline, but it is one book. |
 | **md/txt** (Q6) | **Not started** | It is the cheapest of the six and the least risky; it should still be answered before S2 is green-lit. |
 
 ---
@@ -53,29 +53,33 @@ XHTML is not XML. It carries named entities, and `encoding/xml` refuses them:
 So the content documents need a tokenizer and `x/net/html` is the standard library's in all but address.
 The package documents stay on `encoding/xml`, which is exactly what they are for.
 
-### Four real books, and the four things they taught
+### Forty-five real books
 
-*Moby-Dick* was the first live check. Three more came from Autumn's own library (a trade paperback, a
-memoir and a self-published book), which is where the structure stopped being one book's opinion. All four
-are **live checks, not committed**: the committed fixtures are hand-built epubs of a few hundred bytes.
+*Moby-Dick* was the first live check, three more came from Autumn's Downloads, and then her whole library:
+**45 epubs**, 0.2 to 18.3 MB, trade paperbacks, translated fiction, self-published ADHD books, Project
+Gutenberg, Calibre exports and iCloud purchases. All are **live checks, not committed**; the committed
+fixtures are hand-built epubs of a few hundred bytes.
 
-| Book | zip | spine | text | chapters | read + offsets | spans slice |
-|---|---|---|---|---|---|---|
-| A System for Writing (Doto) | 5.0 MB | 22 | 250,752 B | **23** | 11 ms | 23/23 |
-| A World of My Own (Knox-Johnston) | 8.5 MB | 23 | 528,526 B | **30** | 15 ms | 30/30 |
-| Anxious People (Backman) | 2.8 MB | 85 | 551,448 B | **80** | 19 ms | 80/80 |
-| Moby-Dick (Gutenberg) | 0.7 MB | 13 | 1,252,214 B | **147** | 36 ms | 147/147 |
+What the corpus says, in one line each:
 
-Every span on every book slices back to exactly its normalised chapter, which is the one claim Q3 has to
-make. The largest text is a third of the 4 MiB cap and the largest upload is a third of the 25 MiB cap.
-The slowest book is 36 ms against a 30 s deadline.
+| | |
+|---|---|
+| books read | **45 of 45**, 1,956 chapters |
+| read failures | **0** |
+| spans that did not slice back exactly | **0** (1,956 chapters, every one checked) |
+| largest text | 3,293,000 bytes, *Infinite Jest*, 79% of the 4 MiB cap, 93 ms |
+| slowest | 93 ms (*Infinite Jest*), against a 30 s deadline |
+| median | 15 ms |
+| books whose contents anchors fired | 11 |
+| smallest / largest book | 172 KB / 3.2 MB of text |
+| books read chapter-per-file | 33 |
 
-The four things the books changed, each now pinned by a test:
+Four of the 45 needed a rule the first four books had not taught, and each rule is now a test:
 
-**1. The NCX is not optional.** All four books carry one, and *A System for Writing* has no nav document at
-all. Reading only the epub 3 nav left it with 21 chapters called "Chapter 1" to "Chapter 21", its contents
-page unread. Reading the NCX gave its 13 real entries, 9 of which fired (`TestNCXSuppliesChapters`,
-`TestNavWinsOverNCX`). An epub 2 book is not a rare bird; it was one book in four.
+**1. The NCX is not optional.** Every book carries one, and some have no nav document at all. Reading only
+the epub 3 nav left *A System for Writing* with 21 chapters called "Chapter 1" to "Chapter 21" and its
+contents page unread. Reading the NCX gave its 13 real entries (`TestNCXSuppliesChapters`,
+`TestNavWinsOverNCX`).
 
 **2. One chapter boundary carries two ids, and the contents page names the second.** Gutenberg's epubmaker
 writes:
@@ -86,33 +90,66 @@ writes:
 <h2 id="pgepubid00013">CHAPTER 9. The Sermon.</h2>
 ```
 
-The contents page points at `pgepubid00013`. A walker that keeps the first id on the boundary keeps
-`link2HCH0009`, which no contents entry names, and the match silently finds nothing: *Moby-Dick* came out
-as 19 chapters instead of 147, with blocks of ten stuck together. All 145 anchors *are* in the body; they
-are just not the first id at their boundary. Preferring the id the contents page quotes
-(`TestAnchorBeatsTheFirstIDAtABoundary`) fixed it, and that one rule is all it took.
+A walker that keeps the first id on the boundary keeps `link2HCH0009`, which no contents entry names, and
+the match silently finds nothing: *Moby-Dick* came out as 19 chapters instead of 147, with blocks of ten
+stuck together. All 145 anchors *are* in the body. Preferring the id the contents page quotes
+(`TestAnchorBeatsTheFirstIDAtABoundary`) is all it took.
 
 **3. A file the contents page never names, with no heading, is a split of the chapter before it.** Calibre
-cuts books into `text/part0000_split_013.html`, gives every piece the same garbage `<title>`, and gives
-the pieces no headings. Giving each one a chapter turned a 13-chapter book into 30 chapters called
-"Chapter 1" to "Chapter 30". Folding such a file into the chapter before it (`TestSplitFilesContinue
-TheChapterBefore`) gave 23 chapters, 7 of them folds.
+cuts books into `text/part0000_split_013.html`, gives every piece the same garbage `<title>`, and gives the
+pieces no headings. Giving each one a chapter turned a 13-chapter book into 30 (`TestSplitFilesContinue
+TheChapterBefore`).
 
-**4. The publisher's `<title>` is often the only name a front-matter file has.** *Anxious People* names
-its files "Cover", "Title Page", "Dedication" in `<title>` and nowhere else. Using it as the last resort
-before "Chapter N" is right most of the time, so it is used with three refusals: the book's own title, a
-filename with an underscore or a slash in it, and anything containing `.htm`, which is what Calibre leaves
-behind. `sensibleTitle` is that rule.
+**4. A title page headed with the chapter's own words must not become a chapter of its own.** Four books
+had a second chapter called "Chapter 1": the leading group's heading and the first contents entry agreed.
+Folding the leading group into the chapter it introduces fixed all four (`TestFrontMatterWithTheChapter
+TitleFolds`), and where a chapter has no name at all the file's own name is the last resort before
+numbering (`01_Cover.xhtml` is "Cover"), with numbering skipping numbers a real chapter already has.
 
 Two more things worth writing down:
 
 - **A contents page can be wrong in the source**, and the reader should repeat it rather than fix it.
-  *A World of My Own*'s nav literally says `eCopyright` for the copyright page. The extractor reproduces
-  it, which is correct: fixing another publisher's typo silently is how a reader stops trusting the app.
-- **A trade book is normally one file per chapter.** *Anxious People* has 81 contents entries, none of them
-  with an anchor, across 85 spine files, and 80 chapters is the right answer. So "chapters == spine items"
-  is not the smell it looks like; what matters is whether the *anchors* matched when the contents page had
-  any. That is what `Stats` records.
+  *A World of My Own*'s nav literally says `eCopyright`, and *Kundera* numbers its chapters 1 to 29 again
+  in every part, so five of the 45 books have repeated chapter titles that are the book's own doing. A
+  title repeated is not by itself a bug.
+- **One book has a contents page that is simply broken.** *House of Leaves* has 252 spine files and an NCX
+  with one entry in it, so it comes out as one chapter of 1.1 MB. The extractor reports what the book says
+  (`Stats.SpineFiles` against the chapter count) rather than inventing a structure; whether S2 should fall
+  back to the spine for a book like that is a question to answer with her, not a decision to take here.
+
+### Prior art: ebook2audiobook
+
+[DrewThomasson/ebook2audiobook](https://github.com/DrewThomasson/ebook2audiobook) is the popular project
+with the closest pipeline, so it was read before designing `internal/ingest`. It converts **everything**
+through Calibre's `ebook-convert` into one predictable epub shape (`--epub-version=3`,
+`--page-breaks-before=h1,h2,h3,h4,h5`, `--chapter-mark=pagebreak`, `--flow-size=0`), reads that with
+`ebooklib`, cleans the HTML with BeautifulSoup, takes chapters from the TOC with heuristics behind it, and
+splits sentences with a regex or Stanza before synthesising one audio file per sentence.
+
+What is worth taking:
+
+- **The one-shape idea.** Their parser is small because Calibre has already flattened 20 input formats
+  into one. Vesper cannot shell out to Calibre (one Go binary, no runtime dependencies, and Calibre is a
+  Python application under GPL-3), so the equivalent is to make *our* epub reader good and let epub be the
+  destination format, which is what this spike measured: 45 of 45 books, no failures.
+- **Their heading heuristic**, for text that has no markup left: all caps up to eight words, title case up
+  to five, only the first line of a block. That is a measured rule from a project that sees far more
+  badly-formed books than we do, and it is worth having on the shelf for OCR'd input.
+- **Their honesty about chapter quality**: their README recommends epub or mobi because "automatic chapter
+  detection" is unreliable elsewhere, which matches exactly what the corpus above shows.
+
+What is deliberately not taken:
+
+- **Their heading heuristic, applied to epubs.** It was implemented here and measured: on the 45 books it
+  changed 12 first chapter titles and improved none of them. `East of Eden`'s front matter became
+  "PENGUIN BOOKS", *A Tale of Two Cities* lost its real title for "Table of Contents", and one book gained
+  "ACCLAIM FOR HARUKl MURAKAMI' S". A heading-shaped first line in an epub is usually front-matter
+  furniture, not a chapter name, so the rule was reverted rather than kept "because a big project has it".
+  It is the right rule for OCR, where there is nothing else; there is something else here.
+- **Synthesis by sentence with no map back to the text.** That design cannot draw a highlight over the
+  word being spoken, which is the whole product (PLAN.md). Vesper's segments are content-addressed and
+  carry per-word timings; theirs are one file per sentence with a sentence-level VTT, which is a different
+  product with a different ceiling.
 
 ### Stats, so S2 notices a book being read wrongly
 
@@ -128,7 +165,10 @@ else in the system would have noticed at all.
 - `&nbsp;`, `&mdash;` and friends decode through the tokenizer; `strings.Fields` then collapses the
   non-breaking space, so the text has no doubled spaces.
 - An epub 2 chapter that declares `iso-8859-1` is widened to UTF-8 before the tokenizer sees it
-  (`charset.go`). The table is 32 characters and a hand-rolled loop, because `x/text` is a second module
+  (`charset.go`). Strict latin-1 would be wrong: the label means **windows-1252** under the WHATWG encoding
+  standard, which is how every browser reads it, so 0x80 to 0x9F become curly quotes and dashes rather than
+  C1 control characters. `TestLatin1ChapterIsWindows1252` puts those bytes through `ReadEPUB` and asserts the
+  controls are gone. The table is 32 characters and a hand-rolled loop, because `x/text` is a second module
   for one page of code.
 
 ---
@@ -213,6 +253,11 @@ the policy check and private to the connect cannot get through.
 `::ffff:127.0.0.1` is unmapped to `127.0.0.1` first, and the test table includes both, plus `100.63.` and
 `100.128.` as the neighbours that must stay allowed.
 
+**A zone is refused outright.** `netip.Prefix.Contains` answers false for any address carrying one, so
+`::1%lo` and `fe80::1%lo` would slip past every prefix in that table: the first version of this check let
+`http://[::1%25lo]:PORT/` read a loopback server. Nothing she pastes has a zone in it, so it is refused
+rather than stripped (`TestFetchRefusesLoopback` runs that exact URL).
+
 | Bound | Value | Test |
 |---|---|---|
 | scheme | `http`, `https` only | `TestRefusedRequests` |
@@ -221,6 +266,7 @@ the policy check and private to the connect cannot get through.
 | deadline | 10 s, on the context and the client | `TestDeadline` |
 | redirects | 3, then `ErrTooManyRedirects` | `TestRedirectCap` |
 | every hop | dials again, and therefore checks again | `TestDialCheckedPerHop` |
+| a zoned literal | refused: `::1%lo`, `fe80::1%lo` | `TestBlockedAddresses`, `TestFetchRefusesLoopback` |
 
 Two things the tests taught that the design note has to keep:
 

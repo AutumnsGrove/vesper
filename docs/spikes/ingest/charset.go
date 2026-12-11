@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"unicode/utf8"
 )
 
 // charset keeps the spike to one new dependency.
@@ -31,24 +30,24 @@ func charsetReader(label string, input io.Reader) (io.Reader, error) {
 		if err != nil {
 			return nil, err
 		}
-		return bytes.NewReader(toUTF8(body, lower == "iso-8859-1" || lower == "iso8859-1" || lower == "latin1")), nil
+		return bytes.NewReader(toUTF8(body)), nil
 	}
 	return nil, fmt.Errorf("charset %q is not supported", label)
 }
 
-// toUTF8 widens single-byte text. latin1 maps byte to rune directly; windows-1252 uses the table above
-// for 0x80 to 0x9F and is identical elsewhere.
-func toUTF8(b []byte, latin1 bool) []byte {
-	if utf8.Valid(b) && !latin1 {
-		return b
-	}
+// toUTF8 widens single-byte text as windows-1252, including the bytes a document labelled "iso-8859-1"
+// carries. That is not an approximation: the WHATWG encoding standard says the iso-8859-1 label means
+// windows-1252, and every browser has decoded it that way for years. Strict latin-1 would turn the curly
+// quotes and dashes a real book uses (0x80 to 0x9F) into C1 control characters, which would then reach
+// the reading pane and the voice chain as invisible junk.
+func toUTF8(b []byte) []byte {
 	var out bytes.Buffer
 	out.Grow(len(b))
 	for _, c := range b {
 		switch {
 		case c < 0x80:
 			out.WriteByte(c)
-		case !latin1 && c < 0xA0:
+		case c < 0xA0:
 			out.WriteRune(cp1252High[c-0x80])
 		default:
 			out.WriteRune(rune(c))
@@ -83,10 +82,8 @@ func decodeXHTML(body []byte) []byte {
 	switch label := declaredCharset(body); label {
 	case "", "utf-8", "utf8":
 		return body
-	case "iso-8859-1", "iso8859-1", "latin1":
-		return toUTF8(body, true)
-	case "windows-1252", "cp1252":
-		return toUTF8(body, false)
+	case "iso-8859-1", "iso8859-1", "latin1", "windows-1252", "cp1252":
+		return toUTF8(body)
 	default:
 		return body
 	}
