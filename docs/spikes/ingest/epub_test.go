@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -767,4 +768,75 @@ func TestLabelFromPath(t *testing.T) {
 	if got := labelFromPath("OEBPS/éloge.xhtml"); !utf8.ValidString(got) {
 		t.Errorf("labelFromPath produced invalid UTF-8: %q", got)
 	}
+}
+
+// A book with no contents page at all is not degenerate: its headings are the structure, and they have to
+// keep making chapters. Five headed files with no nav must stay five chapters, not become one.
+func TestNoContentsButHeadingsKeepsChapters(t *testing.T) {
+	book, err := ReadEPUB(buildHeadedBook(t))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.Numerals != 0 {
+		t.Errorf("numerals = %d, want 0", book.Stats.Numerals)
+	}
+	if len(book.Chapters) < 5 {
+		t.Fatalf("got %d chapters, want at least 5 (one per file): %+v", len(book.Chapters), book.Chapters)
+	}
+	if book.Chapters[0].Title != "Chapter 1" {
+		t.Errorf("first title = %q", book.Chapters[0].Title)
+	}
+}
+
+// A lone lower-case roman numeral is a page number, not a chapter number.
+func TestLowercaseRomanDoesNotStartAChapter(t *testing.T) {
+	if _, ok := romanValue("i"); ok {
+		t.Error("romanValue accepted a lower-case numeral")
+	}
+	body := `<p>Front matter.</p><p>i</p><p>A page number.</p><p>I</p><p>The real chapter.</p>`
+	book, err := ReadEPUB(buildManyFilesBook(t, body, "one entry"))
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if book.Stats.Numerals != 1 {
+		t.Errorf("numerals = %d, want 1 (only the upper-case I)", book.Stats.Numerals)
+	}
+}
+
+// buildHeadedBook is five spine files, each with its own <h1>, and no contents page at all.
+func buildHeadedBook(t *testing.T) []byte {
+	t.Helper()
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Headed</dc:title>
+    <dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:6</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="b1" href="b1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b2" href="b2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b3" href="b3.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b4" href="b4.xhtml" media-type="application/xhtml+xml"/>
+    <item id="b5" href="b5.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="b1"/><itemref idref="b2"/><itemref idref="b3"/>
+    <itemref idref="b4"/><itemref idref="b5"/>
+  </spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	files := map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+	}
+	for i := 1; i <= 5; i++ {
+		inner := fmt.Sprintf(`<h1>Chapter %d</h1><p>Text of chapter %d.</p>`, i, i)
+		files[fmt.Sprintf("OEBPS/b%d.xhtml", i)] = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>unnamed</title></head><body>` + inner + `</body></html>`
+	}
+	return zipOf(t, files)
 }

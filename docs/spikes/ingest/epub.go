@@ -157,7 +157,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 	// A contents page with one entry for a book of many files is not a contents page. House of Leaves is
 	// 252 spine files and a single NCX entry, so the only structure left in it is a chapter number alone
 	// in a paragraph. That is the one case where the walk reads structure out of the text itself.
-	degenerate := len(navEntries) <= 1 && len(opf.Spine.Items) > 3
+	degenerate := len(navEntries) == 1 && len(opf.Spine.Items) > 3
 	nextRoman := 1 // the numeral run has to start at I and count up, or it is page numbers
 
 	byID := make(map[string]string, len(opf.Manifest.Items))
@@ -209,7 +209,10 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		var marks []numeralMark
 		if degenerate {
 			marks = numeralMarkers(segments, nextRoman)
-			if len(marks) == 0 && len(out.Chapters) > 0 {
+			// Only a file that is genuinely nameless continues the chapter before it. A book with no
+			// contents page but real <h1> headings is not degenerate, and its headings must keep making
+			// chapters: folding without this guard turned five headed files into one 200-page chapter.
+			if len(marks) == 0 && len(out.Chapters) > 0 && headingOf(doc) == "" && fileTitles[href] == "" {
 				if text := joinSegments(segments); text != "" {
 					last := &out.Chapters[len(out.Chapters)-1]
 					last.Text += "\n\n" + text
@@ -773,8 +776,10 @@ func numberUnnamed(chapters []Chapter) {
 // roman syntax, which is what keeps House of Leaves' own "XXXXX" (between XVI and XVII, in the book and
 // in the epub) from becoming a chapter.
 func romanValue(s string) (int, bool) {
-	t := strings.ToUpper(strings.TrimSpace(s))
-	if t == "" || len(t) > 8 {
+	t := strings.TrimSpace(s)
+	// Chapter numbers are printed in upper case. A lone lower-case "i" is a page number, which is the
+	// false positive that would otherwise start a chapter in every roman-numbered index.
+	if t == "" || len(t) > 8 || t != strings.ToUpper(t) {
 		return 0, false
 	}
 	values := map[byte]int{'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000}

@@ -10,7 +10,7 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 
     cd docs/spikes/ingest && go test -v ./...
 
-30 tests, 2,275 lines of Go across six files, no network and no fixture files: every epub is built in the
+36 tests, 2,659 lines of Go across nine files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
 ---
@@ -67,8 +67,8 @@ What the corpus says, in one line each:
 | books read | **45 of 45**, 1,979 chapters |
 | read failures | **0** |
 | spans that did not slice back exactly | **0** (1,979 chapters, every one checked) |
-| largest text | 3,293,000 bytes, *Infinite Jest*, 79% of the 4 MiB cap, 93 ms |
-| slowest | 89 ms (*Infinite Jest*), against a 30 s deadline |
+| largest text | 3,293,000 bytes, *Infinite Jest*, 79% of the 4 MiB cap |
+| slowest | 89 ms, also *Infinite Jest*, against a 30 s deadline |
 | median | 15 ms |
 | fewest chapters | 7 (*Before the Coffee Gets Cold*) |
 | books whose contents anchors fired | 11 |
@@ -119,9 +119,12 @@ Two more things worth writing down:
   are real, though: the book puts a chapter number alone in a paragraph, `I` to `XXIII`, with the book's own
   `XXXXX` between XVI and XVII. Reading those, and only when the contents page is degenerate like this,
   gives **24 chapters** where there was one chapter of 1.1 MB, and `Stats.Numerals` counts 23 of them.
-  The rule is deliberately narrower than a heading heuristic: the numeral must be valid roman syntax, it
-  must start at I and count up, and a file with no numeral in it joins the chapter before it. Page numbers
-  cannot start a chapter, because they are not roman and because they do not begin at I.
+  The rule is deliberately narrower than a heading heuristic, and narrower than the first version of it:
+  the numeral must be valid roman syntax, **printed in upper case**, starting at I and counting up. A file
+  with no numeral in it joins the chapter before it *only if it has no heading and no contents name of its
+  own*, because a book with no contents page but real `<h1>` headings is not degenerate and its headings
+  must keep making chapters. A lone lower-case `i` is a page number, and a page number does not start a
+  chapter because it is neither upper case nor I.
 
 ### Prior art: ebook2audiobook
 
