@@ -94,7 +94,7 @@ func bomEncoding(body []byte) encoding.Encoding {
 
 // charsetFromContentType pulls the charset out of a header like `text/html; charset="iso-8859-1"`.
 func charsetFromContentType(contentType string) string {
-	lower := strings.ToLower(contentType)
+	lower := asciiLower(contentType)
 	i := strings.Index(lower, "charset=")
 	if i < 0 {
 		return ""
@@ -110,7 +110,7 @@ func charsetFromContentType(contentType string) string {
 // difference between prose and `cafÃ©`.
 func declaredPageCharset(head []byte) string {
 	s := string(head)
-	lower := strings.ToLower(s)
+	lower := asciiLower(s)
 
 	// An XML declaration is the first thing in the file, or it is not a declaration.
 	if i := strings.Index(lower, "<?xml"); i >= 0 && i < 16 {
@@ -223,7 +223,7 @@ func tagEnd(s string, i int) int {
 
 // attrValue finds `name=value` in a tag, with or without quotes, and returns the value unquoted.
 func attrValue(tag, name string) string {
-	lower := strings.ToLower(tag)
+	lower := asciiLower(tag)
 	for from := 0; ; {
 		i := strings.Index(lower[from:], name)
 		if i < 0 {
@@ -253,6 +253,25 @@ func attrValue(tag, name string) string {
 		}
 		return tag[after:end]
 	}
+}
+
+// asciiLower lowercases A-Z and nothing else, so the result has the same length and the same byte offsets as
+// its input. strings.ToLower does not: a Kelvin sign is three bytes and lowercases to one, and an İ is two and
+// lowercases to three. Every scanner above finds a tag in the lowered copy and then slices the original with
+// those offsets, so a page whose bytes are not ASCII was a panic, or a scan reading the wrong place.
+func asciiLower(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
 }
 
 func isNameByte(b byte) bool {

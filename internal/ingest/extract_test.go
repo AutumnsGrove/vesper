@@ -185,6 +185,10 @@ func TestDeclaredCharsetReadsThePageNotTheScript(t *testing.T) {
 		{"a meta after the body is not a declaration", `<html><body><p>hello</p><meta charset="windows-1252">`, ""},
 		{"an attribute value may hold a >", `<html><head><meta name="x" content="a>b" charset="utf-8">`, "utf-8"},
 		{"nothing at all", `<html><body><p>hello</p>`, ""},
+		// A case-mapping byte that is not one byte: strings.ToLower shortens a Kelvin sign and lengthens an
+		// İ, so a scan that indexes the lowered copy and slices the original panics or misreads here.
+		{"a kelvin sign before the meta", strings.Repeat("\u212A", 1000) + `<meta charset="windows-1252">`, "windows-1252"},
+		{"an İ before the meta", strings.Repeat("\u0130", 1000) + `<meta charset="windows-1252">`, "windows-1252"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
