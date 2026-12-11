@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { focus } from './focus.svelte.ts';
+  import { currentChunk, isDimmed } from './focus.ts';
   import type { Player } from './player.svelte.ts';
-  import { CHUNK } from './timeline.ts';
 
   let { player }: { player: Player } = $props();
 
@@ -13,7 +14,7 @@
   let lastUser = Number.NEGATIVE_INFINITY;
   const HOLD_MS = 4000;
 
-  const nowChunk = $derived(player.words[player.current]?.[CHUNK] ?? -1);
+  const nowChunk = $derived(currentChunk(player.words, player.current));
 
   // The current word is marked on the DOM directly rather than through a class on each of tens of
   // thousands of spans: one word changes per tick, so only two nodes should be touched.
@@ -51,13 +52,19 @@
 <!-- Keyboard users have the previous and next sentence keys and the seek bar, so the tap that jumps to a
      word is an extra for a pointer, not the only way in. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article bind:this={root} class="reader" class:seekable={player.hasAudio} onclick={tap}>
+<article
+  bind:this={root}
+  class="reader"
+  class:seekable={player.hasAudio}
+  class:focus={focus.active}
+  onclick={tap}
+>
   {#each player.paragraphs as para, p (p)}
     <p>
       {#each para.sentences as s, k (k)}
         <!-- Whitespace is text here: a stray space inside a word span would be drawn. Hence one line. -->
         <!-- prettier-ignore -->
-        <span class="s" class:raw={s.chunk < 0} class:read={s.chunk >= 0 && s.chunk < nowChunk} class:now={s.chunk >= 0 && s.chunk === nowChunk}>{#each s.parts as part, n (n)}{#if part.word !== undefined}<span class="w" data-w={part.word}>{part.text}</span>{:else}{part.text}{/if}{/each}</span>
+        <span class="s" class:raw={s.chunk < 0} class:read={s.chunk >= 0 && s.chunk < nowChunk} class:now={s.chunk >= 0 && s.chunk === nowChunk} class:dim={focus.active && isDimmed(s.chunk, nowChunk)}>{#each s.parts as part, n (n)}{#if part.word !== undefined}<span class="w" data-w={part.word}>{part.text}</span>{:else}{part.text}{/if}{/each}</span>
       {/each}
     </p>
   {/each}
@@ -83,6 +90,15 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     border-radius: 0.3em;
+    /* Only focus mode changes opacity. app.css turns every transition into 0.01ms under reduced motion,
+       so the change is instant there without a rule here. */
+    transition: opacity 180ms ease;
+  }
+
+  /* Focus mode keeps the current sentence and steps everything else back. Opacity on the span, so the
+     line breaks, the 60%-down position and the pill do not move. */
+  .dim {
+    opacity: 0.32;
   }
 
   .s.raw {

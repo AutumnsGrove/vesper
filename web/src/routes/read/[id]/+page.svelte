@@ -8,6 +8,7 @@
   import { appearance } from '#lib/appearance.svelte.ts';
   import ContentsSheet from '#lib/ContentsSheet.svelte';
   import { chapterTitle } from '#lib/chapters.ts';
+  import { focus } from '#lib/focus.svelte.ts';
   import VoiceSheet from '#lib/VoiceSheet.svelte';
   import { Player, RATES } from '#lib/player.svelte.ts';
 
@@ -17,6 +18,7 @@
   let contents = $state<ContentsSheet>();
 
   onMount(() => {
+    focus.load();
     void player.open(page.params.id!).then(() => {
       // "Add and listen" lands here asking for narration; a document that is already narrated just plays.
       if (page.state.listen && !player.ready) void player.narrate();
@@ -48,6 +50,10 @@
       const i = RATES.findIndex((r) => r === player.rate);
       const next = RATES[Math.max(0, Math.min(RATES.length - 1, i + (e.key === ']' ? 1 : -1)))]!;
       player.setRate(next);
+    } else if (e.key === 'f' || e.key === 'F') {
+      focus.toggle();
+    } else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      focus.leave();
     }
   }
 </script>
@@ -62,16 +68,32 @@
   <a class="back" href={resolve('/')} aria-label="Back to the library">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </a>
-  <div class="heading">
-    <h1>{player.doc?.title ?? ''}</h1>
-    {#if chapter}<p>{chapterTitle(chapter)}</p>{/if}
-  </div>
-  {#if player.doc && player.doc.chapters.length > 1}
-    <button class="contents" aria-label="Chapters" onclick={() => contents?.open()}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
+  {#if focus.active}
+    <!-- The chrome steps back: the way out stays, because a mode with no visible exit is a trap. -->
+    <div class="heading"></div>
+    <button class="leave" onclick={() => focus.leave()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="2.6" /><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+      </svg>
+      Leave focus
     </button>
+  {:else}
+    <div class="heading">
+      <h1>{player.doc?.title ?? ''}</h1>
+      {#if chapter}<p>{chapterTitle(chapter)}</p>{/if}
+    </div>
+    {#if player.doc && player.doc.chapters.length > 1}
+      <button class="contents" aria-label="Chapters" onclick={() => contents?.open()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
+      </button>
+    {/if}
+    <button class="mode" aria-label="Focus mode" onclick={() => focus.toggle()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="2.6" /><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+      </svg>
+    </button>
+    <button class="aa" aria-label="Appearance" onclick={() => sheet?.showModal()}>Aa</button>
   {/if}
-  <button class="aa" aria-label="Appearance" onclick={() => sheet?.showModal()}>Aa</button>
 </header>
 
 <main>
@@ -86,6 +108,11 @@
 </main>
 
 {#if player.doc}
+  {#if focus.active}
+    <!-- The board fades the text into the ground above the transport (Focus.dc.html). The header's own
+         gradient is the top edge, so only the bottom one is drawn here. -->
+    <div class="fade bottom" aria-hidden="true"></div>
+  {/if}
   <Transport {player} onvoice={() => voiceSheet?.open()} />
   <AppearanceSheet bind:dialog={sheet} />
   <VoiceSheet bind:this={voiceSheet} {player} />
@@ -155,6 +182,43 @@
     font-weight: 600;
   }
 
+  .mode {
+    width: var(--target);
+    height: var(--target);
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+  }
+
+  .mode svg,
+  .leave svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The way out of focus: a visible control, not a hidden gesture (mockups/Focus.dc.html). */
+  .leave {
+    height: var(--target);
+    margin-right: -0.5rem;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--target) / 2);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--ui);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
   h1 {
     font-family: var(--ui);
     font-size: 1rem;
@@ -180,5 +244,22 @@
     margin: 0 auto;
     padding: 0 var(--gutter);
     color: var(--text-2);
+  }
+
+  /* Fixed, so it sits over the pane and never moves the text. The transport paints above it. */
+  .fade {
+    position: fixed;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* The ground reaches the transport's top edge (it is about 165 px on a phone), and the last stretch
+     above it is the fade. */
+  .fade.bottom {
+    bottom: 0;
+    height: 15rem;
+    background: linear-gradient(to top, var(--bg) 0 68%, transparent 100%);
   }
 </style>
