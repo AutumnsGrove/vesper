@@ -204,8 +204,8 @@
     stroke-linejoin: round;
   }
 
-  /* Pressed, it becomes the board's "Leave focus" pill. Keeping the one node is what holds focus and
-     lets `aria-pressed` announce the change (mockups/Focus.dc.html). */
+  /* In the on state it becomes the board's "Leave focus" pill. Keeping the one node is what holds focus
+     (mockups/Focus.dc.html). */
   .mode.on {
     width: auto;
     margin-right: -0.5rem;
