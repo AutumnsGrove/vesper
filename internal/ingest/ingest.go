@@ -11,6 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 )
 
 // Source is what she asked us to read: a pasted text, a link, or the bytes of a file she uploaded.
@@ -102,15 +104,16 @@ var ErrUnsupported = errors.New("this box cannot read that yet")
 
 // Ingest reads a source. It dispatches on which field is set and refuses anything it cannot read rather than
 // guessing, so a caller always knows whether it got a document or a refusal.
-func Ingest(ctx context.Context, src Source) (Doc, error) {
+//
+// The fetcher is an argument and not a package global because only a link needs one: a test that reads a link
+// points it at its own server, and a paste never opens a socket at all.
+func Ingest(ctx context.Context, src Source, f fetch.Fetcher) (Doc, error) {
 	if err := ctx.Err(); err != nil {
 		return Doc{}, err
 	}
 	switch {
 	case src.URL != "":
-		// S2's fetch lands here, with the address check and the size caps. Until then the refusal is honest
-		// about which half is missing.
-		return Doc{}, fmt.Errorf("%w: a link arrives with the fetch slice; paste the text for now", ErrUnsupported)
+		return ReadURL(ctx, src.URL, f)
 	case len(src.Data) > 0:
 		return fromFile(src)
 	}

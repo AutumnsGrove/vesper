@@ -152,7 +152,7 @@ func TestHostileFixtureIsRefused(t *testing.T) {
 
 // The fixtures are read through the same door the API uses: bytes and a name.
 func TestIngestFileSendsAnEpubToTheReader(t *testing.T) {
-	doc, err := Ingest(t.Context(), Source{Data: readFixture(t, "ncx-only.epub"), Name: "book.epub"})
+	doc, err := Ingest(t.Context(), Source{Data: readFixture(t, "ncx-only.epub"), Name: "book.epub"}, nil)
 	if err != nil {
 		t.Fatalf("Ingest: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestIngestFileSendsAnEpubToTheReader(t *testing.T) {
 
 // A format this box does not read is refused as unsupported, which the API answers with a 501 and a sentence.
 func TestIngestRefusesAFormatItCannotRead(t *testing.T) {
-	_, err := Ingest(t.Context(), Source{Data: []byte("%PDF-1.7"), Name: "paper.pdf"})
+	_, err := Ingest(t.Context(), Source{Data: []byte("%PDF-1.7"), Name: "paper.pdf"}, nil)
 	if !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("err = %v, want ErrUnsupported", err)
 	}

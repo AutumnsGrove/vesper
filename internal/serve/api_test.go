@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/vesper/internal/chunk"
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/voice"
@@ -73,6 +74,7 @@ type world struct {
 	handler http.Handler
 	store   *store.Store
 	box     *fakeBox
+	api     *API
 	dir     string
 }
 
@@ -96,7 +98,7 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(func() { cancel(); <-done })
 
 	api := &API{Store: db, Narrate: svc, Voices: chain}
-	return &world{handler: New(Options{Version: testStamp, Static: testBuild(), API: api}), store: db, box: box, dir: dir}
+	return &world{handler: New(Options{Version: testStamp, Static: testBuild(), API: api}), store: db, box: box, api: api, dir: dir}
 }
 
 func (w *world) do(t *testing.T, method, path, body string, header ...string) *httptest.ResponseRecorder {
@@ -221,6 +223,42 @@ func TestTheAPIIsBehindTheLogin(t *testing.T) {
 	wantStatus(t, rec, http.StatusUnauthorized)
 }
 
+// fakePage is a fetcher that answers with a page it was given. It is how the API's link path is tested without
+// a network: the shipped fetcher refuses loopback, and it should.
+type fakePage struct {
+	body        string
+	contentType string
+}
+
+func (f fakePage) Fetch(context.Context, string) (fetch.Link, error) {
+	return fetch.Link{Body: []byte(f.body), ContentType: f.contentType}, nil
+}
+
+// A link arrives through the API as a document whose text is the page's prose and whose title is the page's own.
+func TestALinkBecomesADocument(t *testing.T) {
+	w := newWorld(t)
+	w.api.Fetch = fakePage{
+		contentType: "text/html; charset=utf-8",
+		body: `<html><head><meta property="og:title" content="Linked Piece"></head><body>
+			<nav><a href="/">Home</a></nav>
+			<article><p>The linked piece says something worth listening to, at enough length to be prose.</p></article>
+			<footer><p>All rights reserved.</p></footer></body></html>`,
+	}
+
+	rec := w.do(t, http.MethodPost, "/api/v1/documents", `{"url": "https://example.com/piece"}`)
+	wantStatus(t, rec, http.StatusCreated)
+	doc := decodeBody[documentJSON](t, rec)
+	if doc.Title != "Linked Piece" || doc.Source != "url" {
+		t.Errorf("document = %q / %q, want the page's title and source url", doc.Title, doc.Source)
+	}
+	if !strings.Contains(doc.Text, "worth listening to") {
+		t.Errorf("document text = %q, want the page's prose", doc.Text)
+	}
+	if strings.Contains(doc.Text, "All rights reserved") || strings.Contains(doc.Text, "Home") {
+		t.Errorf("document text kept the page's furniture: %q", doc.Text)
+	}
+}
+
 func TestSavingTheSameTextTwiceReturnsTheSameDocument(t *testing.T) {
 	w := newWorld(t)
 	body, _ := json.Marshal(map[string]string{"title": "Willows", "text": sampleText})
@@ -261,7 +299,7 @@ func TestBadDocumentRequestsAreRefusedWithAReasonToActOn(t *testing.T) {
 		{"a field nobody knows", `{"txt": "hi"}`, http.StatusBadRequest, "unknown field"},
 		{"two objects", `{"text":"Hi."}{"text":"Yo."}`, http.StatusBadRequest, "more than one"},
 		{"nothing to read", `{"text": "   "}`, http.StatusBadRequest, "no text to read"},
-		{"a link", `{"url": "https://example.com"}`, http.StatusNotImplemented, "paste the text"},
+		{"a link to this box", `{"url": "http://127.0.0.1:9/x"}`, http.StatusBadRequest, "not one this box fetches"},
 		{"too large", `{"text": "` + strings.Repeat("a ", 5<<20) + `"}`, http.StatusRequestEntityTooLarge, "larger than"},
 	}
 	for _, tt := range tests {

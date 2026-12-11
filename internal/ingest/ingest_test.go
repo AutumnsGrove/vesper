@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 )
 
 func TestIngestTextIsOneChapter(t *testing.T) {
-	doc, err := Ingest(context.Background(), Source{Text: "Some words to read.", Name: "A title"})
+	doc, err := Ingest(context.Background(), Source{Text: "Some words to read.", Name: "A title"}, nil)
 	if err != nil {
 		t.Fatalf("Ingest: %v", err)
 	}
@@ -30,7 +32,7 @@ func TestIngestTextIsOneChapter(t *testing.T) {
 // An empty paste is a request with nothing in it, so it comes back as a document the builder refuses as empty,
 // not as "this box cannot read that": the two refusals are different statuses and mean different things.
 func TestIngestEmptyTextIsNotUnsupported(t *testing.T) {
-	doc, err := Ingest(context.Background(), Source{Text: ""})
+	doc, err := Ingest(context.Background(), Source{Text: ""}, nil)
 	if err != nil {
 		t.Fatalf("Ingest refused empty text as %v; the builder owns that refusal", err)
 	}
@@ -39,16 +41,19 @@ func TestIngestEmptyTextIsNotUnsupported(t *testing.T) {
 	}
 }
 
-func TestIngestRefusesALinkForNow(t *testing.T) {
-	if _, err := Ingest(context.Background(), Source{URL: "https://example.com/story"}); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("err = %v, want ErrUnsupported", err)
+// A link is read, not refused: a link to this machine is refused by the fetcher's guard, which is the one
+// refusal a link can get without the network.
+func TestIngestSendsALinkToTheFetcher(t *testing.T) {
+	_, err := Ingest(context.Background(), Source{URL: "http://127.0.0.1:9/story"}, fetch.New())
+	if !errors.Is(err, fetch.ErrBlockedAddress) {
+		t.Fatalf("err = %v, want ErrBlockedAddress", err)
 	}
 }
 
 func TestIngestHonoursACancelledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Ingest(ctx, Source{Text: "words"}); !errors.Is(err, context.Canceled) {
+	if _, err := Ingest(ctx, Source{Text: "words"}, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
