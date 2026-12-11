@@ -2,17 +2,21 @@ package text
 
 import "strings"
 
-// Chapter is one chapter's raw text and the name it goes by. It is what a source (an epub's spine, a
-// markdown file's headings, a pasted document) knows before anything is normalised.
+// Chapter is one chapter's raw text, the name it goes by, and how deep it sits. Level is carried and never
+// interpreted here: it is the source's opinion (a markdown h1 or h2, an epub's nested contents entry), and it
+// rides along because the alternative is a second slice indexed by position, which goes wrong the moment a
+// chapter normalises to nothing.
 type Chapter struct {
 	Title string
 	Text  string
+	Level int
 }
 
 // ChapterSpan is a chapter's place in the assembled document: byte offsets into the one string every
 // position in Vesper points into (PLAN.md, "The canonical text model"), and the name it goes by.
 type ChapterSpan struct {
 	Title string
+	Level int
 	Start int
 	End   int
 }
@@ -49,7 +53,7 @@ func Assemble(chapters []Chapter) (string, []ChapterSpan) {
 		}
 		start := b.Len()
 		b.WriteString(n)
-		spans = append(spans, ChapterSpan{Title: ch.Title, Start: start, End: b.Len()})
+		spans = append(spans, ChapterSpan{Title: ch.Title, Level: ch.Level, Start: start, End: b.Len()})
 	}
 	return b.String(), spans
 }

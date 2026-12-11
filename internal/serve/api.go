@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/vesper/internal/appearance"
+	"github.com/AutumnsGrove/vesper/internal/ingest"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/voice"
@@ -152,6 +153,8 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
+	case errors.Is(err, ingest.ErrUnsupported):
+		writeError(w, http.StatusNotImplemented, err.Error())
 	case errors.Is(err, narrate.ErrEmpty):
 		writeError(w, http.StatusBadRequest, "there is no text to read once it is cleaned up; paste some words")
 	case errors.Is(err, narrate.ErrTooLong):
@@ -271,11 +274,12 @@ func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, maxDocumentBody, &in) {
 		return
 	}
-	if in.URL != "" {
-		writeError(w, http.StatusNotImplemented, "saving a link arrives with the ingest slice; paste the text for now")
+	doc, err := ingest.Ingest(r.Context(), ingest.Source{Text: in.Text, URL: in.URL, Name: in.Title})
+	if err != nil {
+		a.fail(w, r, err)
 		return
 	}
-	nd, err := narrate.Paste(in.Title, in.Text)
+	nd, err := narrate.FromDoc(doc)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -285,7 +289,7 @@ func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	doc, err := a.document(r.Context(), id)
+	out, err := a.document(r.Context(), id)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -295,7 +299,7 @@ func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	w.Header().Set("Location", "/api/v1/documents/"+id)
-	writeJSON(w, status, doc)
+	writeJSON(w, status, out)
 }
 
 func (a *API) listDocuments(w http.ResponseWriter, r *http.Request) {
