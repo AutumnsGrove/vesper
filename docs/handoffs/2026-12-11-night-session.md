@@ -39,8 +39,8 @@ go or no-go for each of the parts it covers.
 
 **Wrap-up** is a one-screen `docs/handoffs/2026-12-12-morning.md`, not the full §7: the PRs in merge order, the
 status of the mini's wiring (what ran, what Autumn still has to do), what was not done, and the next three
-things to do. **Do not edit `PLAN.md` tonight**; the status update waits for the next session, so there is no
-stacked doc to conflict with.
+things to do. **Do not edit `PLAN.md` tonight**, in any of tonight's pull requests; the status update, including
+the S1 and S4 rows, waits for the next session's full §7 wrap-up, so there is no stacked doc to conflict with.
 
 **Deferred to the next session, in this order:** U2 wide reader (iPad and laptop), U3 library on a laptop
 and deleting, F2 OpenRouter parts, U4 bookmarks, U5 mini player, U6 settings and the update handshake, U7
@@ -268,7 +268,16 @@ cd ~/Code/vesper && voicebox/deploy/install.sh       # waits for /health to say 
 voicebox/deploy/install.sh --status
 curl -fsS http://127.0.0.1:8880/health
 curl -fsS http://127.0.0.1:8880/v1/audio/voices      # the voices that are CACHED
-make voicebox-test                                   # the box's own tests
+```
+
+`make voicebox-test` needs a **development** venv in the checkout, which the installer does not create: it
+builds its venv in the deploy directory (`~/Vesper/voicebox/.venv`), not in `~/Code/vesper/voicebox`. Set the
+checkout one up first, or the target fails with `No such file or directory` right after a good install and
+reads as an install failure:
+
+```bash
+cd ~/Code/vesper/voicebox && uv venv --python 3.13 && uv pip install -e '.[dev]'
+cd ~/Code/vesper && make voicebox-test                # the box's own tests
 ```
 
 Expect the first warm-up to download the model and `af_heart`, so a few minutes on a cold cache. If the
@@ -323,12 +332,24 @@ ssh lepotato 'cd ~/Vesper && grep -c "^VESPER_TTS_URL=" .env'                   
 
 8b. The name pin. The potato's `/etc/hosts` already holds the Air's (`100.94.193.102
 autumns-macbook-air-2.taild95077.ts.net`); add the mini's the same way, with the tailnet IP from
-`tailscale status`, **only if** `sudo -n` works. A pin is correct because tailnet addresses are stable and
-TLS still verifies against the name.
+`tailscale status`. A pin is correct because tailnet addresses are stable and TLS still verifies against the
+name.
+
+This is the same pin as step 2c, so **check whether it is already there first**: if 2c ran, 8b must not
+append a duplicate. Verify, and only write when the name does not resolve:
 
 ```bash
-ssh lepotato 'sudo -n true' && ssh lepotato "echo '<mini tailnet IP> <mini DNSName>' | sudo -n tee -a /etc/hosts"
+ssh lepotato "getent hosts <mini DNSName>" || echo 'MISSING'   # anything but MISSING means 2c already did it
+ssh lepotato "grep -c '<mini DNSName>' /etc/hosts"             # must be 1, never 2
 ```
+
+If it is missing, 8b needs `sudo` on the potato, which means Autumn's hands (2c): print the exact line, have
+her run it, and re-run the check above. Do not gate this on `sudo -n` and do not configure passwordless sudo.
+
+**8c is blocked until** `getent hosts <mini DNSName>` answers on the potato. Appending an unresolvable entry
+to `VESPER_TTS_URL` only makes the chain skip the mini as unhealthy (the same reason step 7 fails), so the
+two-box check in 8e cannot pass. If the pin is still missing when the clock runs out, leave `VESPER_TTS_URL`
+as it is, and put the last step in the morning report.
 
 8c. The chain order. The Air stays first (it is awake far more often), the mini second. Edit only the one
 line, replacing nothing but the value, and show the result with the host names and no keys:
@@ -790,7 +811,8 @@ decision text for D15's follow-up goes **in the note** as a proposal, not in `PL
   drill, the sleep policy); and the first three things to do tomorrow.
 - `PLAN.md`: update only what is now true: the S1 row (what is done and what is next), the S4 row (the mini
   is a second voice box, if it is), and the status paragraph at the top. Do not touch the decision text
-  above D33.
+  above D33. **Tonight's session does not do this**, per §00: tonight's wrap-up is the one-pager only, and
+  this §7 status update runs with the next session, so tonight's pull requests leave `PLAN.md` alone.
 - `docs/handoffs/2026-12-07-planning.md` is history; leave it.
 
 ---
