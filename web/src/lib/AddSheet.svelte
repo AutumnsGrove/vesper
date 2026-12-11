@@ -10,6 +10,7 @@
   let tab = $state<Tab>('text');
   let title = $state('');
   let text = $state('');
+  let file = $state<File | null>(null);
   let busy = $state(false);
   let error = $state('');
 
@@ -19,6 +20,19 @@
     error = '';
     try {
       const doc = await api.addText(text, title.trim());
+      await goto(resolve('/read/[id]', { id: doc.id }), { state: { listen } });
+    } catch (e) {
+      error = messageOf(e);
+      busy = false;
+    }
+  }
+
+  async function addFile(listen: boolean) {
+    if (!file || busy) return;
+    busy = true;
+    error = '';
+    try {
+      const doc = await api.addFile(file);
       await goto(resolve('/read/[id]', { id: doc.id }), { state: { listen } });
     } catch (e) {
       error = messageOf(e);
@@ -71,7 +85,27 @@
   {:else if tab === 'link'}
     <p class="soon">Links arrive soon. For now, paste the text of the page.</p>
   {:else}
-    <p class="soon">Files arrive soon. For now, paste the text.</p>
+    <label for="file">File</label>
+    <input
+      id="file"
+      type="file"
+      accept=".epub,.md,.markdown,.txt,application/epub+zip,text/plain,text/markdown"
+      onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)}
+    />
+    <p class="hint">
+      An epub arrives with its chapters, so the contents list is the book's own. Up to 25 MiB.
+    </p>
+
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    <div class="actions">
+      <button class="quiet" disabled={!file || busy} onclick={() => addFile(false)}>
+        Add only
+      </button>
+      <button class="primary" disabled={!file || busy} onclick={() => addFile(true)}>
+        Add and listen
+      </button>
+    </div>
   {/if}
 </dialog>
 

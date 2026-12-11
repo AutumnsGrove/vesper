@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
-	"net/netip"
 	"strings"
 	"testing"
 )
@@ -134,15 +133,6 @@ func TestDuplicateEntryName(t *testing.T) {
 	}
 }
 
-func mustAddr(t *testing.T, s string) netip.Addr {
-	t.Helper()
-	addr, err := netip.ParseAddr(s)
-	if err != nil {
-		t.Fatalf("parse %q: %v", s, err)
-	}
-	return addr
-}
-
 func TestReadMissingEntry(t *testing.T) {
 	data := zipOf(t, map[string]string{"OEBPS/ch1.xhtml": "<p>fine</p>"})
 	g, err := OpenGuarded(data)
@@ -167,5 +157,59 @@ func TestContainerRootfileTraversal(t *testing.T) {
 	_, err := ReadEPUB(data)
 	if !errors.Is(err, ErrMissingEntry) && !errors.Is(err, ErrUnsafePath) {
 		t.Fatalf("err = %v, want a refusal", err)
+	}
+}
+
+// Something that is not a zip at all, or a zip that is not a book, is a refusal the API turns into a 400: a bad
+// upload is not a box fault.
+func TestBrokenBooksAreNotBoxFaults(t *testing.T) {
+	_, err := ReadEPUB([]byte("%PDF-1.7 not a zip at all"))
+	if !errors.Is(err, ErrNotBook) {
+		t.Errorf("a pdf named .epub gave %v, want ErrNotBook", err)
+	}
+	for name, files := range map[string]map[string]string{
+		"no container": {"OEBPS/content.opf": "<package/>"},
+		"no rootfile": {
+			"META-INF/container.xml": `<container><rootfiles></rootfiles></container>`,
+		},
+		"empty spine": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest/><spine/></package>`,
+		},
+		"no chapters": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
+			"OEBPS/c1.xhtml":         `<html><body><p> </p></body></html>`,
+		},
+		"spine names a missing id": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c9"/></spine></package>`,
+			"OEBPS/c1.xhtml":         `<html><body><p>Words.</p></body></html>`,
+		},
+		"unreadable opf": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><spine><`,
+		},
+	} {
+		if _, err := ReadEPUB(zipOf(t, files)); !errors.Is(err, ErrNotBook) {
+			t.Errorf("%s: err = %v, want ErrNotBook", name, err)
+		}
+	}
+}
+
+// A zip whose entry data is corrupt is the client's file, not a fault on the box: the checksum failure inside
+// io.Copy has to carry ErrNotBook like the rest of them.
+func TestCorruptEntryIsNotABoxFault(t *testing.T) {
+	data := zipOf(t, map[string]string{"OEBPS/ch1.xhtml": "hellohellohello"})
+	corrupt := bytes.Replace(data, []byte("hellohellohello"), []byte("HELLOHELLOHELLO"), 1)
+	if bytes.Equal(corrupt, data) {
+		t.Fatal("the fixture did not contain the payload to corrupt")
+	}
+	g, err := OpenGuarded(corrupt)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := g.Read("OEBPS/ch1.xhtml"); !errors.Is(err, ErrNotBook) {
+		t.Fatalf("err = %v, want ErrNotBook", err)
 	}
 }

@@ -10,14 +10,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 )
 
-// Source is what she asked us to read. Exactly one of Text or URL is set: a file is read into Text before it
-// gets here, because the upload is the HTTP layer's business and not the reader's.
+// Source is what she asked us to read: a pasted text, a link, or the bytes of a file she uploaded.
 type Source struct {
 	Text string
 	URL  string
+	Data []byte
 	// Name is a filename or a link's own title, used for the title fallback and to know what we were given.
+	// A file's name is also how the format is recognised when the browser sends no useful content type.
 	Name string
 }
 
@@ -36,6 +38,41 @@ type Doc struct {
 	Author   string
 	Source   string // the store's SourceKind: "paste", "epub", "md", "txt", "url"
 	Chapters []Chapter
+
+	// Stats is diagnostics for the log line, never part of the document: how the chapter list was found and
+	// how many of its entries actually fired. A book read wrongly shows up here before anywhere else.
+	Stats Stats
+}
+
+// fromFile reads an uploaded file. An epub is a zip, and the name is the fallback when the browser sends
+// octet-stream for everything, which is most of them.
+func fromFile(src Source) (Doc, error) {
+	if len(src.Data) > MaxUpload {
+		return Doc{}, fmt.Errorf("%w: %d bytes", ErrTooLarge, len(src.Data))
+	}
+	switch {
+	case isEPUB(src):
+		return ReadEPUB(src.Data)
+	case isText(src):
+		return Doc{}, fmt.Errorf("%w: markdown and plain text files arrive with the next slice; paste the text for now", ErrUnsupported)
+	}
+	return Doc{}, fmt.Errorf("%w: %q is not a book this box reads", ErrUnsupported, src.Name)
+}
+
+// isEPUB asks the file itself before the extension: a zip whose first entry is the epub mimetype, or an
+// archive with the mimetype stored, is a book whatever it is called.
+func isEPUB(src Source) bool {
+	if strings.HasSuffix(strings.ToLower(src.Name), ".epub") {
+		return true
+	}
+	// "PK" is a zip. Any other zip will be refused by the container check with a clear sentence.
+	return len(src.Data) > 4 && string(src.Data[:4]) == "PK\x03\x04"
+}
+
+func isText(src Source) bool {
+	name := strings.ToLower(src.Name)
+	return strings.HasSuffix(name, ".md") || strings.HasSuffix(name, ".markdown") ||
+		strings.HasSuffix(name, ".txt") || strings.HasSuffix(name, ".text")
 }
 
 // The intake's bounds. MaxUpload is what the HTTP layer accepts; MaxText is the ceiling on the *normalised*
@@ -44,6 +81,14 @@ const (
 	MaxUpload = 25 << 20
 	MaxText   = 4 << 20
 )
+
+// ErrNotBook is a file that is not a readable book: not a zip, no container, no spine, nothing to read. It is
+// the client's file, so it is a 400, and every one of those paths has to wrap it or the API logs a bad upload
+// as a fault on the box.
+var ErrNotBook = errors.New("that file is not a book this box can read")
+
+// ErrTooLarge is a file over the upload bound, which is a 413 with the number in it.
+var ErrTooLarge = errors.New("the file is larger than the upload bound")
 
 // ErrUnsupported is a source this box cannot read yet. The API answers it with 501 and a sentence that says
 // what to do instead, so a half-built format never looks like a broken one.
@@ -55,10 +100,13 @@ func Ingest(ctx context.Context, src Source) (Doc, error) {
 	if err := ctx.Err(); err != nil {
 		return Doc{}, err
 	}
-	if src.URL != "" {
+	switch {
+	case src.URL != "":
 		// S2's fetch lands here, with the address check and the size caps. Until then the refusal is honest
 		// about which half is missing.
 		return Doc{}, fmt.Errorf("%w: a link arrives with the fetch slice; paste the text for now", ErrUnsupported)
+	case len(src.Data) > 0:
+		return fromFile(src)
 	}
 	// Everything else is text, including no text at all: an empty paste is a request with nothing in it, and
 	// the document builder refuses it as empty rather than this saying the format is unsupported.

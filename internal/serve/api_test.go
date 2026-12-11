@@ -120,6 +120,19 @@ func (w *world) do(t *testing.T, method, path, body string, header ...string) *h
 	return rec
 }
 
+// post is do for a body that is bytes rather than a string, which is how an upload arrives.
+func (w *world) post(t *testing.T, path string, body []byte, contentType string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, bytes.NewReader(body))
+	req.Header.Set(identityHeader, testLogin)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	rec := httptest.NewRecorder()
+	w.handler.ServeHTTP(rec, req)
+	return rec
+}
+
 func decodeBody[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	t.Helper()
 	var v T
