@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AutumnsGrove/vesper/internal/ingest"
 	"github.com/AutumnsGrove/vesper/internal/store"
 	"github.com/AutumnsGrove/vesper/internal/voice"
 )
@@ -111,7 +112,7 @@ func (r *rig) start(t *testing.T) (stop func()) {
 
 func (r *rig) add(t *testing.T, raw string) store.Document {
 	t.Helper()
-	nd, err := Paste(context.Background(), "", raw)
+	nd, err := pasteText(t, "", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,11 +186,11 @@ func TestNarrationsCountsAPageAndAgreesWithOneDocument(t *testing.T) {
 }
 
 func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
-	a, err := Paste(context.Background(), "", story)
+	a, err := pasteText(t, "", story)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Paste(context.Background(), "Another title", "  "+story+"\n\n\n")
+	b, err := pasteText(t, "Another title", "  "+story+"\n\n\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,11 +213,11 @@ func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
 
 func TestPasteRefusesTextThereIsNothingToRead(t *testing.T) {
 	for _, raw := range []string{"", "   \n\n\t ", "\u00a0\u200b"} {
-		if _, err := Paste(context.Background(), "", raw); !errors.Is(err, ErrEmpty) {
+		if _, err := pasteText(t, "", raw); !errors.Is(err, ErrEmpty) {
 			t.Errorf("Paste(%q) = %v, want ErrEmpty", raw, err)
 		}
 	}
-	if _, err := Paste(context.Background(), "", strings.Repeat("word ", MaxText/5+10)); !errors.Is(err, ErrTooLong) {
+	if _, err := pasteText(t, "", strings.Repeat("word ", MaxText/5+10)); !errors.Is(err, ErrTooLong) {
 		t.Errorf("an over-long text gave %v, want ErrTooLong", err)
 	}
 }
@@ -716,4 +717,14 @@ func TestBackoffGrowsAndIsCapped(t *testing.T) {
 	if backoff(30) != retryCeiling {
 		t.Errorf("backoff never reaches the ceiling: %v", backoff(30))
 	}
+}
+
+// pasteText is the path a paste takes through the API: ingest reads it, FromDoc builds the document.
+func pasteText(t *testing.T, title, raw string) (store.NewDocument, error) {
+	t.Helper()
+	doc, err := ingest.Ingest(context.Background(), ingest.Source{Text: raw, Name: title})
+	if err != nil {
+		return store.NewDocument{}, err
+	}
+	return FromDoc(doc)
 }

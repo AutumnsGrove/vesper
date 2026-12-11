@@ -1,7 +1,6 @@
 package narrate
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,8 +12,9 @@ import (
 	"github.com/AutumnsGrove/vesper/internal/text"
 )
 
-// MaxText is the intake table's bound: 4 MiB of normalised text, about 700k words, beyond any single book.
-const MaxText = 4 << 20
+// MaxText is the intake table's bound: 4 MiB of normalised text, about 700k words, beyond any single book. It is
+// ingest's constant, not a second copy of the number, because two copies drift and only one of them is checked.
+const MaxText = ingest.MaxText
 
 // Refusals the API reports as 400s. They are about the request, not the box.
 var (
@@ -24,16 +24,6 @@ var (
 
 // titleRunes bounds a title taken from the first line of the text.
 const titleRunes = 80
-
-// Paste builds a document from text a person pasted. It is the text half of ingest, kept as its own entry
-// point because a paste is the one source with no file and no fetch.
-func Paste(ctx context.Context, title, raw string) (store.NewDocument, error) {
-	doc, err := ingest.Ingest(ctx, ingest.Source{Text: raw, Name: title})
-	if err != nil {
-		return store.NewDocument{}, err
-	}
-	return FromDoc(doc)
-}
 
 // FromDoc builds the store's document from what ingest extracted, and it is where the one coordinate space is
 // made: text.Assemble normalises each chapter, joins them with a blank line and reports where each landed, and
@@ -46,10 +36,8 @@ func Paste(ctx context.Context, title, raw string) (store.NewDocument, error) {
 // that chunk would send the wrong chapter to a voice box and start a job that cannot finish.
 func FromDoc(doc ingest.Doc) (store.NewDocument, error) {
 	chapters := make([]text.Chapter, 0, len(doc.Chapters))
-	levels := make([]int, 0, len(doc.Chapters))
 	for _, ch := range doc.Chapters {
-		chapters = append(chapters, text.Chapter{Title: ch.Title, Text: ch.Text})
-		levels = append(levels, ch.Level)
+		chapters = append(chapters, text.Chapter{Title: ch.Title, Text: ch.Text, Level: ch.Level})
 	}
 
 	body, spans := text.Assemble(chapters)
@@ -83,13 +71,13 @@ func FromDoc(doc ingest.Doc) (store.NewDocument, error) {
 
 	next := 0
 	for i, sp := range spans {
-		chapterTitle := sp.Title
+		chapterTitle := strings.TrimSpace(sp.Title)
 		if chapterTitle == "" {
 			chapterTitle = title
 		}
-		level := 1
-		if i < len(levels) && levels[i] > 0 {
-			level = levels[i]
+		level := sp.Level
+		if level < 1 {
+			level = 1
 		}
 		nd.Chapters = append(nd.Chapters, store.Chapter{
 			ID: fmt.Sprintf("%s:c%d", id, i), Idx: i, Title: chapterTitle, Level: level, Start: sp.Start, End: sp.End,

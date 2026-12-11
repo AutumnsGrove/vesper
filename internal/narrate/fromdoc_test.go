@@ -115,3 +115,38 @@ func TestFromDocTitleFallbacks(t *testing.T) {
 		t.Errorf("a document with no source kind = %q, want paste", nd.SourceKind)
 	}
 }
+
+// A chapter that normalises to nothing is dropped by Assemble, and that must not shift the level of the chapter
+// after it: the level travels with its own chapter rather than in a slice indexed by span position.
+func TestFromDocLevelsSurviveDroppedChapters(t *testing.T) {
+	nd, err := FromDoc(ingest.Doc{Chapters: []ingest.Chapter{
+		{Title: "Front matter", Text: "   ", Level: 2},
+		{Title: "Actual", Text: "Actual words here.", Level: 3},
+	}})
+	if err != nil {
+		t.Fatalf("FromDoc: %v", err)
+	}
+	if len(nd.Chapters) != 1 {
+		t.Fatalf("got %d chapters, want 1", len(nd.Chapters))
+	}
+	if nd.Chapters[0].Level != 3 {
+		t.Errorf("level = %d, want 3 (the empty chapter before it was dropped)", nd.Chapters[0].Level)
+	}
+}
+
+// A title of spaces is no title: the chapter falls back to the document's, as an empty one does.
+func TestFromDocTrimsChapterTitles(t *testing.T) {
+	nd, err := FromDoc(ingest.Doc{
+		Title:    "   ",
+		Chapters: []ingest.Chapter{{Title: "   ", Text: "The first line is the title."}},
+	})
+	if err != nil {
+		t.Fatalf("FromDoc: %v", err)
+	}
+	if nd.Title != "The first line is the title." {
+		t.Errorf("document title = %q", nd.Title)
+	}
+	if nd.Chapters[0].Title != nd.Title {
+		t.Errorf("chapter title = %q, want %q", nd.Chapters[0].Title, nd.Title)
+	}
+}
