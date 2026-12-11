@@ -8,5 +8,5 @@ the test from a few hundred bytes of string literals, and every URL test uses `h
 
     cd docs/spikes/ingest && go test -v ./...
 
-The one thing it does import from the product is `internal/text.Normalise`, through a `replace`, so the
-offsets are proven against the real normaliser rather than a copy of it.
+The only things it imports from the product are `internal/text.Normalise` and `internal/text.Assemble`,
+through a `replace`, so the offsets are proven against the real construction rather than a copy of it.

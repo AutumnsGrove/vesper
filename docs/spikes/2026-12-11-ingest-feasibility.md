@@ -190,7 +190,8 @@ else in the system would have noticed at all.
 
 ## 2. Q3: the offsets survive normalisation
 
-The construction is four lines in `chapter.go` and it is the whole answer:
+The construction is four lines in `internal/text/assemble.go`, where it lives beside `Normalise`, and it
+is the whole answer:
 
 ```go
 for each chapter:  n := Normalise(chapter.Text)     // final length, before any offset is counted
@@ -202,7 +203,8 @@ the line after it. Joined with a single newline and normalised *again*, the last
 absorb the first word of the next and every offset after it would move. A blank line is a paragraph
 boundary to `Normalise`, so no later pass can glue two chapters together.
 
-`TestHyphenAtChapterBoundaryIsNotMerged` pins that, and pins the corollary, which belongs on the record
+`TestAssembleDoesNotJoinAWordAcrossChapters` pins that, and `TestAssembleIsNotNormaliseOfTheJoin` pins the
+corollary, which belongs on the record
 before S2 starts:
 
 > **The canonical text of a book is not `Normalise(the raw chapters joined)`.** It is the normalised
@@ -214,7 +216,8 @@ What the tests prove, against the real `internal/text.Normalise` through a `repl
 | Test | What it pins |
 |---|---|
 | `TestAssembleSlicesExactly` | every span slices back to exactly its normalised chapter, including a `exam-\nple` hyphen join and curly quotes; spans are separated by exactly one blank line |
-| `TestHyphenAtChapterBoundaryIsNotMerged` | a chapter ending `inter-` and the next starting `national` stay two chapters, and the joined-raw alternative is refused |
+| `TestAssembleDoesNotJoinAWordAcrossChapters` | a chapter ending `inter-` and the next starting `national` stay two chapters |
+| `TestAssembleIsNotNormaliseOfTheJoin` | normalising the joined text is a different string with different offsets, which is why the construction is the only way |
 | `TestAssembleSkipsEmptyChapters` | a whitespace-only chapter leaves no span and no run of blank lines |
 | `TestAssembleOffsetsAreBytes` | offsets are UTF-8 bytes: `Ça va`, `très`, and a Japanese sentence all slice on rune boundaries, and a normalised slice is the same length as its span |
 
@@ -336,9 +339,9 @@ type Doc struct {
 ```
 
 - **One text string, built once.** `internal/ingest` returns chapters of raw text; the caller does the
-  one thing that makes the coordinate space: `text.Assemble` over `text.Normalise`. `Assemble` moves into
-  `internal/text` beside `Normalise`, with the construction from this spike and its four tests, so the
-  rule and the normaliser live in one package.
+  one thing that makes the coordinate space: `text.Assemble`. **`Assemble` now lives in `internal/text`
+  beside `Normalise`**, with this construction and its tests, so the rule and the normaliser are in one
+  package and the spike imports it rather than keeping a copy.
 - **Bounds are constants in one file**, `internal/ingest/bounds.go`, quoted from the intake: upload
   25 MiB, text 4 MiB normalised, deadline 30 s, URL fetch 5 MiB / 10 s / 3 redirects, zip 2,000 entries /
   32 MiB per entry / 128 MiB total. A *normalised* text over 4 MiB is a `413` with the number in it.
@@ -356,7 +359,8 @@ type Doc struct {
 | a network failure that is not ours | `502` |
 
 - **Proposed S2 pull requests, in order, each one green on its own:**
-  1. `internal/text`: move `Assemble` and its tests out of the spike. No behaviour change.
+  1. ~~`internal/text`: move `Assemble` and its tests out of the spike.~~ **Done** (`feat/text-assemble`):
+     `text.Chapter`, `text.ChapterSpan` and `text.Assemble`, with the spike importing it.
   2. `internal/ingest`: `Source`, `Doc`, the bounds, the errors, and pasted text end to end. `Ingest`
      with `Text` set only, wired to `POST /documents` behind the same `501` it answers now.
   3. epub: the guard, the package readers, the walker, the anchor-then-title split, and the fixture
