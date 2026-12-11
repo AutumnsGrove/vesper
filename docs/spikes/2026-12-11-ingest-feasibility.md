@@ -190,8 +190,8 @@ else in the system would have noticed at all.
 
 ## 2. Q3: the offsets survive normalisation
 
-The construction is four lines in `chapter.go` (now `internal/text/assemble.go`, where it lives with
-`Normalise`) and it is the whole answer:
+The construction is four lines in `internal/text/assemble.go`, where it lives beside `Normalise`, and it
+is the whole answer:
 
 ```go
 for each chapter:  n := Normalise(chapter.Text)     // final length, before any offset is counted
@@ -203,7 +203,8 @@ the line after it. Joined with a single newline and normalised *again*, the last
 absorb the first word of the next and every offset after it would move. A blank line is a paragraph
 boundary to `Normalise`, so no later pass can glue two chapters together.
 
-`TestHyphenAtChapterBoundaryIsNotMerged` pins that, and pins the corollary, which belongs on the record
+`TestAssembleDoesNotJoinAWordAcrossChapters` pins that, and `TestAssembleIsNotNormaliseOfTheJoin` pins the
+corollary, which belongs on the record
 before S2 starts:
 
 > **The canonical text of a book is not `Normalise(the raw chapters joined)`.** It is the normalised
@@ -215,7 +216,8 @@ What the tests prove, against the real `internal/text.Normalise` through a `repl
 | Test | What it pins |
 |---|---|
 | `TestAssembleSlicesExactly` | every span slices back to exactly its normalised chapter, including a `exam-\nple` hyphen join and curly quotes; spans are separated by exactly one blank line |
-| `TestHyphenAtChapterBoundaryIsNotMerged` | a chapter ending `inter-` and the next starting `national` stay two chapters, and the joined-raw alternative is refused |
+| `TestAssembleDoesNotJoinAWordAcrossChapters` | a chapter ending `inter-` and the next starting `national` stay two chapters |
+| `TestAssembleIsNotNormaliseOfTheJoin` | normalising the joined text is a different string with different offsets, which is why the construction is the only way |
 | `TestAssembleSkipsEmptyChapters` | a whitespace-only chapter leaves no span and no run of blank lines |
 | `TestAssembleOffsetsAreBytes` | offsets are UTF-8 bytes: `Ça va`, `très`, and a Japanese sentence all slice on rune boundaries, and a normalised slice is the same length as its span |
 
