@@ -68,30 +68,31 @@
   <a class="back" href={resolve('/')} aria-label="Back to the library">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </a>
-  {#if focus.active}
-    <!-- The chrome steps back: the way out stays, because a mode with no visible exit is a trap. -->
-    <div class="heading"></div>
-    <button class="leave" onclick={() => focus.leave()}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="2.6" /><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
-      </svg>
-      Leave focus
-    </button>
-  {:else}
-    <div class="heading">
+  <div class="heading">
+    {#if !focus.active}
       <h1>{player.doc?.title ?? ''}</h1>
       {#if chapter}<p>{chapterTitle(chapter)}</p>{/if}
-    </div>
-    {#if player.doc && player.doc.chapters.length > 1}
-      <button class="contents" aria-label="Chapters" onclick={() => contents?.open()}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
-      </button>
     {/if}
-    <button class="mode" aria-label="Focus mode" onclick={() => focus.toggle()}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="2.6" /><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
-      </svg>
+  </div>
+  {#if !focus.active && player.doc && player.doc.chapters.length > 1}
+    <button class="contents" aria-label="Chapters" onclick={() => contents?.open()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
     </button>
+  {/if}
+  <!-- One button in both modes, so activating it keeps focus here and `aria-pressed` says what happened. -->
+  <button
+    class="mode"
+    class:on={focus.active}
+    aria-label={focus.active ? 'Leave focus' : 'Focus mode'}
+    aria-pressed={focus.active}
+    onclick={() => focus.toggle()}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="2.6" /><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+    </svg>
+    {#if focus.active}<span>Leave focus</span>{/if}
+  </button>
+  {#if !focus.active}
     <button class="aa" aria-label="Appearance" onclick={() => sheet?.showModal()}>Aa</button>
   {/if}
 </header>
@@ -183,16 +184,17 @@
   }
 
   .mode {
-    width: var(--target);
+    min-width: var(--target);
     height: var(--target);
     display: grid;
     place-items: center;
     border: 0;
+    border-radius: calc(var(--target) / 2);
     background: transparent;
+    color: inherit;
   }
 
-  .mode svg,
-  .leave svg {
+  .mode svg {
     width: 1.5rem;
     height: 1.5rem;
     fill: none;
@@ -202,16 +204,16 @@
     stroke-linejoin: round;
   }
 
-  /* The way out of focus: a visible control, not a hidden gesture (mockups/Focus.dc.html). */
-  .leave {
-    height: var(--target);
+  /* Pressed, it becomes the board's "Leave focus" pill. Keeping the one node is what holds focus and
+     lets `aria-pressed` announce the change (mockups/Focus.dc.html). */
+  .mode.on {
+    width: auto;
     margin-right: -0.5rem;
     padding: 0 1rem;
     display: flex;
     align-items: center;
     gap: 0.5rem;
     border: 1px solid var(--line);
-    border-radius: calc(var(--target) / 2);
     background: var(--panel);
     color: var(--text);
     font-family: var(--ui);
