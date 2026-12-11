@@ -13,7 +13,7 @@ The code is throwaway and lives in `docs/spikes/ingest/`, its own module, nothin
 37 tests, 2,738 lines of Go across nine files, no network and no fixture files: every epub is built in the
 test from string literals and every URL test uses `httptest`.
 
-**Amended later the same day, on branch `feat/a-link-she-pasted`:** §6 answers Q2, the last question the
+**Amended later the same day, in pull request #37:** §6 answers Q2, the last question the
 note left open, with a harness in `docs/spikes/ingest/cmp` and `docs/spikes/ingest/cmd/extractcmp`. That
 half needs the network and its table is recorded here rather than asserted; the offline half (`go test
 ./...`, which now also runs `cmp`) is unchanged in kind.
@@ -27,7 +27,7 @@ half needs the network and its table is recorded here rather than asserted; the 
 | **Epub** (Q1) | **Go**, with one new dependency | `golang.org/x/net/html` for the content documents; the package documents (container, OPF, NCX) need nothing beyond `archive/zip` and `encoding/xml`. Chapters come from the contents anchors, preferring the id the contents page quotes when a boundary carries two, and folding our split files back into the chapter they belong to. Four real books agree. |
 | **Chapter offsets** (Q3) | **Go**, no condition | Normalise each chapter, join with a blank line, count at the join, never re-normalise the joined string. Proved against the real `internal/text.Normalise`, not a copy. |
 | **Hostile input** (Q4) | **Go**, no condition | A guarded reader for the zip and a dial-time check for the URL. Both are small and both have a test per case. |
-| **URL extraction** (Q2) | **Go, hand-written** (D34) | The hand pass and the two ports were level on the ten pages, so the dependency decided it. Autumn chose the hand-written pass on 2026-12-11: `internal/ingest/url.go` with `x/net/html`, no new module. The measurement and its bias are in §6. |
+| **URL extraction** (Q2) | **Go, hand-written** (chosen 2026-12-11) | The hand pass and the two ports were level on the ten pages, so the dependency decided it. Autumn chose the hand-written pass, which lands as D34 and `internal/ingest/url.go` in the URL slice (#38), not in this one. The measurement and its bias are in §6. |
 | **speed on more books** (Q5) | **Mostly answered** | 45 books, 172 KB to 3.2 MB of text, 7 to 89 ms, median 15. The largest is 79% of the 4 MiB text cap and the deadline is 30 s, so the bound is not in doubt; a book *at* the cap is still unmeasured. |
 | **md/txt** (Q6) | **Answered, and shipped** | `internal/ingest/markdown.go` landed in `d6f1a19` after this note was written: level 1 and 2 ATX headings are chapters, deeper headings stay as text, fenced code, tables, images and a leading front-matter block are dropped, links keep their text, and a text file is one chapter. |
 
@@ -545,7 +545,8 @@ Two things make that a recommendation and not a verdict:
    near a cap), is the guard's job and its tests cover the caps one at a time rather than together.
 2. **Q7, OmniParser's fixtures.** Not looked for tonight. The plan wants them as goldens.
 3. **Q8, the outbound-host sentence in `AGENTS.md`.** **Answered 2026-12-11:** Autumn accepted it as
-   drafted, and the URL slice applied it word for word. For the record, the sentence:
+   drafted, and the URL slice (#38) applies it word for word. Until that slice lands, `AGENTS.md` still
+   reads as before. For the record, the sentence:
    > **Audio is never sent to a provider that is not in the config.** The only outbound hosts are the
    > voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc, plus, only
    > when she asks for it, the one URL she pasted, fetched under the SSRF bounds in `docs/API.md`.
