@@ -280,8 +280,9 @@ func (a *API) docSpec(ctx context.Context, id string) (narrate.Spec, error) {
 func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
 	var src ingest.Source
 	// The name in the query is the format signal, not the content type: fetch omits Content-Type entirely for a
-	// blob whose type is empty, and a browser that has no MIME mapping for an epub sends exactly that.
-	if r.URL.Query().Get("name") == "" && isJSON(r.Header.Get("Content-Type")) {
+	// blob whose type is empty, and a browser that has no MIME mapping for an epub sends exactly that. No name
+	// means JSON, whatever the header claims, so a mislabelled JSON body still gets the decoder's sentence.
+	if r.URL.Query().Get("name") == "" {
 		var in struct {
 			Title string `json:"title"`
 			Text  string `json:"text"`
@@ -905,12 +906,6 @@ func (a *API) deleteDocAppearance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.writeDocLook(w, r)
-}
-
-// isJSON answers whether a request body is the JSON shape. Anything else that is not an upload is read as JSON
-// anyway, so a client that mislabels its type gets the decoder's sentence rather than an archive error.
-func isJSON(ct string) bool {
-	return ct == "" || strings.Contains(strings.ToLower(ct), "json")
 }
 
 // readUpload takes a file body up to the intake's bound. It answers for itself so the caller only deals with

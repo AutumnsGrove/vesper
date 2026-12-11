@@ -173,7 +173,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 	for _, ref := range opf.Spine.Items {
 		href, ok := byID[ref.IDRef]
 		if !ok {
-			return Doc{}, fmt.Errorf("spine points at manifest id %q, which is not there", ref.IDRef)
+			return Doc{}, fmt.Errorf("%w: the spine names manifest id %q, which is not there", ErrNotBook, ref.IDRef)
 		}
 		if navPath != "" && href == navPath {
 			continue

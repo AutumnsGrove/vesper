@@ -181,6 +181,11 @@ func TestBrokenBooksAreNotBoxFaults(t *testing.T) {
 			"OEBPS/content.opf":      `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
 			"OEBPS/c1.xhtml":         `<html><body><p> </p></body></html>`,
 		},
+		"spine names a missing id": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c9"/></spine></package>`,
+			"OEBPS/c1.xhtml":         `<html><body><p>Words.</p></body></html>`,
+		},
 		"unreadable opf": {
 			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
 			"OEBPS/content.opf":      `<package><spine><`,
@@ -189,5 +194,22 @@ func TestBrokenBooksAreNotBoxFaults(t *testing.T) {
 		if _, err := ReadEPUB(zipOf(t, files)); !errors.Is(err, ErrNotBook) {
 			t.Errorf("%s: err = %v, want ErrNotBook", name, err)
 		}
+	}
+}
+
+// A zip whose entry data is corrupt is the client's file, not a fault on the box: the checksum failure inside
+// io.Copy has to carry ErrNotBook like the rest of them.
+func TestCorruptEntryIsNotABoxFault(t *testing.T) {
+	data := zipOf(t, map[string]string{"OEBPS/ch1.xhtml": "hellohellohello"})
+	corrupt := bytes.Replace(data, []byte("hellohellohello"), []byte("HELLOHELLOHELLO"), 1)
+	if bytes.Equal(corrupt, data) {
+		t.Fatal("the fixture did not contain the payload to corrupt")
+	}
+	g, err := OpenGuarded(corrupt)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := g.Read("OEBPS/ch1.xhtml"); !errors.Is(err, ErrNotBook) {
+		t.Fatalf("err = %v, want ErrNotBook", err)
 	}
 }

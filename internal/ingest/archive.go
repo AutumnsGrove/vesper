@@ -131,14 +131,17 @@ func (g *Guard) Read(name string) ([]byte, error) {
 
 	rc, err := f.Open()
 	if err != nil {
-		return nil, fmt.Errorf("open %q: %w", clean, err)
+		// A header the zip reader cannot make sense of is the file's fault, not the box's.
+		return nil, fmt.Errorf("%w: open %q: %w", ErrNotBook, clean, err)
 	}
 	defer rc.Close()
 
 	var buf bytes.Buffer
 	n, err := io.Copy(&buf, io.LimitReader(rc, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("read %q: %w", clean, err)
+		// A decompression or checksum failure inside an otherwise readable zip. The two size refusals below
+		// stay their own sentinels, because those are 413 and this is a 400.
+		return nil, fmt.Errorf("%w: read %q: %w", ErrNotBook, clean, err)
 	}
 	if n > limit {
 		if limit == remaining {
