@@ -11,25 +11,9 @@ import (
 	"golang.org/x/net/html"
 )
 
-// Chapter is what Q1 has to produce: a title and clean text, with the site's furniture and the book's
-// own contents page left out.
-type Chapter struct {
-	Title string
-	Text  string
-}
-
-// EPUB is the whole extraction result. There is no second coordinate space here: Text is the reader's
-// view of the chapter, and the offsets Q3 builds index the one normalised string.
-type EPUB struct {
-	Title    string
-	Author   string
-	Chapters []Chapter
-	Stats    Stats
-}
-
-// Stats is what S2 should log: which document the chapter list came from, how many entries it had, and
-// how many of those entries actually started a chapter. A book where AnchorsHit is far below NavEntries
-// is a book being read wrongly, and nothing else in the system would notice.
+// Stats is what the server logs about a book: which document supplied the chapter list, how many entries it
+// had, and how many of those entries actually started a chapter. A book where AnchorsHit is far below
+// NavEntries is a book being read wrongly, and nothing else in the system would notice.
 type Stats struct {
 	NavSource   string // "nav", "ncx" or "spine"
 	NavEntries  int
@@ -82,30 +66,30 @@ type opfXML struct {
 // the OPF, the NCX) are well-formed XML and go through encoding/xml. The content documents are not
 // XML: they carry named entities and unclosed tags, which is why the tokenizer is golang.org/x/net/html
 // and why TestXMLEntityIsWhyNotEncodingXML exists.
-func ReadEPUB(data []byte) (*EPUB, error) {
+func ReadEPUB(data []byte) (Doc, error) {
 	g, err := OpenGuarded(data)
 	if err != nil {
-		return nil, err
+		return Doc{}, err
 	}
 
 	var container containerXML
 	if err := unmarshalEntry(g, "META-INF/container.xml", &container); err != nil {
-		return nil, err
+		return Doc{}, err
 	}
 	if len(container.Rootfiles) == 0 {
-		return nil, errors.New("container.xml names no rootfile")
+		return Doc{}, errors.New("container.xml names no rootfile")
 	}
 	opfPath := path.Clean(container.Rootfiles[0].FullPath)
 	if !g.Has(opfPath) {
-		return nil, fmt.Errorf("%w: rootfile %q", ErrMissingEntry, opfPath)
+		return Doc{}, fmt.Errorf("%w: rootfile %q", ErrMissingEntry, opfPath)
 	}
 
 	var opf opfXML
 	if err := unmarshalEntry(g, opfPath, &opf); err != nil {
-		return nil, err
+		return Doc{}, err
 	}
 	if len(opf.Spine.Items) == 0 {
-		return nil, errors.New("package has an empty spine")
+		return Doc{}, errors.New("package has an empty spine")
 	}
 	base := path.Dir(opfPath)
 
@@ -143,7 +127,8 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		navSource = "spine"
 	}
 
-	out := &EPUB{}
+	out := &Doc{Source: "epub"}
+	stats := &out.Stats
 	for _, t := range opf.Metadata.Titles {
 		if s := strings.TrimSpace(t); s != "" {
 			out.Title = s
@@ -183,7 +168,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 	for _, ref := range opf.Spine.Items {
 		href, ok := byID[ref.IDRef]
 		if !ok {
-			return nil, fmt.Errorf("spine points at manifest id %q, which is not there", ref.IDRef)
+			return Doc{}, fmt.Errorf("spine points at manifest id %q, which is not there", ref.IDRef)
 		}
 		if navPath != "" && href == navPath {
 			continue
@@ -191,15 +176,15 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 		if !g.Has(href) {
 			// A missing spine file is a broken book. Answer with the name rather than skipping it
 			// silently: a chapter short is worse than a clear refusal.
-			return nil, fmt.Errorf("%w: spine item %q", ErrMissingEntry, href)
+			return Doc{}, fmt.Errorf("%w: spine item %q", ErrMissingEntry, href)
 		}
 		body, err := g.Read(href)
 		if err != nil {
-			return nil, err
+			return Doc{}, err
 		}
 		doc, err := html.Parse(strings.NewReader(string(decodeXHTML(body))))
 		if err != nil {
-			return nil, fmt.Errorf("parse %q: %w", href, err)
+			return Doc{}, fmt.Errorf("parse %q: %w", href, err)
 		}
 		anchorIDs := make(map[string]bool, len(anchorsByFile[href]))
 		for _, a := range anchorsByFile[href] {
@@ -219,7 +204,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				if text := joinSegments(segments); text != "" {
 					last := &out.Chapters[len(out.Chapters)-1]
 					last.Text += "\n\n" + text
-					out.Stats.Continued++
+					stats.Continued++
 				}
 				continue
 			}
@@ -238,7 +223,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 			if text != "" {
 				last := &out.Chapters[len(out.Chapters)-1]
 				last.Text += "\n\n" + text
-				out.Stats.Continued++
+				stats.Continued++
 			}
 			continue
 		}
@@ -275,7 +260,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 			if title == "" {
 				title = headingOf(doc)
 				if title != "" {
-					out.Stats.FromHeading++
+					stats.FromHeading++
 				}
 			}
 			if title == "" {
@@ -284,7 +269,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				// what Calibre leaves behind ("zk_book1_11ft_REFLOW3_2FINAL1_5").
 				if t := docTitle(doc); sensibleTitle(t, out.Title) {
 					title = t
-					out.Stats.FromTitle++
+					stats.FromTitle++
 				}
 			}
 			if title == "" {
@@ -292,22 +277,39 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				// 01_Cover.xhtml, copyright.html, titlepage.xhtml. It is a fallback, not a preference.
 				if t := labelFromPath(href); t != "" {
 					title = t
-					out.Stats.FromFile++
+					stats.FromFile++
 				}
 			}
 			if title == "" {
 				// Numbered at the end, against every title in the book: numbering here would collide
 				// with a real "Chapter 1" that arrives later in the spine.
-				out.Stats.Fallback++
+				stats.Fallback++
 			}
 			if fromNav {
-				out.Stats.FromNav++
+				stats.FromNav++
 			}
 			groupTitle = ""
 			titleFromNav = false
-			out.Chapters = append(out.Chapters, Chapter{Title: title, Text: text})
+			out.Chapters = append(out.Chapters, Chapter{Title: title, Text: text, Level: 1})
 			return len(out.Chapters) - 1
 		}
+		// Text before the first numeral in a file is the tail of the chapter before it, not a chapter named
+		// after the file: a book that puts its numbers in the text also splits its pages wherever the layout
+		// wanted to.
+		if len(marks) > 0 && marks[0].index > 0 && len(out.Chapters) > 0 {
+			lead := joinSegments(segments[:marks[0].index])
+			if lead != "" {
+				last := &out.Chapters[len(out.Chapters)-1]
+				last.Text += "\n\n" + lead
+				out.Stats.Continued++
+			}
+			segments = segments[marks[0].index:]
+			base := marks[0].index
+			for i := range marks {
+				marks[i].index -= base
+			}
+		}
+
 		mark := 0
 		for i, s := range segments {
 			if mark < len(marks) && marks[mark].index == i {
@@ -315,7 +317,7 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 				groupTitle = s.text
 				titleFromNav = true
 				nextRoman = marks[mark].value + 1
-				out.Stats.Numerals++
+				stats.Numerals++
 				mark++
 			}
 			if title, ok := titleByID[s.id]; ok && s.id != "" {
@@ -327,30 +329,32 @@ func ReadEPUB(data []byte) (*EPUB, error) {
 					lead := out.Chapters[idx].Text
 					out.Chapters = out.Chapters[:idx]
 					group = append(group, segment{text: lead})
-					out.Stats.Continued++
+					stats.Continued++
 				}
 				groupTitle = title
 				titleFromNav = true
 				anchored = true
-				out.Stats.AnchorsHit++
+				stats.AnchorsHit++
 			}
 			group = append(group, s)
 		}
 		flush()
 	}
 	if len(out.Chapters) == 0 {
-		return nil, errors.New("book has no chapters with text")
+		return Doc{}, errors.New("book has no chapters with text")
 	}
 	numberUnnamed(out.Chapters)
-	out.Stats.NavSource = navSource
-	out.Stats.NavEntries = len(navEntries)
+	stats.NavSource = navSource
+	stats.NavEntries = len(navEntries)
 	for _, e := range navEntries {
 		if e.id != "" {
-			out.Stats.NavAnchors++
+			stats.NavAnchors++
 		}
 	}
-	out.Stats.SpineFiles = len(opf.Spine.Items)
-	return out, nil
+	stats.SpineFiles = len(opf.Spine.Items)
+	return Doc{
+		Title: out.Title, Author: out.Author, Source: "epub", Chapters: out.Chapters, Stats: out.Stats,
+	}, nil
 }
 
 // navEntry is one line of the contents document: the file it points into, the anchor inside it (empty
@@ -648,6 +652,8 @@ func unmarshalEntry(g *Guard, name string, v any) error {
 	if err != nil {
 		return err
 	}
+	//nolint:gosec // encoding/xml expands no external entities and honours no DTD, so a hostile package
+	// document can only be malformed, which is a refusal rather than a read.
 	dec := xml.NewDecoder(strings.NewReader(string(body)))
 	// The OPF and container files may declare an encoding other than UTF-8; the decoder reads that
 	// itself, and charset handling stays standard library.

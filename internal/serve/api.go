@@ -155,6 +155,13 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
 	case errors.Is(err, ingest.ErrUnsupported):
 		writeError(w, http.StatusNotImplemented, err.Error())
+	case errors.Is(err, ingest.ErrTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+	case errors.Is(err, ingest.ErrEntryTooLarge), errors.Is(err, ingest.ErrTotalTooLarge), errors.Is(err, ingest.ErrTooManyEntries):
+		// A book that decompresses to more than a book is refused, not read hopefully.
+		writeError(w, http.StatusRequestEntityTooLarge, "that archive is larger than a book should be")
+	case errors.Is(err, ingest.ErrUnsafePath), errors.Is(err, ingest.ErrMissingEntry):
+		writeError(w, http.StatusBadRequest, "that file is not a book this box can read")
 	case errors.Is(err, narrate.ErrEmpty):
 		writeError(w, http.StatusBadRequest, "there is no text to read once it is cleaned up; paste some words")
 	case errors.Is(err, narrate.ErrTooLong):
@@ -265,20 +272,35 @@ func (a *API) docSpec(ctx context.Context, id string) (narrate.Spec, error) {
 	return spec, nil
 }
 
+// createDocument takes either a JSON body (a paste, or a link once the fetch lands) or the raw bytes of a
+// file, which is how an epub arrives. A browser sends application/octet-stream for an epub as often as the
+// right type, so the file's name in the query is what tells the box what it was given.
 func (a *API) createDocument(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Title string `json:"title"`
-		Text  string `json:"text"`
-		URL   string `json:"url"`
+	var src ingest.Source
+	if ct := r.Header.Get("Content-Type"); ct == "" || strings.HasPrefix(ct, "application/json") {
+		var in struct {
+			Title string `json:"title"`
+			Text  string `json:"text"`
+			URL   string `json:"url"`
+		}
+		if !decode(w, r, maxDocumentBody, &in) {
+			return
+		}
+		src = ingest.Source{Text: in.Text, URL: in.URL, Name: in.Title}
+	} else {
+		body, ok := readUpload(w, r)
+		if !ok {
+			return
+		}
+		src = ingest.Source{Data: body, Name: r.URL.Query().Get("name")}
 	}
-	if !decode(w, r, maxDocumentBody, &in) {
-		return
-	}
-	doc, err := ingest.Ingest(r.Context(), ingest.Source{Text: in.Text, URL: in.URL, Name: in.Title})
+
+	doc, err := ingest.Ingest(r.Context(), src)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	a.logIngest(r, doc)
 	nd, err := narrate.FromDoc(doc)
 	if err != nil {
 		a.fail(w, r, err)
@@ -879,4 +901,33 @@ func (a *API) deleteDocAppearance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.writeDocLook(w, r)
+}
+
+// readUpload takes a file body up to the intake's bound. It answers for itself so the caller only deals with
+// the success case, and the refusal names the number the file would have to fit under.
+func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, ingest.MaxUpload+1))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "the upload stopped before it finished; try again")
+		return nil, false
+	}
+	if int64(len(body)) > ingest.MaxUpload {
+		writeError(w, http.StatusRequestEntityTooLarge,
+			fmt.Sprintf("that file is over %d MiB", ingest.MaxUpload>>20))
+		return nil, false
+	}
+	if len(body) == 0 {
+		writeError(w, http.StatusBadRequest, "there is nothing in that file to read")
+		return nil, false
+	}
+	return body, true
+}
+
+// logIngest writes one line per book, because how a chapter list was found is the only signal that a book is
+// being read wrongly and nothing else in the system would notice.
+func (a *API) logIngest(r *http.Request, doc ingest.Doc) {
+	s := doc.Stats
+	a.log().Info("ingested", "source", doc.Source, "chapters", len(doc.Chapters), "words_hint", len(doc.Title),
+		"nav", s.NavSource, "nav_entries", s.NavEntries, "anchors_hit", s.AnchorsHit, "spine_files", s.SpineFiles,
+		"continued", s.Continued, "numerals", s.Numerals, "login", Identity(r.Context()))
 }

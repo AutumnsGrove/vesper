@@ -1,5 +1,9 @@
 # The ingest spike (F1-lite), throwaway
 
+**The epub reader has moved out of here.** `epub.go`, the archive guard and the charset widening are now
+`internal/ingest`, with the fixtures the corpus taught, so this directory keeps only the URL fetch (the last
+part of S2 to land) and the record in `../../2026-12-11-ingest-feasibility.md`.
+
 This is a spike in the sense `docs/spikes/x1` is one: its own module, nothing of it imported by
 `internal/`, a note that ends in go or no-go (`../../2026-12-11-ingest-feasibility.md`).
 

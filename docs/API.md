@@ -23,7 +23,7 @@ sends, what it gets, and the few places it differs from the sketch in `PLAN.md` 
 
 | | |
 |---|---|
-| `POST /api/v1/documents` | `{"text": "...", "title": "..."}`. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. `{"url": ...}` is `501` until the fetch slice of S2, and says so rather than failing obscurely. |
+| `POST /api/v1/documents` | Two shapes. **JSON** `{"text": "...", "title": "..."}`, or `{"url": ...}` which is `501` until the fetch slice of S2 and says so rather than failing obscurely. **A file**, as the raw request body with `?name=<filename>`, which is how an epub arrives: the name tells the box what it was given because browsers send `application/octet-stream` for an epub as often as the right type. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. |
 | `GET /api/v1/documents` | `?limit=1..100` (50) `&cursor=`. `{"documents": [...], "next_cursor": "..." or null}`, newest first. A cursor is opaque. Each row has `id`, `title`, `source`, `word_count`, `chapters`, `chunks`, `narrated`, `duration_ms` and `progress`. `narrated` counts the chunks that need nothing more in the document's own voice (recorded, or with nothing to say), so `narrated == chunks` is a finished recording; `duration_ms` is the recorded length so far, or null before any; `progress` is as in the document, or null. |
 | `GET /api/v1/documents/{id}` | The document: `id`, `title`, `word_count`, `chunks`, `chapters` (`idx`, `title`, `level`, `start`, `end`), `progress` (`chunk`, `chapter`, `word`, `updated_at`, or null), `model`, `voice` (see below) and `text`. |
 | `DELETE /api/v1/documents/{id}` | Without `?confirm=1` it changes nothing and answers `409` with `would_remove` (`chunks`, `words`, `text_bytes`). With it, `204`. Recordings are never removed. |
@@ -32,7 +32,8 @@ The id is the first 16 hex characters of the SHA-256 of the normalised text, so 
 document wherever it is saved. `internal/ingest` reads the source into chapters and `text.Assemble` builds the
 one string from them, so a document with chapters has one span per chapter and every offset points into that
 string. A text with no letter or digit in it is `400` ("nothing to read"), one over 4 MiB once normalised is
-`413`, and a source this box cannot read yet is `501`.
+`413`, an upload over 25 MiB is `413`, an archive that decompresses past its bounds or carries an entry name
+that would leave the archive is `400`, and a source this box cannot read yet is `501`.
 
 A document's **voice** is the one its most recent narration asked for, whatever became of that job, because asking
 for a voice is choosing it (D30); a document nobody has narrated has the default. `GET /documents/{id}` reports it

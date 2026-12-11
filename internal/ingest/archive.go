@@ -20,11 +20,16 @@ const (
 )
 
 var (
+	// ErrTooManyEntries is an archive with more files than a book has.
 	ErrTooManyEntries = errors.New("archive has more entries than the cap")
-	ErrEntryTooLarge  = errors.New("archive entry is larger than the per-entry cap")
-	ErrTotalTooLarge  = errors.New("archive decompresses to more than the total cap")
-	ErrUnsafePath     = errors.New("archive entry name is not a clean relative path")
-	ErrMissingEntry   = errors.New("archive does not contain the named entry")
+	// ErrEntryTooLarge is one entry that decompresses past the per-entry cap.
+	ErrEntryTooLarge = errors.New("archive entry is larger than the per-entry cap")
+	// ErrTotalTooLarge is an archive that decompresses past the total cap, which is what a bomb does.
+	ErrTotalTooLarge = errors.New("archive decompresses to more than the total cap")
+	// ErrUnsafePath is a name that would leave the archive: absolute, traversing, or a duplicate.
+	ErrUnsafePath = errors.New("archive entry name is not a clean relative path")
+	// ErrMissingEntry is a spine or container pointing at a file the archive does not contain.
+	ErrMissingEntry = errors.New("archive does not contain the named entry")
 )
 
 // Guard is a zip reader that has to be asked for anything it hands out. Every read goes through the
@@ -113,7 +118,9 @@ func (g *Guard) Read(name string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrMissingEntry, clean)
 	}
-	if int64(f.UncompressedSize64) > g.maxEntry {
+	// The header's size is unsigned and the caps are ours, so compare in uint64 rather than converting the
+	// header down, which is where an overflow would hide.
+	if g.maxEntry >= 0 && f.UncompressedSize64 > uint64(g.maxEntry) {
 		return nil, fmt.Errorf("%w: %q declares %d bytes", ErrEntryTooLarge, clean, f.UncompressedSize64)
 	}
 	remaining := g.maxTotal - g.read

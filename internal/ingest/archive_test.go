@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
-	"net/netip"
 	"strings"
 	"testing"
 )
@@ -131,41 +130,5 @@ func TestDuplicateEntryName(t *testing.T) {
 	}
 	if _, err := OpenGuarded(buf.Bytes()); !errors.Is(err, ErrUnsafePath) {
 		t.Fatalf("err = %v, want ErrUnsafePath", err)
-	}
-}
-
-func mustAddr(t *testing.T, s string) netip.Addr {
-	t.Helper()
-	addr, err := netip.ParseAddr(s)
-	if err != nil {
-		t.Fatalf("parse %q: %v", s, err)
-	}
-	return addr
-}
-
-func TestReadMissingEntry(t *testing.T) {
-	data := zipOf(t, map[string]string{"OEBPS/ch1.xhtml": "<p>fine</p>"})
-	g, err := OpenGuarded(data)
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	if _, err := g.Read("OEBPS/ch2.xhtml"); !errors.Is(err, ErrMissingEntry) {
-		t.Fatalf("err = %v, want ErrMissingEntry", err)
-	}
-	if !g.Has("OEBPS/ch1.xhtml") || g.Has("OEBPS/ch2.xhtml") {
-		t.Error("Has disagrees with Read")
-	}
-}
-
-// A container that points outside the archive is refused by the same guard as a hostile entry name.
-func TestContainerRootfileTraversal(t *testing.T) {
-	data := zipOf(t, map[string]string{
-		"META-INF/container.xml": `<?xml version="1.0"?>
-<container><rootfiles><rootfile full-path="../content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-		"OEBPS/content.opf": `<?xml version="1.0"?><package><spine><itemref idref="c1"/></spine></package>`,
-	})
-	_, err := ReadEPUB(data)
-	if !errors.Is(err, ErrMissingEntry) && !errors.Is(err, ErrUnsafePath) {
-		t.Fatalf("err = %v, want a refusal", err)
 	}
 }

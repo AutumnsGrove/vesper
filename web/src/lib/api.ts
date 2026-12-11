@@ -118,6 +118,22 @@ export function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong. Try again.';
 }
 
+/** An upload: the body is the file itself. Errors are read the same way as a JSON call's. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { method: 'POST', body: file });
+  } catch {
+    throw new ApiError(0, 'Vesper cannot be reached. Check your connection and try again.');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? `The service answered ${res.status}.`);
+  }
+  return data as T;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -146,6 +162,10 @@ export const api = {
   getDocument: (id: string) => call<Doc>('GET', `/documents/${id}`),
   addText: (text: string, title?: string) =>
     call<Doc>('POST', '/documents', { text, ...(title ? { title } : {}) }),
+  // A file goes up as its own bytes, not as JSON: base64 in a request body costs a third more and the
+  // upload bound is already 25 MiB. The name rides in the query so the box knows what it was given, because
+  // browsers send application/octet-stream for an epub more often than the right type.
+  addFile: (file: File) => upload<Doc>(`/documents?name=${encodeURIComponent(file.name)}`, file),
   narrate: (id: string, opts: { voice?: string; model?: string; chapter?: number } = {}) =>
     call<{ job: Job; created: boolean }>('POST', `/documents/${id}/narrate`, opts),
   getJob: (id: string) => call<Job>('GET', `/jobs/${id}`),

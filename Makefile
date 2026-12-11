@@ -10,7 +10,7 @@ LDFLAGS     := -s -w -X $(VERSION_PKG).Version=$(VERSION)
 GOFUMPT     ?= $(shell command -v gofumpt 2>/dev/null || echo "$(GO) run mvdan.cc/gofumpt@v0.12.0")
 
 .DEFAULT_GOAL := help
-.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts watcher-test backup-test web web-check build run docker clean voicebox-install voicebox-test
+.PHONY: help check check-fast fmt fmt-check vet lint test nocgo scripts watcher-test backup-test ingest-corpus web web-check build run docker clean voicebox-install voicebox-test
 
 help: ## List the commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -53,6 +53,14 @@ watcher-test: ## The update watcher's paths, against fake docker, curl and timeo
 
 backup-test: ## The nightly backup's paths, against fake docker and rclone commands
 	bash deploy/backup/test.sh
+
+# The live epub corpus: Autumn's own library, not in the repository. Skips quietly when it is not there, so CI
+# is unaffected. Point CORPUS at another folder to read that instead.
+CORPUS ?= $(HOME)/Library/Mobile Documents/com~apple~CloudDocs/Books
+
+ingest-corpus: ## Read the live epub corpus and check every chapter slices (needs the books on disk)
+	@if [ ! -d "$(CORPUS)" ]; then echo "ingest-corpus: no books at $(CORPUS); set CORPUS=... to run it"; exit 0; fi
+	VESPER_EPUB_CORPUS="$(CORPUS)" $(GO) test ./internal/ingest -run TestCorpus -count=1 -v
 
 web: ## Build the frontend into web/build
 	cd $(WEB_DIR) && $(PNPM) install --frozen-lockfile
