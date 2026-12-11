@@ -111,7 +111,7 @@ func (r *rig) start(t *testing.T) (stop func()) {
 
 func (r *rig) add(t *testing.T, raw string) store.Document {
 	t.Helper()
-	nd, err := Paste("", raw)
+	nd, err := Paste(context.Background(), "", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,11 +185,11 @@ func TestNarrationsCountsAPageAndAgreesWithOneDocument(t *testing.T) {
 }
 
 func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
-	a, err := Paste("", story)
+	a, err := Paste(context.Background(), "", story)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Paste("Another title", "  "+story+"\n\n\n")
+	b, err := Paste(context.Background(), "Another title", "  "+story+"\n\n\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,11 +212,11 @@ func TestPastingTheSameTextTwiceIsTheSameDocument(t *testing.T) {
 
 func TestPasteRefusesTextThereIsNothingToRead(t *testing.T) {
 	for _, raw := range []string{"", "   \n\n\t ", "\u00a0\u200b"} {
-		if _, err := Paste("", raw); !errors.Is(err, ErrEmpty) {
+		if _, err := Paste(context.Background(), "", raw); !errors.Is(err, ErrEmpty) {
 			t.Errorf("Paste(%q) = %v, want ErrEmpty", raw, err)
 		}
 	}
-	if _, err := Paste("", strings.Repeat("word ", MaxText/5+10)); !errors.Is(err, ErrTooLong) {
+	if _, err := Paste(context.Background(), "", strings.Repeat("word ", MaxText/5+10)); !errors.Is(err, ErrTooLong) {
 		t.Errorf("an over-long text gave %v, want ErrTooLong", err)
 	}
 }
