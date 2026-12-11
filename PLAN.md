@@ -7,8 +7,10 @@ each word as the audio plays. You read and listen at the same time, which is the
 reading possible on a bad attention day.
 
 **Status:** stage 1, a way in, is built: CI publishes a multi-arch image, the box pulls it by digest and
-serves it behind `tailscale serve`, and stage 0's skeleton is what runs. The plan is still the source of
-truth for **what** and **why**.
+serves it behind `tailscale serve`. S1, the player, is the work in hand: paste text, narrate through two
+voice boxes, and read along with the highlight is all live on the box, and the layouts for the iPad and
+the laptop are next. S2, ingest, has not started. The plan is still the source of truth for **what** and
+**why**.
 **Repo:** [github.com/AutumnsGrove/vesper](https://github.com/AutumnsGrove/vesper), public, MIT
 **Port:** 8900, reserved 2026-12-07. Loopback only; `tailscale serve` is the only way in.
 **Box doc:** [homelab/docs/vesper.md](https://github.com/AutumnsGrove/homelab/blob/main/docs/vesper.md)
@@ -486,10 +488,10 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 3 | Data layer | schema, migrations, `snapshot` subcommand, `doctor` | done |
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
-| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker, appearance and chapters done; the server settings and the mini player next |
+| S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker, appearance, chapters and focus mode done; next is the wide reader for the iPad and the laptop, then the library on a laptop with delete, bookmarks, the mini player and the settings screen |
 | S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
-| S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | not started |
+| S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | both boxes deployed and in the chain (`VESPER_TTS_URL=<Air>,<mini>`); measurement and the wiring are in `docs/spikes/2026-12-11-mini-voicebox.md`; the catalogue editor, re-narrate a chapter and the failover drill are left |
 | S5 | The vault | content-addressed segments, R2 as authority, cold fetch, nightly sync, restore drill, per-chapter rendition history | not started |
 | S6 | A consumer | Harbor gets audio through the same v1 API. Surface deliberately undecided | not started |
 | R | Release | `v1.0.0` on a green main, notes, digest | not started |
