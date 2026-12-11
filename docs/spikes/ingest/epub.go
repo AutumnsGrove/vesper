@@ -1,0 +1,867 @@
+package ingest
+
+import (
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"path"
+	"strings"
+	"unicode"
+
+	"golang.org/x/net/html"
+)
+
+// Chapter is what Q1 has to produce: a title and clean text, with the site's furniture and the book's
+// own contents page left out.
+type Chapter struct {
+	Title string
+	Text  string
+}
+
+// EPUB is the whole extraction result. There is no second coordinate space here: Text is the reader's
+// view of the chapter, and the offsets Q3 builds index the one normalised string.
+type EPUB struct {
+	Title    string
+	Author   string
+	Chapters []Chapter
+	Stats    Stats
+}
+
+// Stats is what S2 should log: which document the chapter list came from, how many entries it had, and
+// how many of those entries actually started a chapter. A book where AnchorsHit is far below NavEntries
+// is a book being read wrongly, and nothing else in the system would notice.
+type Stats struct {
+	NavSource   string // "nav", "ncx" or "spine"
+	NavEntries  int
+	NavAnchors  int // entries that named an anchor rather than a whole file
+	AnchorsHit  int
+	SpineFiles  int
+	FromNav     int
+	FromHeading int
+	FromTitle   int
+	FromFile    int
+	Fallback    int
+	Continued   int // front matter and split files folded into the chapter they belong to
+	Numerals    int // chapters found by counting numerals, only when the contents is degenerate
+}
+
+// Q1, part one: the container is XML the standard library reads without complaint.
+type containerXML struct {
+	Rootfiles []struct {
+		FullPath  string `xml:"full-path,attr"`
+		MediaType string `xml:"media-type,attr"`
+	} `xml:"rootfiles>rootfile"`
+}
+
+// Q1, part two: the OPF. Namespace prefixes are irrelevant to encoding/xml's local-name matching, so
+// `dc:title` lands on Title and `opf:role` is simply not asked for.
+type opfXML struct {
+	Metadata struct {
+		Titles   []string `xml:"title"`
+		Creators []string `xml:"creator"`
+	} `xml:"metadata"`
+	Manifest struct {
+		Items []struct {
+			ID         string `xml:"id,attr"`
+			Href       string `xml:"href,attr"`
+			MediaType  string `xml:"media-type,attr"`
+			Properties string `xml:"properties,attr"`
+		} `xml:"item"`
+	} `xml:"manifest"`
+	Spine struct {
+		Toc   string `xml:"toc,attr"`
+		Items []struct {
+			IDRef string `xml:"idref,attr"`
+		} `xml:"itemref"`
+	} `xml:"spine"`
+}
+
+// ReadEPUB is the whole epub answer in one function: container, package, spine, contents, text.
+//
+// epub is a zip of XHTML, so nothing here needs an epub library. The package documents (container.xml,
+// the OPF, the NCX) are well-formed XML and go through encoding/xml. The content documents are not
+// XML: they carry named entities and unclosed tags, which is why the tokenizer is golang.org/x/net/html
+// and why TestXMLEntityIsWhyNotEncodingXML exists.
+func ReadEPUB(data []byte) (*EPUB, error) {
+	g, err := OpenGuarded(data)
+	if err != nil {
+		return nil, err
+	}
+
+	var container containerXML
+	if err := unmarshalEntry(g, "META-INF/container.xml", &container); err != nil {
+		return nil, err
+	}
+	if len(container.Rootfiles) == 0 {
+		return nil, errors.New("container.xml names no rootfile")
+	}
+	opfPath := path.Clean(container.Rootfiles[0].FullPath)
+	if !g.Has(opfPath) {
+		return nil, fmt.Errorf("%w: rootfile %q", ErrMissingEntry, opfPath)
+	}
+
+	var opf opfXML
+	if err := unmarshalEntry(g, opfPath, &opf); err != nil {
+		return nil, err
+	}
+	if len(opf.Spine.Items) == 0 {
+		return nil, errors.New("package has an empty spine")
+	}
+	base := path.Dir(opfPath)
+
+	// The one place a book's furniture hides: the contents document is in the spine of most epubs, and
+	// narrating "Contents Chapter One 3 Chapter Two 41" is the bug this skips. The NCX below is the same
+	// list in the older format, and the spine order is the fallback when a book has neither.
+	navPath, navEntries := "", []navEntry{}
+	for _, it := range opf.Manifest.Items {
+		if strings.Contains(" "+it.Properties+" ", " nav ") {
+			navPath = resolve(base, it.Href)
+			navEntries = readNav(g, navPath)
+			break
+		}
+	}
+
+	// An epub 2 book has no nav document and keeps its chapter list in an NCX, named by the spine's toc
+	// attribute. Three of the four books this was tried on have one and one of them has no nav at all,
+	// so the NCX is not optional: without it, that book's chapter titles are "Chapter 1" through
+	// "Chapter 21" and its anchor structure is invisible.
+	navSource := "nav"
+	if len(navEntries) == 0 {
+		ncxPath := ""
+		for _, it := range opf.Manifest.Items {
+			if it.ID == opf.Spine.Toc || it.MediaType == "application/x-dtbncx+xml" {
+				ncxPath = resolve(base, it.Href)
+				break
+			}
+		}
+		if ncxPath != "" && g.Has(ncxPath) {
+			navEntries = readNCX(g, ncxPath)
+			navSource = "ncx"
+		}
+	}
+	if len(navEntries) == 0 {
+		navSource = "spine"
+	}
+
+	out := &EPUB{}
+	for _, t := range opf.Metadata.Titles {
+		if s := strings.TrimSpace(t); s != "" {
+			out.Title = s
+			break
+		}
+	}
+	if len(opf.Metadata.Creators) > 0 {
+		out.Author = strings.TrimSpace(opf.Metadata.Creators[0])
+	}
+
+	// A contents page with one entry for a book of many files is not a contents page. House of Leaves is
+	// 252 spine files and a single NCX entry, so the only structure left in it is a chapter number alone
+	// in a paragraph. That is the one case where the walk reads structure out of the text itself.
+	degenerate := len(navEntries) == 1 && len(opf.Spine.Items) > 3
+	nextRoman := 1 // the numeral run has to start at I and count up, or it is page numbers
+
+	byID := make(map[string]string, len(opf.Manifest.Items))
+	for _, it := range opf.Manifest.Items {
+		byID[it.ID] = resolve(base, it.Href)
+	}
+
+	// The contents document is grouped by the file each entry points into. A book that puts one
+	// chapter in one file has one file-level entry each; a book that packs ten chapters into one file
+	// has ten entries with anchors, and the anchors are the real chapter boundaries.
+	fileTitles := map[string]string{}
+	anchorsByFile := map[string][]navEntry{}
+	for _, e := range navEntries {
+		if e.id == "" {
+			if fileTitles[e.file] == "" {
+				fileTitles[e.file] = e.title
+			}
+			continue
+		}
+		anchorsByFile[e.file] = append(anchorsByFile[e.file], e)
+	}
+
+	for _, ref := range opf.Spine.Items {
+		href, ok := byID[ref.IDRef]
+		if !ok {
+			return nil, fmt.Errorf("spine points at manifest id %q, which is not there", ref.IDRef)
+		}
+		if navPath != "" && href == navPath {
+			continue
+		}
+		if !g.Has(href) {
+			// A missing spine file is a broken book. Answer with the name rather than skipping it
+			// silently: a chapter short is worse than a clear refusal.
+			return nil, fmt.Errorf("%w: spine item %q", ErrMissingEntry, href)
+		}
+		body, err := g.Read(href)
+		if err != nil {
+			return nil, err
+		}
+		doc, err := html.Parse(strings.NewReader(string(decodeXHTML(body))))
+		if err != nil {
+			return nil, fmt.Errorf("parse %q: %w", href, err)
+		}
+		anchorIDs := make(map[string]bool, len(anchorsByFile[href]))
+		for _, a := range anchorsByFile[href] {
+			anchorIDs[a.id] = true
+		}
+		segments := extractSegments(doc, anchorIDs)
+		var marks []numeralMark
+		if degenerate {
+			marks = numeralMarkers(segments, nextRoman)
+			// Only a file that is genuinely nameless continues the chapter before it, which means no
+			// heading, no file-level contents name and no anchored one either. A book with no contents
+			// page but real <h1> headings is not degenerate, and its headings must keep making chapters:
+			// folding without this guard turned five headed files into one 200-page chapter. The anchored
+			// check is the asymmetry that lost a degenerate book's single contents entry entirely.
+			if len(marks) == 0 && len(out.Chapters) > 0 && headingOf(doc) == "" &&
+				fileTitles[href] == "" && len(anchorsByFile[href]) == 0 {
+				if text := joinSegments(segments); text != "" {
+					last := &out.Chapters[len(out.Chapters)-1]
+					last.Text += "\n\n" + text
+					out.Stats.Continued++
+				}
+				continue
+			}
+		}
+
+		// A file the contents page never names, with no heading of its own, is a *split* of the chapter
+		// before it. Calibre cuts books into text/part0000_split_013.html with the original filename in
+		// <title> and no heading at all; giving each one a chapter of its own turns a 13-chapter book
+		// into 30 chapters called "Chapter 1" to "Chapter 30". Its paragraphs join the chapter it
+		// belongs to instead.
+		// Not when the contents is degenerate: there the segments have to reach the numeral check below,
+		// and folding them into the chapter before would hide the book's only structure.
+		if !degenerate && len(anchorsByFile[href]) == 0 && fileTitles[href] == "" &&
+			headingOf(doc) == "" && len(out.Chapters) > 0 {
+			text := joinSegments(segments)
+			if text != "" {
+				last := &out.Chapters[len(out.Chapters)-1]
+				last.Text += "\n\n" + text
+				out.Stats.Continued++
+			}
+			continue
+		}
+
+		// The contents entries for this file, by anchor. An entry starts a chapter at the segment that
+		// carries its anchor id, which is the one rule. A title match was tried and dropped: it split
+		// again at a repeated heading and bought nothing once the ids were read correctly (see the note,
+		// Q1). An entry whose anchor is missing from the body simply never fires, and it does not block
+		// the entries after it, which is why this is a lookup and not a queue.
+		titleByID := make(map[string]string, len(anchorsByFile[href]))
+		for _, a := range anchorsByFile[href] {
+			if _, seen := titleByID[a.id]; !seen {
+				titleByID[a.id] = a.title
+			}
+		}
+
+		var group []segment
+		groupTitle := ""
+		titleFromNav := false
+		anchored := false
+
+		flush := func() int {
+			text := joinSegments(group)
+			group = group[:0]
+			if text == "" {
+				return -1
+			}
+			title := groupTitle
+			fromNav := titleFromNav
+			if title == "" {
+				title = fileTitles[href]
+				fromNav = title != ""
+			}
+			if title == "" {
+				title = headingOf(doc)
+				if title != "" {
+					out.Stats.FromHeading++
+				}
+			}
+			if title == "" {
+				// The publisher's own <title> is often the only name a front-matter file has ("Cover",
+				// "Title Page"). It is rejected when it is the book's own title or a filename, which is
+				// what Calibre leaves behind ("zk_book1_11ft_REFLOW3_2FINAL1_5").
+				if t := docTitle(doc); sensibleTitle(t, out.Title) {
+					title = t
+					out.Stats.FromTitle++
+				}
+			}
+			if title == "" {
+				// The file's own name is the last thing that knows what a front-matter file is:
+				// 01_Cover.xhtml, copyright.html, titlepage.xhtml. It is a fallback, not a preference.
+				if t := labelFromPath(href); t != "" {
+					title = t
+					out.Stats.FromFile++
+				}
+			}
+			if title == "" {
+				// Numbered at the end, against every title in the book: numbering here would collide
+				// with a real "Chapter 1" that arrives later in the spine.
+				out.Stats.Fallback++
+			}
+			if fromNav {
+				out.Stats.FromNav++
+			}
+			groupTitle = ""
+			titleFromNav = false
+			out.Chapters = append(out.Chapters, Chapter{Title: title, Text: text})
+			return len(out.Chapters) - 1
+		}
+		mark := 0
+		for i, s := range segments {
+			if mark < len(marks) && marks[mark].index == i {
+				flush()
+				groupTitle = s.text
+				titleFromNav = true
+				nextRoman = marks[mark].value + 1
+				out.Stats.Numerals++
+				mark++
+			}
+			if title, ok := titleByID[s.id]; ok && s.id != "" {
+				idx := flush()
+				// The text before a file's first anchor is the title page, and it is often headed with
+				// the same words as the chapter that follows. Standing alone it becomes a second chapter
+				// called "Chapter 1", which reads as a bug in the contents list. Fold it in.
+				if !anchored && idx >= 0 && out.Chapters[idx].Title == title {
+					lead := out.Chapters[idx].Text
+					out.Chapters = out.Chapters[:idx]
+					group = append(group, segment{text: lead})
+					out.Stats.Continued++
+				}
+				groupTitle = title
+				titleFromNav = true
+				anchored = true
+				out.Stats.AnchorsHit++
+			}
+			group = append(group, s)
+		}
+		flush()
+	}
+	if len(out.Chapters) == 0 {
+		return nil, errors.New("book has no chapters with text")
+	}
+	numberUnnamed(out.Chapters)
+	out.Stats.NavSource = navSource
+	out.Stats.NavEntries = len(navEntries)
+	for _, e := range navEntries {
+		if e.id != "" {
+			out.Stats.NavAnchors++
+		}
+	}
+	out.Stats.SpineFiles = len(opf.Spine.Items)
+	return out, nil
+}
+
+// navEntry is one line of the contents document: the file it points into, the anchor inside it (empty
+// when it points at the file itself), and the title it gives.
+type navEntry struct {
+	file  string
+	id    string
+	title string
+}
+
+// readNav reads the contents document into the order a reader would see. No nav returns nothing, which
+// makes the spine the fallback the brief asks for.
+func readNav(g *Guard, navPath string) []navEntry {
+	var entries []navEntry
+	if navPath == "" || !g.Has(navPath) {
+		return entries
+	}
+	body, err := g.Read(navPath)
+	if err != nil {
+		return entries
+	}
+	doc, err := html.Parse(strings.NewReader(string(decodeXHTML(body))))
+	if err != nil {
+		return entries
+	}
+	nav := firstNav(doc)
+	if nav == nil {
+		return entries
+	}
+	base := path.Dir(navPath)
+	walk(nav, func(n *html.Node) {
+		if n.Type != html.ElementNode || n.Data != "a" {
+			return
+		}
+		href, _ := attr(n, "href")
+		title := strings.Join(strings.Fields(textOf(n)), " ")
+		if href == "" || title == "" {
+			return
+		}
+		file, anchor := href, ""
+		if i := strings.IndexByte(href, '#'); i >= 0 {
+			file, anchor = href[:i], href[i+1:]
+		}
+		if file == "" {
+			return // a link to an anchor in the contents page itself, not a chapter
+		}
+		entries = append(entries, navEntry{file: resolve(base, file), id: anchor, title: title})
+	})
+	return entries
+}
+
+func firstNav(doc *html.Node) *html.Node {
+	var found *html.Node
+	walk(doc, func(n *html.Node) {
+		if found != nil || n.Type != html.ElementNode || n.Data != "nav" {
+			return
+		}
+		if t, _ := attr(n, "epub:type"); strings.Contains(t, "toc") {
+			found = n
+		}
+	})
+	if found != nil {
+		return found
+	}
+	walk(doc, func(n *html.Node) {
+		if found == nil && n.Type == html.ElementNode && n.Data == "nav" {
+			found = n
+		}
+	})
+	return found
+}
+
+// blockTags are the elements that end a paragraph. Everything else is inline and its whitespace
+// collapses into the run.
+var blockTags = map[string]bool{
+	"p": true, "div": true, "section": true, "article": true, "blockquote": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"li": true, "tr": true, "br": true, "hr": true, "figcaption": true, "pre": true,
+}
+
+// segment is one paragraph, plus the id of the element that starts it when there was one. The ids are
+// how a book that packs ten chapters into one XHTML file still has ten chapters: the contents page
+// points at `#pgepubid00042`, and that is the boundary a reader means.
+type segment struct {
+	text string
+	id   string
+}
+
+// extractSegments walks the body and gives back its paragraphs in document order.
+func extractSegments(doc *html.Node, want map[string]bool) []segment {
+	body := findBody(doc)
+	if body == nil {
+		return nil
+	}
+	var segs []segment
+	var cur []string
+	pending := ""
+	flush := func() {
+		if len(cur) == 0 {
+			return
+		}
+		segs = append(segs, segment{text: strings.Join(cur, " "), id: pending})
+		cur = cur[:0]
+		pending = ""
+	}
+
+	var visit func(*html.Node)
+	visit = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			switch n.Data {
+			case "script", "style", "head", "nav", "svg":
+				return // never narrated
+			}
+			if blockTags[n.Data] {
+				flush()
+				defer flush()
+			}
+			if id, ok := attr(n, "id"); ok && id != "" {
+				// A boundary can carry two ids and they are not the same one. Project Gutenberg writes
+				// <a id="link2HCH0009"></a> and then <h2 id="pgepubid00013"> for one chapter, and the
+				// contents page names the second. Whichever id the contents page quotes wins, or the
+				// walker takes the first and the anchor match finds nothing.
+				switch {
+				case want[id] && !want[pending]:
+					pending = id
+				case pending == "":
+					pending = id
+				}
+			}
+		}
+		if n.Type == html.TextNode {
+			cur = append(cur, strings.Fields(n.Data)...)
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			visit(c)
+		}
+	}
+	visit(body)
+	flush()
+	return segs
+}
+
+// joinSegments writes paragraphs back out separated by one blank line, which is the paragraph shape
+// text.Normalise keeps.
+func joinSegments(segs []segment) string {
+	parts := make([]string, 0, len(segs))
+	for _, s := range segs {
+		if s.text != "" {
+			parts = append(parts, s.text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// docTitle is the text of the document's <title>.
+func docTitle(doc *html.Node) string {
+	var found string
+	walk(doc, func(n *html.Node) {
+		if found == "" && n.Type == html.ElementNode && n.Data == "title" {
+			found = strings.Join(strings.Fields(textOf(n)), " ")
+		}
+	})
+	return found
+}
+
+// placeholderTitles are what a converter writes when it has nothing. "unnamed" is what this book's 252
+// files are called.
+var placeholderTitles = map[string]bool{
+	"unnamed": true, "unknown": true, "untitled": true, "no title": true, "document": true,
+	"new document": true, "index": true,
+}
+
+// sensibleTitle answers whether a <title> is worth showing as a chapter title.
+func sensibleTitle(title, bookTitle string) bool {
+	t := strings.TrimSpace(title)
+	switch {
+	case t == "", len(t) > 120:
+		return false
+	case bookTitle != "" && strings.EqualFold(t, strings.TrimSpace(bookTitle)):
+		return false
+	case strings.ContainsAny(t, "_\\/"):
+		return false
+	case placeholderTitles[strings.ToLower(t)]:
+		return false
+	case strings.Contains(t, ".xhtm"), strings.Contains(t, ".htm"), strings.Contains(t, ".html"):
+		return false
+	}
+	return true
+}
+
+func headingOf(doc *html.Node) string {
+	var found string
+	walk(doc, func(n *html.Node) {
+		if found != "" || n.Type != html.ElementNode || n.Data != "h1" {
+			return
+		}
+		found = strings.Join(strings.Fields(textOf(n)), " ")
+	})
+	return found
+}
+
+func findBody(n *html.Node) *html.Node {
+	var body *html.Node
+	walk(n, func(x *html.Node) {
+		if body == nil && x.Type == html.ElementNode && x.Data == "body" {
+			body = x
+		}
+	})
+	if body == nil {
+		return n
+	}
+	return body
+}
+
+func textOf(n *html.Node) string {
+	var b strings.Builder
+	walk(n, func(x *html.Node) {
+		if x.Type == html.TextNode {
+			b.WriteString(x.Data)
+			b.WriteByte(' ')
+		}
+	})
+	return b.String()
+}
+
+func attr(n *html.Node, key string) (string, bool) {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val, true
+		}
+	}
+	return "", false
+}
+
+// walk visits n and its whole subtree in document order, children after the node itself.
+func walk(n *html.Node, f func(*html.Node)) {
+	f(n)
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		walk(c, f)
+	}
+}
+
+// resolve joins an OPF href onto the directory that OPF lives in, and strips the percent-encoding a
+// real epub uses for spaces in filenames. No filesystem is involved, so it is path, not filepath.
+func resolve(base, href string) string {
+	if i := strings.IndexByte(href, '#'); i >= 0 {
+		href = href[:i]
+	}
+	if i := strings.IndexByte(href, '?'); i >= 0 {
+		href = href[:i]
+	}
+	href = percentDecode(href)
+	if base == "." || base == "" {
+		return path.Clean(href)
+	}
+	return path.Join(base, href)
+}
+
+func percentDecode(s string) string {
+	if !strings.ContainsRune(s, '%') {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			var v byte
+			ok := true
+			for j := 1; j <= 2; j++ {
+				c := s[i+j]
+				switch {
+				case c >= '0' && c <= '9':
+					v = v<<4 | (c - '0')
+				case c >= 'a' && c <= 'f':
+					v = v<<4 | (c - 'a' + 10)
+				case c >= 'A' && c <= 'F':
+					v = v<<4 | (c - 'A' + 10)
+				default:
+					ok = false
+				}
+			}
+			if ok {
+				b.WriteByte(v)
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func unmarshalEntry(g *Guard, name string, v any) error {
+	body, err := g.Read(name)
+	if err != nil {
+		return err
+	}
+	dec := xml.NewDecoder(strings.NewReader(string(body)))
+	// The OPF and container files may declare an encoding other than UTF-8; the decoder reads that
+	// itself, and charset handling stays standard library.
+	dec.Strict = true
+	dec.CharsetReader = charsetReader
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("parse %q: %w", name, err)
+	}
+	return nil
+}
+
+// The NCX is epub 2's contents document: a nested navMap of navPoints, each with a label and a src that
+// looks like "../html/01_Chapter.xhtml#ch1". It is the same file#anchor shape as the nav, so it feeds the
+// same splitting rule.
+type ncxXML struct {
+	NavMap struct {
+		Points []ncxPoint `xml:"navPoint"`
+	} `xml:"navMap"`
+}
+
+type ncxPoint struct {
+	Label struct {
+		Text string `xml:"text"`
+	} `xml:"navLabel"`
+	Content struct {
+		Src string `xml:"src,attr"`
+	} `xml:"content"`
+	Children []ncxPoint `xml:"navPoint"`
+}
+
+// readNCX flattens the navMap in reading order. Nesting is common (a part containing chapters) and the
+// depth is the book's opinion, so it is walked rather than trusted.
+func readNCX(g *Guard, ncxPath string) []navEntry {
+	var doc ncxXML
+	if err := unmarshalEntry(g, ncxPath, &doc); err != nil {
+		return nil
+	}
+	base := path.Dir(ncxPath)
+	var entries []navEntry
+	var visit func([]ncxPoint)
+	visit = func(points []ncxPoint) {
+		for _, p := range points {
+			src := strings.TrimSpace(p.Content.Src)
+			title := strings.Join(strings.Fields(p.Label.Text), " ")
+			if src != "" && title != "" {
+				file, anchor := src, ""
+				if i := strings.IndexByte(src, '#'); i >= 0 {
+					file, anchor = src[:i], src[i+1:]
+				}
+				if file != "" {
+					entries = append(entries, navEntry{file: resolve(base, file), id: anchor, title: title})
+				}
+			}
+			visit(p.Children)
+		}
+	}
+	visit(doc.NavMap.Points)
+	return entries
+}
+
+// labelFromPath is the file name with its directory, extension, leading ordering digits and separators
+// removed: "OEBPS/01_Cover.xhtml" is "Cover", "text/copyright.html" is "copyright". It returns "" when
+// what is left is not a word, which is most Calibre output ("part0000_split_013").
+func labelFromPath(href string) string {
+	base := path.Base(href)
+	if i := strings.LastIndexByte(base, '.'); i > 0 {
+		base = base[:i]
+	}
+	lower := strings.ToLower(base)
+	// Calibre's own names for pieces of a book, which are not names: part0000_split_013, index_split_007,
+	// zk_book1_11ft_REFLOW3_2FINAL1_5. sensibleTitle refuses the same shapes when they appear in <title>,
+	// and the two must agree or the fallback undoes the refusal.
+	for _, artefact := range []string{"split", "part00", "part0", "index", "chapter_", "ch0", "tmp", "reflow"} {
+		if strings.Contains(lower, artefact) {
+			return ""
+		}
+	}
+	base = strings.TrimLeft(base, "0123456789-_ .")
+	fields := strings.FieldsFunc(base, func(r rune) bool {
+		return r == '_' || r == '-' || r == '.' || r == ' '
+	})
+	words := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if strings.Trim(f, "0123456789") != "" {
+			words = append(words, f)
+		}
+	}
+	if len(words) == 0 || len(base) > 60 {
+		return ""
+	}
+	out := strings.Join(words, " ")
+	if placeholderTitles[strings.ToLower(out)] {
+		return ""
+	}
+	// Runes, not bytes: resolve() percent-decodes hrefs, so "OEBPS/éloge.xhtml" arrives here as éloge and
+	// slicing the first byte would cut the character in half and put invalid UTF-8 in a chapter title.
+	r := []rune(out)
+	return string(unicode.ToUpper(r[0])) + string(r[1:])
+}
+
+// numberUnnamed gives a chapter nothing named a number no other chapter in the book has. It runs over the
+// whole book at the end because the collision that matters is with a title further down the spine: two
+// books in the corpus had a front-matter chapter numbered "Chapter 1" and a real Chapter 1 after it.
+func numberUnnamed(chapters []Chapter) {
+	used := make(map[string]bool, len(chapters))
+	for _, ch := range chapters {
+		if ch.Title != "" {
+			used[ch.Title] = true
+		}
+	}
+	next := 1
+	for i := range chapters {
+		if chapters[i].Title != "" {
+			continue
+		}
+		for {
+			candidate := fmt.Sprintf("Chapter %d", next)
+			next++
+			if !used[candidate] {
+				chapters[i].Title = candidate
+				used[candidate] = true
+				break
+			}
+		}
+	}
+}
+
+// romanValue reads a paragraph that is nothing but a roman numeral. It refuses anything that is not valid
+// roman syntax, which is what keeps House of Leaves' own "XXXXX" (between XVI and XVII, in the book and
+// in the epub) from becoming a chapter.
+func romanValue(s string) (int, bool) {
+	t := strings.TrimSpace(s)
+	// Chapter numbers are printed in upper case. A lone lower-case "i" is a page number, which is the
+	// false positive that would otherwise start a chapter in every roman-numbered index.
+	if t == "" || len(t) > 8 || t != strings.ToUpper(t) {
+		return 0, false
+	}
+	values := map[byte]int{'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000}
+	total, prev := 0, 0
+	run := 1
+	for i := len(t) - 1; i >= 0; i-- {
+		v, ok := values[t[i]]
+		if !ok {
+			return 0, false
+		}
+		if v < prev {
+			total -= v
+		} else {
+			total += v
+			if v == prev {
+				run++
+				if run > 3 {
+					return 0, false // IIII, VV, XXXXX are not roman numerals
+				}
+			} else {
+				run = 1
+			}
+		}
+		prev = v
+	}
+	// Round trip, so "IIII" style near-misses and subtractive mistakes are refused rather than guessed.
+	if total < 1 || toRoman(total) != t {
+		return 0, false
+	}
+	return total, true
+}
+
+// numeralMark is a paragraph that is a chapter number, found before the segments are walked so a file with
+// none of them can be folded whole into the chapter before it.
+type numeralMark struct {
+	index int
+	value int
+}
+
+func numeralMarkers(segs []segment, next int) []numeralMark {
+	var marks []numeralMark
+	want := next
+	for i, s := range segs {
+		if n, ok := romanValue(s.text); ok && n == want {
+			marks = append(marks, numeralMark{index: i, value: n})
+			want = n + 1
+		}
+	}
+	return marks
+}
+
+func toRoman(n int) string {
+	if n < 1 || n > 3999 {
+		return ""
+	}
+	table := []struct {
+		v int
+		s string
+	}{
+		{1000, "M"},
+		{900, "CM"},
+		{500, "D"},
+		{400, "CD"},
+		{100, "C"},
+		{90, "XC"},
+		{50, "L"},
+		{40, "XL"},
+		{10, "X"},
+		{9, "IX"},
+		{5, "V"},
+		{4, "IV"},
+		{1, "I"},
+	}
+	var b strings.Builder
+	for _, e := range table {
+		for n >= e.v {
+			b.WriteString(e.s)
+			n -= e.v
+		}
+	}
+	return b.String()
+}
