@@ -46,6 +46,12 @@ is a voice box that will one day be found. The Air serves it at
 `https://autumns-macbook-air-2.taild95077.ts.net:8880` (tailnet only, TLS from Tailscale), which is
 what `VESPER_TTS_URL` will point at.
 
+**A second Mac.** The installer is the same and the port is the same. The mini came up on 2026-12-11 as
+`https://mini.taild95077.ts.net:8880` with the same `tailscale serve` line, and `VESPER_TTS_URL` lists both,
+Air first (`docs/spikes/2026-12-11-mini-voicebox.md`). One difference is worth knowing: the installer builds
+its venv at `~/Vesper/voicebox/.venv`, so a checkout needs its own `uv venv --python 3.13 && uv pip install -e
+'.[dev]'` before `make voicebox-test` will run there.
+
 ## Why the service is deployed to ~/Vesper, not run from the checkout
 
 macOS protects `~/Documents`, `~/Desktop` and `~/Downloads`, and a launchd job is not a terminal. A job

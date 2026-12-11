@@ -68,8 +68,9 @@ the drill in `docs/UPDATE.md` §6 was run before a database existed, so it skipp
 
 ## 3. The voice box, from the box
 
-This was the one path verified by hand in both directions separately and never end to end. It works,
-and it was measured on the potato on 2026-12-09: a 103-character sentence came back as 89,088 bytes of
+This was verified by hand in both directions separately before it was ever one path. On 2026-12-11 the whole
+chain carried a real narration with two boxes in it (`docs/spikes/2026-12-11-mini-voicebox.md`). It was
+measured on the potato on 2026-12-09: a 103-character sentence came back as 89,088 bytes of
 MPEG-2 Layer III, exactly 232 frames at 384 bytes, which at 24 kHz mono and 128 kbps is **5.568 s of
 audio** synthesised in **1.6 s** inside a **1.9 s round trip** (RTF about 0.29).
 `/v1/audio/speech/timed`, same sentence, returned `duration_s` 5.568 and `speak_ms` 1597 with 17 word
@@ -86,19 +87,33 @@ curl -fsS -o /tmp/vesper-probe.mp3 "$VESPER_TTS_URL/v1/audio/speech" \
 ls -l /tmp/vesper-probe.mp3    # tens of KB of MP3, not an HTML error page
 ```
 
-**The name has to resolve on the potato, and MagicDNS does not.** `resolv.conf` there points at
-AdGuard on `127.0.0.1`, so `autumns-macbook-air-2.taild95077.ts.net` is a `curl: (6) Could not resolve
-host` until something answers for it. The potato carries a pin in `/etc/hosts`
-(`100.94.193.102 autumns-macbook-air-2.taild95077.ts.net`), which is enough because tailnet addresses are
-stable and TLS still verifies against the name. The tidier fix is a `.ts.net` rewrite in AdGuard.
+**The name has to resolve on the potato, and MagicDNS is not what does it.** `resolv.conf` there points at
+AdGuard on `127.0.0.1`. As of 2026-12-11 AdGuard answers for `.ts.net` itself: the potato has no `taild95077`
+lines in `/etc/hosts`, and `getent hosts` still resolves both boxes. If that ever stops, the fallback is a pin,
+which is enough because tailnet addresses are stable and TLS still verifies against the name:
 
-Until then, a new `VESPER_TTS_URL` host needs a pin for a reason worth being precise about: the failure
-is **not** a loud one. The chain probes each entry with a 500 ms deadline and a circuit breaker, so an
-entry that cannot be resolved is skipped as unhealthy and synthesis falls through to OpenRouter. A
-missing pin therefore costs the free path and spends money quietly, which is worse than an error.
+```
+100.94.193.102 autumns-macbook-air-2.taild95077.ts.net
+100.114.120.17 mini.taild95077.ts.net
+```
 
-`voicebox/README.md` has the other side: the launchd job on the Air and the tailnet address it serves.
-Vesper's install only points `VESPER_TTS_URL` at it (`docs/spikes/2026-12-08-kokoro-probe.md`).
+A missing pin is worth being precise about, because the failure is **not** a loud one. The chain probes each
+entry with a 500 ms deadline and a circuit breaker, so an entry that cannot be resolved is skipped as
+unhealthy and synthesis falls through to OpenRouter. A missing pin therefore costs the free path and spends
+money quietly, which is worse than an error.
+
+`voicebox/README.md` has the other side: the launchd job each Mac runs and the tailnet address it serves.
+
+**Two boxes.** The mini is the second box (2026-12-11, `docs/spikes/2026-12-11-mini-voicebox.md`), and
+`VESPER_TTS_URL` takes a comma-separated list in order. The Air stays first because it is awake far more
+often:
+
+```
+VESPER_TTS_URL=https://autumns-macbook-air-2.taild95077.ts.net:8880,https://mini.taild95077.ts.net:8880
+```
+
+`GET /api/v1/voices` shows one entry per box with its `failures` and `last_error`, which is how you tell
+whether the second one is actually being tried. An entry that is unreachable is skipped without an error.
 
 ## 4. The secrets file
 
