@@ -9,6 +9,50 @@ Written against `main` at `91388b7` (`docs(plan): record that deleting waits for
 
 ---
 
+## 00. Tonight's scope: two hours, hard stop
+
+Autumn has about two hours. The sections below describe the full plan; **tonight runs only this slice of
+it**, and everything else is left for the next session. Do not start anything that is not on this list.
+
+**The clock.** Write the start time to `~/Vesper/night-log.md` first. At **1 h 30 m** stop starting new work.
+At **1 h 45 m** stop whatever is open (push it as a draft PR with a note) and write the wrap-up. Check the
+time at the start of every item.
+
+| Slot | What | Branch | Notes |
+|---|---|---|---|
+| 0:00 to 0:20 | §3 steps 1 to 3: preflight, **SSH to the potato with Autumn present**, toolchain, `make check` green | | the only part that needs her hands; do it first, together |
+| 0:20 to 1:10 | §3 steps 4 to 8: voice box install, tailnet serve, measure, wire into the potato's chain | | start the install, and work on U1 while the model downloads; measure with the 1,000 and 4,100 character cases only |
+| 0:20 to 1:05 | **U1 Focus mode** (§5), in the gaps | `ui/focus` | the one UI item tonight: small, self-contained, matches a mockup that exists |
+| 1:10 to 1:30 | §3 step 10: the mini-voicebox docs pull request (spike note, INSTALL, voicebox README) | `docs/mini-voicebox` | |
+| 1:10 to 1:45 | **F1-lite**, ingest feasibility (below) | `spike/ingest` | only if the clock allows; otherwise skip and say so |
+| 1:45 | wrap-up (below) | `docs/morning-report` | short |
+
+**F1-lite** is F1 (§6.1) cut to its three load-bearing questions, with one hour's budget in total, so only a
+go or no-go on what blocks S2's design: **Q1** can an epub be read with the standard library and
+`golang.org/x/net/html` into clean text with a chapter list, on a hand-built three-chapter epub; **Q3** do
+chapter offsets survive normalisation (normalise each chapter, join with a blank line, offsets computed at
+the join, with the `exam-\nple` and non-ASCII case as a test); **Q4** the zip bounds (entry count, total
+decompressed size, path traversal) and the SSRF dial-time check with a local `httptest` server. Everything
+else in §6.1 (Q2 the URL extractor comparison, Q5 speed on a real book, Q6 to Q9) becomes a list of
+unanswered questions at the end of the note, in the order they should be asked next. The note still ends in a
+go or no-go for each of the parts it covers.
+
+**Wrap-up** is a one-screen `docs/handoffs/2026-12-12-morning.md`, not the full §7: the PRs in merge order, the
+status of the mini's wiring (what ran, what Autumn still has to do), what was not done, and the next three
+things to do. **Do not edit `PLAN.md` tonight**; the status update waits for the next session, so there is no
+stacked doc to conflict with.
+
+**Deferred to the next session, in this order:** U2 wide reader (iPad and laptop), U3 library on a laptop
+and deleting, F2 OpenRouter parts, U4 bookmarks, U5 mini player, U6 settings and the update handshake, U7
+audit, then the rest of F1. They stay in this file as written; the stack bases in §8 change only in that
+`ui/wide-reader` is based on `ui/focus` once that exists, as the table says.
+
+If the mini cannot be wired in the time (the potato is unreachable, the install fails twice), do U1 and F1-lite
+in the time that frees up, and say so. Part A has priority over both when it is working, because it needs
+Autumn's hands and she will not be there later.
+
+---
+
 ## 0. The contract (read this before touching anything)
 
 **You may, without asking:**
