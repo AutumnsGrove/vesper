@@ -23,7 +23,7 @@ sends, what it gets, and the few places it differs from the sketch in `PLAN.md` 
 
 | | |
 |---|---|
-| `POST /api/v1/documents` | Two shapes. **JSON** `{"text": "...", "title": "..."}`, or `{"url": ...}` which is `501` until the fetch slice of S2 and says so rather than failing obscurely. **A file**, as the raw request body with `?name=<filename>`, which is how an epub, a markdown file or a text file arrives: the name tells the box what it was given, because browsers send `application/octet-stream` for an epub as often as the right type. `.epub` gets its chapters from the book's own contents, `.md` from its level 1 and 2 headings, and `.txt` is one chapter. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. |
+| `POST /api/v1/documents` | Three shapes. **JSON** `{"text": "...", "title": "..."}`, or `{"url": ...}`, which fetches that one page and reads its prose (see below). **A file**, as the raw request body with `?name=<filename>`, which is how an epub, a markdown file or a text file arrives: the name tells the box what it was given, because browsers send `application/octet-stream` for an epub as often as the right type. `.epub` gets its chapters from the book's own contents, `.md` from its level 1 and 2 headings, and `.txt` is one chapter. `201` with the document, or `200` with the existing one if the text, once normalised, is already saved. |
 | `GET /api/v1/documents` | `?limit=1..100` (50) `&cursor=`. `{"documents": [...], "next_cursor": "..." or null}`, newest first. A cursor is opaque. Each row has `id`, `title`, `source`, `word_count`, `chapters`, `chunks`, `narrated`, `duration_ms` and `progress`. `narrated` counts the chunks that need nothing more in the document's own voice (recorded, or with nothing to say), so `narrated == chunks` is a finished recording; `duration_ms` is the recorded length so far, or null before any; `progress` is as in the document, or null. |
 | `GET /api/v1/documents/{id}` | The document: `id`, `title`, `word_count`, `chunks`, `chapters` (`idx`, `title`, `level`, `start`, `end`), `progress` (`chunk`, `chapter`, `word`, `updated_at`, or null), `model`, `voice` (see below) and `text`. |
 | `DELETE /api/v1/documents/{id}` | Without `?confirm=1` it changes nothing and answers `409` with `would_remove` (`chunks`, `words`, `text_bytes`). With it, `204`. Recordings are never removed. |
@@ -35,6 +35,18 @@ string. A text with no letter or digit in it is `400` ("nothing to read"), one o
 An upload over 25 MiB is `413`, an archive that decompresses past its bounds is `413`, a file that is not a
 readable book or that carries an entry name which would leave the archive is `400`, and a source this box
 cannot read yet is `501`.
+
+A **link** is fetched once, at the moment she asks for it, and becomes one chapter: a page hands us paragraphs,
+not chapters, and inventing chapter boundaries would put offsets in the database that nothing can vouch for.
+Its title is the page's social-card title, then its first `h1`, then `<title>`, then the address. The fetch is
+bounded and guarded (`internal/ingest/fetch.go`): `http` and `https` only, no credentials in the URL, 5 MiB of
+body, 10 s, three redirects, and every connection checked at dial time so it reaches nothing but a public
+address. Loopback, private ranges, link-local (including the metadata endpoints), multicast and the tailnet
+(`100.64.0.0/10`, `fc00::/7`) are refused, and a zoned address such as `[::1%25lo]` is refused outright. The
+statuses: `400` for a link this box will not fetch or an address it will not reach, `400` for a page with no
+text in it, `400` for a site that answered with an error, `413` past 5 MiB, `502` when the site did not answer,
+`504` when it took longer than 10 s. The page is decoded by its own declared charset before extraction, because
+a page read in the wrong encoding looks exactly like an extractor that failed.
 
 A document's **voice** is the one its most recent narration asked for, whatever became of that job, because asking
 for a voice is choosing it (D30); a document nobody has narrated has the default. `GET /documents/{id}` reports it

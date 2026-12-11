@@ -36,7 +36,8 @@ disagree, `PLAN.md` wins and this file gets corrected in the same commit.
 - **No secrets in the repo, a log, a fixture or a test.** Not even synthetic ones that look real.
 - **No third-party font, icon or script at runtime.** Bundled or absent.
 - **Audio is never sent to a provider that is not in the config.** The only outbound hosts are the
-  voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc.
+  voice box on the tailnet and `openrouter.ai`, both documented in the homelab service doc, plus, only
+  when she asks for it, the one URL she pasted, fetched under the SSRF bounds in `docs/API.md`.
 
 ## UI copy
 

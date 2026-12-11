@@ -261,7 +261,7 @@ func TestBadDocumentRequestsAreRefusedWithAReasonToActOn(t *testing.T) {
 		{"a field nobody knows", `{"txt": "hi"}`, http.StatusBadRequest, "unknown field"},
 		{"two objects", `{"text":"Hi."}{"text":"Yo."}`, http.StatusBadRequest, "more than one"},
 		{"nothing to read", `{"text": "   "}`, http.StatusBadRequest, "no text to read"},
-		{"a link", `{"url": "https://example.com"}`, http.StatusNotImplemented, "paste the text"},
+		{"a link to this box", `{"url": "http://127.0.0.1:9/x"}`, http.StatusBadRequest, "not one this box fetches"},
 		{"too large", `{"text": "` + strings.Repeat("a ", 5<<20) + `"}`, http.StatusRequestEntityTooLarge, "larger than"},
 	}
 	for _, tt := range tests {

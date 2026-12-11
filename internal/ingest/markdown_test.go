@@ -142,21 +142,21 @@ func TestReadTextIsOneChapter(t *testing.T) {
 
 // Both formats arrive through the same door as an epub: bytes and a name.
 func TestIngestDispatchesTextFormats(t *testing.T) {
-	md, err := Ingest(t.Context(), Source{Data: []byte("# One\n\nWords."), Name: "a.md"})
+	md, err := Ingest(t.Context(), Source{Data: []byte("# One\n\nWords."), Name: "a.md"}, nil)
 	if err != nil {
 		t.Fatalf("markdown: %v", err)
 	}
 	if md.Source != "md" || len(md.Chapters) != 1 {
 		t.Errorf("markdown doc = %+v", md)
 	}
-	txt, err := Ingest(t.Context(), Source{Data: []byte("Words."), Name: "a.txt"})
+	txt, err := Ingest(t.Context(), Source{Data: []byte("Words."), Name: "a.txt"}, nil)
 	if err != nil {
 		t.Fatalf("text: %v", err)
 	}
 	if txt.Source != "txt" {
 		t.Errorf("text source = %q", txt.Source)
 	}
-	if _, err := Ingest(t.Context(), Source{Data: []byte("x"), Name: "a.pdf"}); err == nil {
+	if _, err := Ingest(t.Context(), Source{Data: []byte("x"), Name: "a.pdf"}, nil); err == nil {
 		t.Error("a pdf was accepted")
 	}
 }

@@ -722,7 +722,7 @@ func TestBackoffGrowsAndIsCapped(t *testing.T) {
 // pasteText is the path a paste takes through the API: ingest reads it, FromDoc builds the document.
 func pasteText(t *testing.T, title, raw string) (store.NewDocument, error) {
 	t.Helper()
-	doc, err := ingest.Ingest(context.Background(), ingest.Source{Text: raw, Name: title})
+	doc, err := ingest.Ingest(context.Background(), ingest.Source{Text: raw, Name: title}, nil)
 	if err != nil {
 		return store.NewDocument{}, err
 	}

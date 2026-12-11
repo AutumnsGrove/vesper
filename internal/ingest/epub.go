@@ -27,6 +27,10 @@ type Stats struct {
 	Fallback    int
 	Continued   int // front matter and split files folded into the chapter they belong to
 	Numerals    int // chapters found by counting numerals, only when the contents is degenerate
+
+	// TitleSource is where a link's document title came from: "og:title", "heading", "title" or "host". Empty
+	// for a file or a paste, whose title the caller gave.
+	TitleSource string
 }
 
 // Q1, part one: the container is XML the standard library reads without complaint.

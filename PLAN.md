@@ -489,7 +489,7 @@ right. So a one-day spike proves the feeling, then the plumbing lands, then the 
 | 4 | Meridian | tile, control target, observed unit, two post-boot checks, `homelab/docs/vesper.md` | done |
 | 5 | Backups | nightly R2, prune, restore drill | done |
 | S1 | Player | paste text, pick a voice, synthesise through the chain, read along, tap a word to seek | backend done (`docs/API.md`); reading pane, transport, resume, add-text, the library list, the voice picker, appearance, chapters and focus mode done; next is the wide reader for the iPad and the laptop, then the library on a laptop with delete, bookmarks, the mini player and the settings screen |
-| S2 | Ingest | txt, md, url (readability), epub — Go, with OmniParser fixtures as goldens | not started |
+| S2 | Ingest | txt, md, url, epub — Go, with OmniParser fixtures as goldens | txt, md and epub done; url lands as a hand-written `x/net/html` pass after measuring it against two readability ports (D34, `docs/spikes/2026-12-11-ingest-feasibility.md` §6); OmniParser's fixtures are still to collect |
 | S3 | Library | add, list, resume across devices, bookmarks, delete | not started |
 | S4 | Voice box | The voice box (built, `voicebox/`) deployed to the Air and the mini, catalogue editor, circuit breaker, re-narrate a chapter | both boxes deployed and in the chain (`VESPER_TTS_URL=<Air>,<mini>`); measurement and the wiring are in `docs/spikes/2026-12-11-mini-voicebox.md`; the catalogue editor, re-narrate a chapter and the failover drill are left |
 | S5 | The vault | content-addressed segments, R2 as authority, cold fetch, nightly sync, restore drill, per-chapter rendition history | not started |
@@ -868,6 +868,17 @@ because text is owned and audio is a cache (D10, S5). What is missing is the scr
 affordance, which is a gap in S1's library rather than an accident. It lands with S3's library work, next to
 bookmarks and the rest of what a shelf does to a document, so the confirmation it needs is designed once, with
 the mockup, rather than improvised here.
+
+**D34 — A pasted link is read by a hand-written pass, not a readability dependency.** Settled 2026-12-11, after
+measuring three extractors on ten real pages of different shapes (`docs/spikes/2026-12-11-ingest-feasibility.md`
+§6): the hand pass kept 29 of 30 gold passages and no chrome, `ryanfowler/readability` 27 and one, the readeck
+fork of `go-shiori/go-readability` 26 and none, and all three were within 30 ms of each other. `STANDARDS.md` §1
+says a dependency has to earn its place, and none of them did: the hand pass is `internal/ingest/url.go`, it
+uses `x/net/html`, which the epub reader already needs, and it adds no module. The measurement's own bias is on
+the record — the hand pass had ten pages of feedback in the session that wrote it and neither port was tuned —
+so the harness (`docs/spikes/ingest/cmd/extractcmp`) is kept, and the next page that reads wrong is added there
+rather than argued about. Reopen this if the hand pass starts missing pages we care about; the swap-in is one
+module and a `ReadURL` that returns the same chapters.
 
 **D33 — Focus mode is per tab, not a saved look.** Settled 2026-12-11, in the build of U1. Focus dims every
 sentence but the current one and keeps the pill on the current word. It is a view, not a look: it lives in

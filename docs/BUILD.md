@@ -59,7 +59,7 @@ the tailnet address, and the frontend's dev server (`pnpm dev` in `web/`) sends 
 ```
 cmd/vesper/        the entry point, and nothing else: flags, signals, loopback check
 internal/text/     the canonical string, the chapters that make it, its spoken sidecar and the map between them
-internal/ingest/   what was handed to us, into chapters: paste, epub, and the bounds a hostile file meets
+internal/ingest/   what was handed to us, into chapters: paste, link, epub, and the bounds a hostile file or address meets
 internal/store/    the only SQLite: open, migrations, snapshot (docs/BUILD.md §9)
 internal/doctor/   the report: data, database, disk, config; read-only and offline
 internal/human/    the byte counts a report and a snapshot both print
