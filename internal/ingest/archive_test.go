@@ -132,3 +132,62 @@ func TestDuplicateEntryName(t *testing.T) {
 		t.Fatalf("err = %v, want ErrUnsafePath", err)
 	}
 }
+
+func TestReadMissingEntry(t *testing.T) {
+	data := zipOf(t, map[string]string{"OEBPS/ch1.xhtml": "<p>fine</p>"})
+	g, err := OpenGuarded(data)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := g.Read("OEBPS/ch2.xhtml"); !errors.Is(err, ErrMissingEntry) {
+		t.Fatalf("err = %v, want ErrMissingEntry", err)
+	}
+	if !g.Has("OEBPS/ch1.xhtml") || g.Has("OEBPS/ch2.xhtml") {
+		t.Error("Has disagrees with Read")
+	}
+}
+
+// A container that points outside the archive is refused by the same guard as a hostile entry name.
+func TestContainerRootfileTraversal(t *testing.T) {
+	data := zipOf(t, map[string]string{
+		"META-INF/container.xml": `<?xml version="1.0"?>
+<container><rootfiles><rootfile full-path="../content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
+		"OEBPS/content.opf": `<?xml version="1.0"?><package><spine><itemref idref="c1"/></spine></package>`,
+	})
+	_, err := ReadEPUB(data)
+	if !errors.Is(err, ErrMissingEntry) && !errors.Is(err, ErrUnsafePath) {
+		t.Fatalf("err = %v, want a refusal", err)
+	}
+}
+
+// Something that is not a zip at all, or a zip that is not a book, is a refusal the API turns into a 400: a bad
+// upload is not a box fault.
+func TestBrokenBooksAreNotBoxFaults(t *testing.T) {
+	_, err := ReadEPUB([]byte("%PDF-1.7 not a zip at all"))
+	if !errors.Is(err, ErrNotBook) {
+		t.Errorf("a pdf named .epub gave %v, want ErrNotBook", err)
+	}
+	for name, files := range map[string]map[string]string{
+		"no container": {"OEBPS/content.opf": "<package/>"},
+		"no rootfile": {
+			"META-INF/container.xml": `<container><rootfiles></rootfiles></container>`,
+		},
+		"empty spine": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest/><spine/></package>`,
+		},
+		"no chapters": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`,
+			"OEBPS/c1.xhtml":         `<html><body><p> </p></body></html>`,
+		},
+		"unreadable opf": {
+			"META-INF/container.xml": `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+			"OEBPS/content.opf":      `<package><spine><`,
+		},
+	} {
+		if _, err := ReadEPUB(zipOf(t, files)); !errors.Is(err, ErrNotBook) {
+			t.Errorf("%s: err = %v, want ErrNotBook", name, err)
+		}
+	}
+}

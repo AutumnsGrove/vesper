@@ -72,12 +72,17 @@ func ReadEPUB(data []byte) (Doc, error) {
 		return Doc{}, err
 	}
 
+	// No container at all is not a book, whatever else the zip holds, so it is the not-a-book refusal rather
+	// than a missing entry.
+	if !g.Has("META-INF/container.xml") {
+		return Doc{}, fmt.Errorf("%w: there is no META-INF/container.xml", ErrNotBook)
+	}
 	var container containerXML
 	if err := unmarshalEntry(g, "META-INF/container.xml", &container); err != nil {
-		return Doc{}, err
+		return Doc{}, notBook(err)
 	}
 	if len(container.Rootfiles) == 0 {
-		return Doc{}, errors.New("container.xml names no rootfile")
+		return Doc{}, fmt.Errorf("%w: container.xml names no rootfile", ErrNotBook)
 	}
 	opfPath := path.Clean(container.Rootfiles[0].FullPath)
 	if !g.Has(opfPath) {
@@ -86,10 +91,10 @@ func ReadEPUB(data []byte) (Doc, error) {
 
 	var opf opfXML
 	if err := unmarshalEntry(g, opfPath, &opf); err != nil {
-		return Doc{}, err
+		return Doc{}, notBook(err)
 	}
 	if len(opf.Spine.Items) == 0 {
-		return Doc{}, errors.New("package has an empty spine")
+		return Doc{}, fmt.Errorf("%w: the package has an empty spine", ErrNotBook)
 	}
 	base := path.Dir(opfPath)
 
@@ -184,7 +189,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 		}
 		doc, err := html.Parse(strings.NewReader(string(decodeXHTML(body))))
 		if err != nil {
-			return Doc{}, fmt.Errorf("parse %q: %w", href, err)
+			return Doc{}, notBook(fmt.Errorf("parse %q: %w", href, err))
 		}
 		anchorIDs := make(map[string]bool, len(anchorsByFile[href]))
 		for _, a := range anchorsByFile[href] {
@@ -341,7 +346,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 		flush()
 	}
 	if len(out.Chapters) == 0 {
-		return Doc{}, errors.New("book has no chapters with text")
+		return Doc{}, fmt.Errorf("%w: the book has no chapters with text", ErrNotBook)
 	}
 	numberUnnamed(out.Chapters)
 	stats.NavSource = navSource
@@ -870,4 +875,15 @@ func toRoman(n int) string {
 		}
 	}
 	return b.String()
+}
+
+// notBook wraps a parse failure as the client's file rather than a fault on the box, and leaves a refusal that
+// already carries a sentinel alone: a missing entry is missing whether the spine named it or the XML did.
+func notBook(err error) error {
+	switch {
+	case errors.Is(err, ErrNotBook), errors.Is(err, ErrMissingEntry), errors.Is(err, ErrUnsafePath),
+		errors.Is(err, ErrTooManyEntries), errors.Is(err, ErrEntryTooLarge), errors.Is(err, ErrTotalTooLarge):
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrNotBook, err)
 }

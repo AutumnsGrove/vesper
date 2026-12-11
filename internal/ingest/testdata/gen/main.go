@@ -15,6 +15,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 )
 
 const containerXML = `<?xml version="1.0" encoding="utf-8"?>
@@ -42,12 +43,31 @@ func main() {
 	for _, b := range books {
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
-		for name, body := range b.files {
-			w, err := zw.Create(name)
+		// Sorted, and mimetype first and stored: an epub is a zip whose first entry is the mimetype, uncompressed,
+		// so a tool that opens the fixture finds a book. Sorted order is also what makes regenerating a no-op
+		// diff rather than a new hash every run.
+		names := make([]string, 0, len(b.files))
+		for name := range b.files {
+			if name != "mimetype" {
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		if body, ok := b.files["mimetype"]; ok {
+			w, err := zw.CreateHeader(&zip.FileHeader{Name: "mimetype", Method: zip.Store})
 			if err != nil {
 				log.Fatal(err)
 			}
 			if _, err := w.Write([]byte(body)); err != nil {
+				log.Fatal(err)
+			}
+		}
+		for _, name := range names {
+			w, err := zw.Create(name)
+			if err != nil {
+				log.Fatal(err)
+			}
+			if _, err := w.Write([]byte(b.files[name])); err != nil {
 				log.Fatal(err)
 			}
 		}

@@ -82,6 +82,11 @@ const (
 	MaxText   = 4 << 20
 )
 
+// ErrNotBook is a file that is not a readable book: not a zip, no container, no spine, nothing to read. It is
+// the client's file, so it is a 400, and every one of those paths has to wrap it or the API logs a bad upload
+// as a fault on the box.
+var ErrNotBook = errors.New("that file is not a book this box can read")
+
 // ErrTooLarge is a file over the upload bound, which is a 413 with the number in it.
 var ErrTooLarge = errors.New("the file is larger than the upload bound")
 

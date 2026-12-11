@@ -122,7 +122,13 @@ export function messageOf(e: unknown): string {
 async function upload<T>(path: string, file: File): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`, { method: 'POST', body: file });
+    // The content type is explicitly binary: a File the OS has no MIME mapping for has an empty type, and fetch
+    // then sends no header at all. The name in the query is what tells the box what it is.
+    res = await fetch(`/api/v1${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    });
   } catch {
     throw new ApiError(0, 'Vesper cannot be reached. Check your connection and try again.');
   }

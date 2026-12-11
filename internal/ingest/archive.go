@@ -54,7 +54,7 @@ func OpenGuarded(data []byte) (*Guard, error) {
 func OpenGuardedWith(r io.ReaderAt, size int64, maxEntry, maxTotal int64) (*Guard, error) {
 	z, err := zip.NewReader(r, size)
 	if err != nil {
-		return nil, fmt.Errorf("not a zip: %w", err)
+		return nil, fmt.Errorf("%w: it is not even a zip: %w", ErrNotBook, err)
 	}
 	if len(z.File) > MaxEntries {
 		return nil, fmt.Errorf("%w: %d entries", ErrTooManyEntries, len(z.File))

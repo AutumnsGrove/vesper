@@ -31,9 +31,10 @@ sends, what it gets, and the few places it differs from the sketch in `PLAN.md` 
 The id is the first 16 hex characters of the SHA-256 of the normalised text, so the same text is the same
 document wherever it is saved. `internal/ingest` reads the source into chapters and `text.Assemble` builds the
 one string from them, so a document with chapters has one span per chapter and every offset points into that
-string. A text with no letter or digit in it is `400` ("nothing to read"), one over 4 MiB once normalised is
-`413`, an upload over 25 MiB is `413`, an archive that decompresses past its bounds or carries an entry name
-that would leave the archive is `400`, and a source this box cannot read yet is `501`.
+string. A text with no letter or digit in it is `400` ("nothing to read"), one over 4 MiB once normalised is `413`.
+An upload over 25 MiB is `413`, an archive that decompresses past its bounds is `413`, a file that is not a
+readable book or that carries an entry name which would leave the archive is `400`, and a source this box
+cannot read yet is `501`.
 
 A document's **voice** is the one its most recent narration asked for, whatever became of that job, because asking
 for a voice is choosing it (D30); a document nobody has narrated has the default. `GET /documents/{id}` reports it
