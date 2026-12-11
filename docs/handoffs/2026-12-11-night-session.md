@@ -16,8 +16,10 @@ Written against `main` at `91388b7` (`docs(plan): record that deleting waits for
 - Create branches, commit, push and open pull requests against `AutumnsGrove/vesper`.
 - Install what `docs/BUILD.md` §1 lists, with `brew` or `go install`, if it is missing. Nothing else.
 - Run the voice box on this Mac, and install it as a LaunchAgent with `voicebox/deploy/install.sh`.
-- SSH to the potato (`lepotato`) **only if** `ssh -o BatchMode=yes lepotato true` already works. Do exactly
-  the edits in §3, step 7, and nothing else there.
+- Set up SSH from the mini to the potato (§3, step 2) and then make exactly the edits in §3, step 8 there,
+  and nothing else. Setting it up is part of the job, not an optional extra. The one part no session can do
+  alone is authorising the key, which needs the potato's password once; Autumn does that at the start,
+  while she is still at the keyboard.
 - Spend up to **US$0.50 in total** on OpenRouter, only in the §6.2 spike, only through
   `VESPER_OPENROUTER_KEY` read from the environment.
 - Write throwaway code under `docs/spikes/<name>/`, as X1 did, and say it is throwaway.
@@ -38,8 +40,10 @@ Written against `main` at `91388b7` (`docs(plan): record that deleting waits for
 
 - `make check` is red and you cannot find the cause in 20 minutes. Park the branch, push it, mark the PR
   draft, write down what you saw, and move to the next item that does not depend on it.
-- A step in §3 needs a password, a GUI prompt or a permission dialog. Leave the exact commands in the spike
-  note for Autumn to run. Do not try to get around it.
+- A step in §3 needs a password, a GUI prompt or a permission dialog. Ask Autumn to run the exact command
+  herself (the two in step 2 are expected). If she is not there, park that step and carry on with the rest;
+  it stays on the list and is retried at each row boundary in §8, and goes in the morning report if it never
+  ran. Never try to get around the prompt.
 - A mockup and `PLAN.md` disagree about something that changes behaviour. Pick the reading that costs the
   least to reverse, say so in the PR, and carry on.
 - You are about to do something that this file did not list and cannot be undone.
@@ -119,8 +123,9 @@ every result. Everything measured goes into `docs/spikes/2026-12-11-mini-voicebo
 ### Preconditions Autumn arranged
 
 - The mini is awake, on the tailnet, and this session runs in a terminal on it.
-- `ssh -o BatchMode=yes lepotato true` works from the mini, or it does not and step 7 is skipped.
-- The potato's deploy user can `sudo` for the `/etc/hosts` pin. If it needs a password, step 7b is skipped.
+- She is at the keyboard for the first 15 minutes, for the two password prompts in step 2. After that the
+  session is unattended.
+- The potato is awake and on the tailnet.
 - The OpenRouter key is exported as `VESPER_OPENROUTER_KEY` in this shell, or §6.2 is skipped.
 
 ### Steps
@@ -142,7 +147,64 @@ The DNSName from `tailscale status --json` is the mini's real MagicDNS name. Do 
 `autumns-macbook-air-2` is not a pattern to copy. If `tailscale` is not on `PATH`, alias it to the
 `Tailscale.app` binary for this session.
 
-**2. Toolchain.** Match `docs/BUILD.md` §1: Go from `go.mod`, Node 26, pnpm **10.32.1** (install by version,
+**2. Make the potato reachable, with Autumn at the keyboard.** The chain is only two-box once the mini's
+address is in the potato's `.env` and its name resolves there, and both need a shell on the potato. Do this
+in the first minutes, because two things in it need a password that only she has. Everything else here is
+automatic.
+
+2a. Find out what already works, in this order, and stop at the first that does:
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=8 lepotato true && echo "plain ssh works"
+tailscale ssh lepotato true 2>&1 | head -3        # works only if Tailscale SSH is enabled on the potato
+tailscale status | grep -i lepotato               # the potato's tailnet name and IP, for step 2c
+```
+
+2b. If neither works, create a **dedicated key** for this job (not her main key), and an `ssh` config entry,
+so the session never depends on an agent or a typed passphrase:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'vesper-mini-to-potato' -f ~/.ssh/id_ed25519_vesper_potato
+# the potato's user name is NOT guessed: ask Autumn, or read it from `tailscale status` / the install notes.
+cat >> ~/.ssh/config <<'EOC'
+Host lepotato
+    HostName <the potato's tailnet name or IP from tailscale status>
+    User <the deploy user Autumn names>
+    IdentityFile ~/.ssh/id_ed25519_vesper_potato
+    IdentitiesOnly yes
+EOC
+chmod 600 ~/.ssh/config
+```
+
+Then **ask Autumn, in the session, to run this one command herself** (in Claude Code she can type it
+after a `!`, so the password prompt is hers and never passes through the session):
+
+```
+ssh-copy-id -i ~/.ssh/id_ed25519_vesper_potato.pub lepotato
+```
+
+Re-run 2a. It must print "plain ssh works" before you go on. Pin the host key on first use with
+`ssh -o StrictHostKeyChecking=accept-new lepotato true` **once, with her watching**, and check the
+fingerprint it prints against `tailscale status`'s machine entry or ask her to confirm it; do not disable
+host-key checking.
+
+2c. The `/etc/hosts` pin on the potato needs `sudo`, and `sudo -n` will fail unless that account has
+passwordless sudo. Do not configure passwordless sudo. Instead, once the mini's tailnet name and IP are known
+(they are, from step 1), print the exact line and have Autumn run it, again with the prompt hers:
+
+```
+ssh -t lepotato "echo '<mini tailnet IP> <mini DNSName>' | sudo tee -a /etc/hosts"
+```
+
+Check afterwards with `ssh lepotato "getent hosts <mini DNSName>"`. If she is not at the keyboard, **do not
+skip the step**: leave the session waiting on this one thing, do §5 items in the meantime, and ask again the
+moment she is back. Step 8 is blocked until 2c is done, not dropped.
+
+2d. If the potato itself cannot be reached at all (asleep, off the tailnet), say that plainly in the log,
+carry on with every other item, and retry at each row boundary in §8. The wiring in step 8 is the only thing
+waiting on it.
+
+**3. Toolchain.** Match `docs/BUILD.md` §1: Go from `go.mod`, Node 26, pnpm **10.32.1** (install by version,
 not through `corepack`, which Node 25 and later no longer ship), `uv`, `gofumpt`, `staticcheck`,
 `golangci-lint`. `brew install` or `go install` for anything missing, nothing beyond. Then prove it:
 
@@ -155,7 +217,7 @@ make check                                                          # must be gr
 `~/Vesper` is the **deployed voice box's** home on a Mac (`voicebox/deploy/install.sh` builds into
 `~/Vesper/voicebox`). Do not clone the repo there.
 
-**3. Install the voice box.** Idempotent, and it does its own warm-up so launchd has nothing to fetch:
+**4. Install the voice box.** Idempotent, and it does its own warm-up so launchd has nothing to fetch:
 
 ```bash
 cd ~/Code/vesper && voicebox/deploy/install.sh       # waits for /health to say ok; the model is fetched on first run
@@ -171,7 +233,7 @@ installer dies, read the log (`~/Library/Logs/vesper-voicebox.log`) before retry
 all in there. **Only `af_heart` is required** (D16). If the Air has voices the mini lacks (the Air has
 `af_heart` and `bf_lily`), note the difference in the spike; fetching more is a README line, not a blocker.
 
-**4. Put it on the tailnet, and nowhere else.**
+**5. Put it on the tailnet, and nowhere else.**
 
 ```bash
 tailscale serve --bg --https=8880 http://127.0.0.1:8880
@@ -182,7 +244,7 @@ lsof -nP -iTCP:8880 -sTCP:LISTEN          # the voice box itself must be on 127.
 The voice box binding `0.0.0.0` is a bug to fix, not to document. Tailscale's own listener on the tailnet IP
 at the same port is expected and is not a conflict (see the comment in `install.sh`).
 
-**5. Measure it.** The Air's numbers are in `PLAN.md` ("Measured throughput"); the mini needs the same table,
+**6. Measure it.** The Air's numbers are in `PLAN.md` ("Measured throughput"); the mini needs the same table,
 one request at a time, idle:
 
 | Input | Command shape |
@@ -196,27 +258,26 @@ has the code). Add two lines the Air's table does not have: **a cold start** (re
 the second simply waits and neither fails). Compare to the Air in a three-line table. A mini that is not
 faster than 0.20 RTF is worth knowing, not worth a fix.
 
-**6. Prove it from the potato's side of the tailnet.** From the mini, over its own tailnet name:
+**7. Prove it from the potato's side of the tailnet.** From the mini, over its own tailnet name:
 
 ```bash
 curl -fsS https://<the mini's DNSName>:8880/health
 ```
 
 If `ssh lepotato true` works, repeat that `curl` **from the potato** (`ssh lepotato curl ...`). The potato
-cannot resolve `.ts.net` names (AdGuard is its resolver; `docs/INSTALL.md` §3), so expect step 7b to be
-what fixes it, and say so in the note if the first attempt fails with `Could not resolve host`.
+cannot resolve `.ts.net` names (AdGuard is its resolver; `docs/INSTALL.md` §3), so expect step 8b to be
+what fixes it (step 8b), and say so in the note if the first attempt fails with `Could not resolve host`.
 
-**7. Wire it into the chain. Skip the whole step if SSH to the potato is not already working.** If you skip
-it, write the exact commands for Autumn into the spike note under "To run by hand", and carry on.
+**8. Wire it into the chain.** Needs step 2 to have worked.
 
-7a. Back up, never printing values:
+8a. Back up, never printing values:
 
 ```bash
 ssh lepotato 'cd ~/Vesper && cp -p .env .env.bak-20261211 && stat -c "%a %n" .env .env.bak-20261211'   # both 600
 ssh lepotato 'cd ~/Vesper && grep -c "^VESPER_TTS_URL=" .env'                                          # 1
 ```
 
-7b. The name pin. The potato's `/etc/hosts` already holds the Air's (`100.94.193.102
+8b. The name pin. The potato's `/etc/hosts` already holds the Air's (`100.94.193.102
 autumns-macbook-air-2.taild95077.ts.net`); add the mini's the same way, with the tailnet IP from
 `tailscale status`, **only if** `sudo -n` works. A pin is correct because tailnet addresses are stable and
 TLS still verifies against the name.
@@ -225,7 +286,7 @@ TLS still verifies against the name.
 ssh lepotato 'sudo -n true' && ssh lepotato "echo '<mini tailnet IP> <mini DNSName>' | sudo -n tee -a /etc/hosts"
 ```
 
-7c. The chain order. The Air stays first (it is awake far more often), the mini second. Edit only the one
+8c. The chain order. The Air stays first (it is awake far more often), the mini second. Edit only the one
 line, replacing nothing but the value, and show the result with the host names and no keys:
 
 ```bash
@@ -234,7 +295,7 @@ ssh lepotato "cd ~/Vesper && sed -i 's|^VESPER_TTS_URL=\(.*\)$|VESPER_TTS_URL=\1
 ssh lepotato 'cd ~/Vesper && grep "^VESPER_TTS_URL=" .env | sed "s/=.*/=<set>/"; stat -c "%a" .env'     # still 600
 ```
 
-7d. Recreate, but not in the middle of a narration. `docker compose up -d` restarts the container, and a
+8d. Recreate, but not in the middle of a narration. `docker compose up -d` restarts the container, and a
 restart mid-job only costs sentences that were not yet recorded (D23), so it is safe, but check first:
 
 ```bash
@@ -243,7 +304,7 @@ ssh lepotato 'cd ~/Vesper && docker compose up -d && sleep 5 && docker compose p
 ssh lepotato 'cd ~/Vesper && docker compose exec vesper /app/vesper doctor'
 ```
 
-7e. Verify the chain sees both boxes, and that a real narration goes end to end. From the potato's loopback,
+8e. Verify the chain sees both boxes, and that a real narration goes end to end. From the potato's loopback,
 send any non-empty `Tailscale-User-Login` (`docs/BUILD.md`, "Calling a local build"):
 
 ```bash
@@ -256,7 +317,7 @@ timeline, and range-request the audio. Delete the test document afterwards (`DEL
 removes the document, never the recordings, and the sentences stay in the vault). This is the first time
 the whole chain has been exercised with two entries; write down the job's `attempts`.
 
-7f. **Rollback**, if `doctor` fails or the container is unhealthy after 60 s:
+8f. **Rollback**, if `doctor` fails or the container is unhealthy after 60 s:
 
 ```bash
 ssh lepotato 'cd ~/Vesper && cp -p .env.bak-20261211 .env && docker compose up -d && docker compose ps'
@@ -265,11 +326,11 @@ ssh lepotato 'cd ~/Vesper && cp -p .env.bak-20261211 .env && docker compose up -
 Then write what went wrong in the spike note and move on. The chain is `VESPER_TTS_URL`, one variable
 (D24); there is nothing else to restore.
 
-**8. Do not drill the failover tonight.** "The chain survives the mini going to sleep mid-book" is a
+**9. Do not drill the failover tonight.** "The chain survives the mini going to sleep mid-book" is a
 definition-of-done item, and `internal/voice/chain_test.go` covers the breaker. A live drill means putting a
 real Mac to sleep, which is Autumn's call. List it under "Not done" in the morning report.
 
-**9. Docs, one pull request** (`docs/mini-voicebox`, off `main`, docs only so it never conflicts):
+**10. Docs, one pull request** (`docs/mini-voicebox`, off `main`, docs only so it never conflicts):
 
 - `docs/spikes/2026-12-11-mini-voicebox.md`: preflight, install log highlights, the RTF table, the Air
   comparison, what was wired, what is left for Autumn, the real DNS name.
@@ -697,10 +758,10 @@ spikes and the UI fill them. Log the clock time at the start of each.
 
 | # | Item | Branch | Base | Depends on |
 |---|---|---|---|---|
-| 1 | §3 steps 1 and 2: preflight, toolchain, `make check` green on a fresh clone | | | |
-| 2 | §3 steps 3 and 4: voice box install, tailnet serve (start it, work on 3 while it loads) | | | 1 |
+| 1 | §3 steps 1 to 3: preflight, **SSH to the potato (step 2, Autumn present)**, toolchain, `make check` green on a fresh clone | | | |
+| 2 | §3 steps 4 and 5: voice box install, tailnet serve (start it, work on 3 while it loads) | | | 1 |
 | 3 | U1 Focus mode | `ui/focus` | `main` | 1 |
-| 4 | §3 steps 5 to 9: measure, wire to the potato, docs PR | `docs/mini-voicebox` | `main` | 2 |
+| 4 | §3 steps 6 to 10: measure, wire to the potato, docs PR | `docs/mini-voicebox` | `main` | 2 |
 | 5 | U2 Wide reader | `ui/wide-reader` | `ui/focus` | 3 |
 | 6 | F1 ingest feasibility | `spike/ingest` | `main` | 1 |
 | 7 | U3 Library wide, and delete | `ui/library-wide` | `ui/wide-reader` | 5 |
@@ -750,6 +811,10 @@ From `AGENTS.md`, plus what the previous sessions learned. Each has cost an even
 
 ## 10. If the night goes wrong
 
+- **The potato will not let you in** after 2b (wrong user, the key was not authorised, a firewall):
+  re-read the `ssh -v lepotato true` output for the real reason, and ask Autumn before touching her
+  `authorized_keys` by any route other than `ssh-copy-id`. Never try passwords, never disable host-key
+  checking, never generate a second key to "see if that helps".
 - **The mini will not come up** (model download blocked, the install fails twice): write what the log
   says into the spike note, leave the Air as the only box, do §5 against the Air's voice box over the
   tailnet (`VESPER_TTS_URL=https://autumns-macbook-air-2.taild95077.ts.net:8880` from this Mac) and carry
