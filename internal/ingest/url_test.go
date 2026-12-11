@@ -4,11 +4,35 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 )
+
+// unguarded is a fetcher with no address guard, which is the only way a test can read its own server: the
+// shipped one refuses loopback on purpose. It is a fake for the one call a test needs, not a loosened fetcher.
+type unguarded struct{}
+
+func (unguarded) Fetch(ctx context.Context, raw string) (fetch.Link, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return fetch.Link{}, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fetch.Link{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fetch.Link{}, err
+	}
+	return fetch.Link{Body: body, ContentType: resp.Header.Get("Content-Type")}, nil
+}
 
 // A link becomes one document with one chapter: the prose, and none of the furniture around it.
 func TestReadURLIsOneChapter(t *testing.T) {
@@ -22,7 +46,7 @@ func TestReadURLIsOneChapter(t *testing.T) {
 		<footer><p>Copyright 2026. All rights reserved.</p></footer>
 	</body></html>`
 	srv := pageServer(t, "text/html; charset=utf-8", page)
-	doc, err := ReadURL(t.Context(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
+	doc, err := ReadURL(t.Context(), srv.URL, unguarded{})
 	if err != nil {
 		t.Fatalf("ReadURL: %v", err)
 	}
@@ -99,7 +123,7 @@ func TestReadURLTitleOrder(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			srv := pageServer(t, "text/html; charset=utf-8", c.page)
-			doc, err := ReadURL(t.Context(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
+			doc, err := ReadURL(t.Context(), srv.URL, unguarded{})
 			if err != nil {
 				t.Fatalf("ReadURL: %v", err)
 			}
@@ -120,7 +144,7 @@ func TestReadURLDecodesThePageItWasGiven(t *testing.T) {
 		`<meta http-equiv="Content-Type" content="text/html; charset=shift_jis"></head>` +
 		`<body><p>` + shiftJIS + `</p></body></html>`
 	srv := pageServer(t, "text/html", page)
-	doc, err := ReadURL(t.Context(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
+	doc, err := ReadURL(t.Context(), srv.URL, unguarded{})
 	if err != nil {
 		t.Fatalf("ReadURL: %v", err)
 	}
@@ -131,7 +155,7 @@ func TestReadURLDecodesThePageItWasGiven(t *testing.T) {
 	// The header's charset is the page's own claim too, and it comes first.
 	latin := "<html><head><title>Latin page</title></head><body><p>caf\xe9 and na\xefve</p></body></html>"
 	srv = pageServer(t, "text/html; charset=iso-8859-1", latin)
-	doc, err = ReadURL(t.Context(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
+	doc, err = ReadURL(t.Context(), srv.URL, unguarded{})
 	if err != nil {
 		t.Fatalf("ReadURL: %v", err)
 	}
@@ -143,7 +167,7 @@ func TestReadURLDecodesThePageItWasGiven(t *testing.T) {
 // A link to this machine is refused before anything is fetched, and it says so as the client's mistake.
 func TestReadURLRefusesABlockedAddress(t *testing.T) {
 	srv := pageServer(t, "text/html; charset=utf-8", `<html><body><p>words</p></body></html>`)
-	if _, err := ReadURL(t.Context(), srv.URL, NewFetcher()); !errors.Is(err, ErrBlockedAddress) {
+	if _, err := ReadURL(t.Context(), srv.URL, fetch.New()); !errors.Is(err, fetch.ErrBlockedAddress) {
 		t.Fatalf("err = %v, want ErrBlockedAddress", err)
 	}
 }
@@ -151,21 +175,8 @@ func TestReadURLRefusesABlockedAddress(t *testing.T) {
 // A page with no prose in it is not a document, and the refusal says what to do instead.
 func TestReadURLRefusesAPageWithNoProse(t *testing.T) {
 	srv := pageServer(t, "text/html; charset=utf-8", `<html><body><div><img src="a.png"></div></body></html>`)
-	_, err := ReadURL(t.Context(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
+	_, err := ReadURL(t.Context(), srv.URL, unguarded{})
 	if !errors.Is(err, ErrNotBook) {
 		t.Fatalf("err = %v, want ErrNotBook", err)
-	}
-}
-
-// A link that answers with a status is the site's answer, and the client is told which one rather than being
-// told the box is broken.
-func TestReadURLReportsTheStatus(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "gone", http.StatusNotFound)
-	}))
-	defer srv.Close()
-	_, err := ReadURL(context.Background(), srv.URL, localFetcher(MaxLinkBytes, linkTimeout))
-	if !errors.Is(err, ErrBadStatus) || !strings.Contains(err.Error(), "404") {
-		t.Fatalf("err = %v, want ErrBadStatus naming 404", err)
 	}
 }

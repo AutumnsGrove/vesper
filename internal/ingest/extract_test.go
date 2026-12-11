@@ -140,6 +140,33 @@ func TestExtractionSurvivesHostilePages(t *testing.T) {
 	}
 }
 
+// TestDecodeBodyKeepsTheOrdersItPromises pins the order the function documents: a byte order mark, then the
+// transport charset, then a declaration in the document, then the bytes. Both failure cases here were review
+// findings on the slice that added this: a correct utf-8 header used to fall through to a stale meta, and a
+// `<meta` inside a script used to be read as the page's declaration.
+func TestDecodeBodyKeepsTheOrdersItPromises(t *testing.T) {
+	staleMeta := []byte(`<html><head><meta charset="windows-1252"></head><body><p>café and naïve</p></body></html>`)
+	if got := string(decodeBody(staleMeta, "text/html; charset=utf-8")); got != string(staleMeta) {
+		t.Errorf("a utf-8 header was overridden by a stale meta: %q", got)
+	}
+
+	inScript := []byte(`<html><head><script>var s = '<meta charset="windows-1252">';</script><meta charset="utf-8"></head><body><p>café and naïve</p></body></html>`)
+	if got := string(decodeBody(inScript, "text/html")); got != string(inScript) {
+		t.Errorf("a meta inside a script was taken for the declaration: %q", got)
+	}
+
+	bom := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`<html><body><p>café</p></body></html>`)...)
+	if got := string(decodeBody(bom, "")); strings.HasPrefix(got, "\uFEFF") || got != string(bom[3:]) {
+		t.Errorf("the byte order mark was not stripped: %q", got)
+	}
+
+	// An XHTML declaration is read even though x/net/html's own sniffing does not read it.
+	sjis := []byte("<?xml version=\"1.0\" encoding=\"Shift_JIS\"?><html><body><p>\x82\xb1\x82\xf1</p></body></html>")
+	if got := string(decodeBody(sjis, "text/html")); !strings.Contains(got, "こん") {
+		t.Errorf("the XML declaration was not read: %q", got)
+	}
+}
+
 // TestDeclaredCharsetReadsThePageNotTheScript pins the scan: a declaration is found in a meta or an XML
 // declaration, and a word that merely ends in "charset" is not one.
 func TestDeclaredCharsetReadsThePageNotTheScript(t *testing.T) {
@@ -153,6 +180,10 @@ func TestDeclaredCharsetReadsThePageNotTheScript(t *testing.T) {
 		{"meta content attribute", `<html><head><meta http-equiv="Content-Type" content="text/html; charset=koi8-r">`, "koi8-r"},
 		{"not a charset attribute name", `<html><head><meta data-charset="utf-8">`, ""},
 		{"a script that mentions it", `<html><head><script>var charset="utf-8";</script>`, ""},
+		{"a meta inside a script is a string", `<html><head><script>var s = '<meta charset="windows-1252">';</script><meta charset="utf-8">`, "utf-8"},
+		{"a meta inside a comment is a comment", `<html><head><!-- <meta charset="windows-1252"> --><meta charset="utf-8">`, "utf-8"},
+		{"a meta after the body is not a declaration", `<html><body><p>hello</p><meta charset="windows-1252">`, ""},
+		{"an attribute value may hold a >", `<html><head><meta name="x" content="a>b" charset="utf-8">`, "utf-8"},
 		{"nothing at all", `<html><body><p>hello</p>`, ""},
 	}
 	for _, c := range cases {

@@ -10,7 +10,8 @@ standard here is wrong, change it in the same pull request that proves it wrong.
   `modernc.org/sqlite` and an ePub and HTML parser at the ingest slice.
 - **Errors are wrapped with context, never printed.** `fmt.Errorf("open %s: %w", path, err)`. A caller
   that cannot act on an error returns it; a caller that can act handles it.
-- **No package writes to a socket except `internal/serve`.** Everything else takes data and returns data
+- **No package writes to a socket except `internal/serve` and `internal/fetch`.** The first listens, the second
+  makes the one outbound call the product makes, and both are arguments a test supplies. Everything else takes data and returns data
   or an error, which is what makes it testable without a listener.
 - **Context flows down.** Every function that can block takes a `context.Context` first, and nothing
   stores one in a struct.

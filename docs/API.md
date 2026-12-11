@@ -39,7 +39,7 @@ cannot read yet is `501`.
 A **link** is fetched once, at the moment she asks for it, and becomes one chapter: a page hands us paragraphs,
 not chapters, and inventing chapter boundaries would put offsets in the database that nothing can vouch for.
 Its title is the page's social-card title, then its first `h1`, then `<title>`, then the address. The fetch is
-bounded and guarded (`internal/ingest/fetch.go`): `http` and `https` only, no credentials in the URL, 5 MiB of
+bounded and guarded (`internal/fetch`): `http` and `https` only, no credentials in the URL, 5 MiB of
 body, 10 s, three redirects, and every connection checked at dial time so it reaches nothing but a public
 address. Loopback, private ranges, link-local (including the metadata endpoints), multicast and the tailnet
 (`100.64.0.0/10`, `fc00::/7`) are refused, and a zoned address such as `[::1%25lo]` is refused outright. The

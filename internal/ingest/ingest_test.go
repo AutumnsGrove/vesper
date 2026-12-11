@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 )
 
 func TestIngestTextIsOneChapter(t *testing.T) {
@@ -42,7 +44,8 @@ func TestIngestEmptyTextIsNotUnsupported(t *testing.T) {
 // A link is read, not refused: a link to this machine is refused by the fetcher's guard, which is the one
 // refusal a link can get without the network.
 func TestIngestSendsALinkToTheFetcher(t *testing.T) {
-	if _, err := Ingest(context.Background(), Source{URL: "http://127.0.0.1:9/story"}, NewFetcher()); !errors.Is(err, ErrBlockedAddress) {
+	_, err := Ingest(context.Background(), Source{URL: "http://127.0.0.1:9/story"}, fetch.New())
+	if !errors.Is(err, fetch.ErrBlockedAddress) {
 		t.Fatalf("err = %v, want ErrBlockedAddress", err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 	"golang.org/x/net/html"
 )
 
@@ -15,9 +16,9 @@ import (
 // One chapter on purpose. A web page hands us paragraphs, not chapters, and inventing chapter boundaries from
 // headings would put offsets in the database that nothing else in the system could vouch for. Paragraphs are
 // joined with a blank line, which is the shape text.Normalise keeps.
-func ReadURL(ctx context.Context, raw string, f *Fetcher) (Doc, error) {
+func ReadURL(ctx context.Context, raw string, f fetch.Fetcher) (Doc, error) {
 	if f == nil {
-		f = NewFetcher()
+		f = fetch.New()
 	}
 	link, err := f.Fetch(ctx, raw)
 	if err != nil {

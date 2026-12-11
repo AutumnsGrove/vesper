@@ -19,8 +19,8 @@ import (
 	"syscall"
 
 	"github.com/AutumnsGrove/vesper/internal/doctor"
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 	"github.com/AutumnsGrove/vesper/internal/human"
-	"github.com/AutumnsGrove/vesper/internal/ingest"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/serve"
 	"github.com/AutumnsGrove/vesper/internal/store"
@@ -203,7 +203,7 @@ func serveUntilInterrupted(addr, dataDir string, stderr io.Writer) error {
 	err = serve.Run(ctx, addr, serve.Options{
 		Version: version.Version,
 		Logger:  logger,
-		API:     &serve.API{Store: db, Narrate: svc, Voices: chain, Logger: logger, Fetch: ingest.NewFetcher()},
+		API:     &serve.API{Store: db, Narrate: svc, Voices: chain, Logger: logger, Fetch: fetch.New()},
 	})
 	stopWork()
 	<-workers

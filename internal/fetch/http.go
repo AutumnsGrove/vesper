@@ -1,4 +1,10 @@
-package ingest
+// Package fetch retrieves one pasted URL and refuses every address that is not public.
+//
+// It is the second package allowed to write to a socket (STANDARDS.md §1 names it beside internal/serve), and
+// it is the only one that makes an outbound connection. Everything about it exists to make that one call safe
+// and bounded: the scheme, the credentials, the address at dial time, the redirect count, the body cap and the
+// deadline. Nothing here parses or decodes; internal/ingest owns what a page means.
+package fetch
 
 import (
 	"context"
@@ -60,13 +66,20 @@ type Link struct {
 	ContentType string
 }
 
-// Fetcher fetches one link at a time and refuses any address that is not public.
+// Fetcher is how a link is retrieved. The shipped implementation is HTTP; a test supplies its own, which is
+// what lets the API read a link without a network.
+type Fetcher interface {
+	Fetch(ctx context.Context, raw string) (Link, error)
+}
+
+// HTTP is the shipped fetcher: the intake's bounds, and no proxy, because an environment proxy would be a
+// second way out of the box that the address check knows nothing about.
 //
-// The address check lives on net.Dialer.Control and not on the parsed URL on purpose: a name can resolve to
-// one address when the policy is checked and another when the connection is made. Control runs after
-// resolution, on the address actually being connected to, so a DNS answer cannot change underneath it, and
-// every redirect that dials is checked again.
-type Fetcher struct {
+// The address check lives on net.Dialer.Control and not on the parsed URL on purpose: a name can resolve to one
+// address when the policy is checked and another when the connection is made. Control runs after resolution, on
+// the address actually being connected to, so a DNS answer cannot change underneath it, and every redirect that
+// dials is checked again.
+type HTTP struct {
 	client *http.Client
 
 	// tests only
@@ -76,12 +89,11 @@ type Fetcher struct {
 	redirects  int
 }
 
-// NewFetcher is the shipped configuration: the intake's bounds, and no proxy, because an environment proxy
-// would be a second way out of the box that the address check knows nothing about.
-func NewFetcher() *Fetcher { return newFetcher(MaxLinkBytes, linkTimeout, maxRedirects) }
+// New returns the shipped fetcher.
+func New() *HTTP { return newHTTP(MaxLinkBytes, linkTimeout, maxRedirects) }
 
-func newFetcher(maxBytes int64, timeout time.Duration, redirects int) *Fetcher {
-	f := &Fetcher{maxBytes: maxBytes, redirects: redirects}
+func newHTTP(maxBytes int64, timeout time.Duration, redirects int) *HTTP {
+	f := &HTTP{maxBytes: maxBytes, redirects: redirects}
 	dialer := &net.Dialer{
 		Timeout: timeout,
 		Control: func(network, address string, _ syscall.RawConn) error {
@@ -156,7 +168,7 @@ func blocked(addr netip.Addr) bool {
 }
 
 // Fetch retrieves one link under every bound: scheme, credentials, address, redirects, size, deadline.
-func (f *Fetcher) Fetch(ctx context.Context, raw string) (Link, error) {
+func (f *HTTP) Fetch(ctx context.Context, raw string) (Link, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return Link{}, fmt.Errorf("%w: %w", ErrBadLink, err)

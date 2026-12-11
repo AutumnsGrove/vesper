@@ -1,4 +1,4 @@
-package ingest
+package fetch
 
 import (
 	"context"
@@ -70,7 +70,7 @@ func TestFetchRefusesLoopback(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := NewFetcher().Fetch(context.Background(), srv.URL); !errors.Is(err, ErrBlockedAddress) {
+	if _, err := New().Fetch(context.Background(), srv.URL); !errors.Is(err, ErrBlockedAddress) {
 		t.Fatalf("err = %v, want ErrBlockedAddress", err)
 	}
 
@@ -81,7 +81,7 @@ func TestFetchRefusesLoopback(t *testing.T) {
 		t.Fatal(err)
 	}
 	zoned := "http://[::1%25lo]:" + port + "/"
-	if _, err := NewFetcher().Fetch(context.Background(), zoned); !errors.Is(err, ErrBlockedAddress) {
+	if _, err := New().Fetch(context.Background(), zoned); !errors.Is(err, ErrBlockedAddress) {
 		t.Fatalf("%s: err = %v, want ErrBlockedAddress", zoned, err)
 	}
 }
@@ -100,7 +100,7 @@ func TestDialCheckedPerHop(t *testing.T) {
 	}))
 	defer first.Close()
 
-	f := localFetcher(MaxLinkBytes, linkTimeout)
+	f := localHTTP(MaxLinkBytes, linkTimeout)
 	f.onDial = func(string) { dials++ }
 
 	if _, err := f.Fetch(context.Background(), first.URL); err != nil {
@@ -114,7 +114,7 @@ func TestDialCheckedPerHop(t *testing.T) {
 func TestRedirectCap(t *testing.T) {
 	three := redirectServer(t, 3)
 	defer three.Close()
-	f := localFetcher(MaxLinkBytes, linkTimeout)
+	f := localHTTP(MaxLinkBytes, linkTimeout)
 	if _, err := f.Fetch(context.Background(), three.URL+"/0"); err != nil {
 		t.Fatalf("three redirects should be allowed: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestBodyCap(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := localFetcher(1<<10, linkTimeout)
+	f := localHTTP(1<<10, linkTimeout)
 	if _, err := f.Fetch(context.Background(), srv.URL); !errors.Is(err, ErrLinkTooLarge) {
 		t.Fatalf("err = %v, want ErrLinkTooLarge", err)
 	}
@@ -164,7 +164,7 @@ func TestDeadline(t *testing.T) {
 	defer srv.Close()
 	defer close(release)
 
-	f := localFetcher(MaxLinkBytes, 50*time.Millisecond)
+	f := localHTTP(MaxLinkBytes, 50*time.Millisecond)
 	start := time.Now()
 	_, err := f.Fetch(context.Background(), srv.URL)
 	if !errors.Is(err, ErrFetchTimeout) {
@@ -181,7 +181,7 @@ func TestRefusedRequests(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := localFetcher(MaxLinkBytes, linkTimeout)
+	f := localHTTP(MaxLinkBytes, linkTimeout)
 	for _, c := range []struct {
 		link string
 		want error
@@ -207,7 +207,7 @@ func TestFetchKeepsTheContentType(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	link, err := localFetcher(MaxLinkBytes, linkTimeout).Fetch(context.Background(), srv.URL)
+	link, err := localHTTP(MaxLinkBytes, linkTimeout).Fetch(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
@@ -216,10 +216,10 @@ func TestFetchKeepsTheContentType(t *testing.T) {
 	}
 }
 
-// localFetcher is the shipped fetcher with its one safety rule off, which is the only way a test can point it
+// localHTTP is the shipped fetcher with its one safety rule off, which is the only way a test can point it
 // at its own server. Nothing in the product builds one of these.
-func localFetcher(maxBytes int64, timeout time.Duration) *Fetcher {
-	f := newFetcher(maxBytes, timeout, maxRedirects)
+func localHTTP(maxBytes int64, timeout time.Duration) *HTTP {
+	f := newHTTP(maxBytes, timeout, maxRedirects)
 	f.allowLocal = true
 	return f
 }

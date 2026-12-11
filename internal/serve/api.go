@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/vesper/internal/appearance"
+	"github.com/AutumnsGrove/vesper/internal/fetch"
 	"github.com/AutumnsGrove/vesper/internal/ingest"
 	"github.com/AutumnsGrove/vesper/internal/narrate"
 	"github.com/AutumnsGrove/vesper/internal/store"
@@ -49,9 +50,9 @@ type API struct {
 	Narrate *narrate.Service
 	Voices  Catalogue
 	Logger  *slog.Logger
-	// Fetch reads a pasted link. Nil is the shipped fetcher, with the address guard and the intake's bounds;
-	// a test sets one that may reach its own server.
-	Fetch *ingest.Fetcher
+	// Fetch reads a pasted link. Nil is the shipped fetcher, with the address guard and the intake's bounds; a
+	// test sets its own, which is the only way to read a link without a network.
+	Fetch fetch.Fetcher
 	// Now is a seam for tests. Nil is the clock.
 	Now func() time.Time
 }
@@ -158,16 +159,16 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusNotFound, "that does not exist, or has been deleted")
 	case errors.Is(err, ingest.ErrUnsupported):
 		writeError(w, http.StatusNotImplemented, err.Error())
-	case errors.Is(err, ingest.ErrBadScheme), errors.Is(err, ingest.ErrBadLink), errors.Is(err, ingest.ErrBlockedAddress),
-		errors.Is(err, ingest.ErrTooManyRedirects), errors.Is(err, ingest.ErrBadStatus):
+	case errors.Is(err, fetch.ErrBadScheme), errors.Is(err, fetch.ErrBadLink), errors.Is(err, fetch.ErrBlockedAddress),
+		errors.Is(err, fetch.ErrTooManyRedirects), errors.Is(err, fetch.ErrBadStatus):
 		// The link is the client's, and this box will not follow it where it points. A 400 with the reason is
 		// the honest answer; a 5xx would blame the box for a link.
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, ingest.ErrLinkTooLarge):
+	case errors.Is(err, fetch.ErrLinkTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
-	case errors.Is(err, ingest.ErrFetchTimeout):
+	case errors.Is(err, fetch.ErrFetchTimeout):
 		writeError(w, http.StatusGatewayTimeout, "that link took too long to answer; try again, or paste the text")
-	case errors.Is(err, ingest.ErrUnreachable):
+	case errors.Is(err, fetch.ErrUnreachable):
 		writeError(w, http.StatusBadGateway, "that link did not answer; paste the text instead")
 	case errors.Is(err, ingest.ErrTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
