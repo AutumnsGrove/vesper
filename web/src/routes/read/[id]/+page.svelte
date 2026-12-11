@@ -79,12 +79,12 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>
     </button>
   {/if}
-  <!-- One button in both modes, so activating it keeps focus here and `aria-pressed` says what happened. -->
+  <!-- One button in both states, so activating it keeps focus here. The label names the action, so this is
+       not also a toggle: with `aria-pressed` a screen reader would say "Leave focus, pressed" twice over. -->
   <button
     class="mode"
     class:on={focus.active}
     aria-label={focus.active ? 'Leave focus' : 'Focus mode'}
-    aria-pressed={focus.active}
     onclick={() => focus.toggle()}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">
