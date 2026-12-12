@@ -1257,8 +1257,10 @@ func TestPraiseCreditedToNamedPublicationsIsDropped(t *testing.T) {
 // A publication word inside a dialogue tag does not make it a credit. The leading token decides: a pronoun
 // or a speech verb with a person for a subject is a tag, and the quoted body is never scanned.
 func TestDialogueMentioningAPublicationIsKept(t *testing.T) {
+	// The first line is the one that exercises the quoted-body branch: the publication word is inside the
+	// quotation and the tag is pronoun-led, so the page must be rejected as praise at that segment.
 	book := buildNCXSpineBook(t, "Reading the Times", []spineFile{
-		{"dialog", "Reading the Times", `<p>&#8216;Did you see it?&#8217;</p><p>&#8216;I did,&#8217; she said, reading the Times</p><p>&#8216;Any news?&#8217; she asked</p>`},
+		{"dialog", "Reading the Times", `<p>&#8216;Any news?&#8217; she asked</p><p>&#8216;I did,&#8217; she said, reading the Times</p>`},
 		{"notes", "Reading the Times", `<p>Notes on the text.</p>`},
 	}, map[string]string{"notes": "Notes"})
 
@@ -1273,6 +1275,33 @@ func TestDialogueMentioningAPublicationIsKept(t *testing.T) {
 		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
 	}
 	if got := doc.Chapters[0].Text; !strings.Contains(got, "reading the Times") {
+		t.Errorf("the dialogue was lost: %q", got)
+	}
+}
+
+// A verb-led tag whose subject is a person is a tag, even when a later comma clause names a publication
+// or a publication-like common word. The subject ends at the comma, so "said the man, checking the time"
+// is not a credit to Time.
+func TestVerbLedTagWithACommaClauseIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Checking the Time", []spineFile{
+		{"dialog", "Checking the Time", `<p>&#8216;Fine,&#8217; said the man, checking the time</p>
+<p>&#8216;Ready?&#8217; said the captain, crossing the Atlantic</p>
+<p>&#8216;I saw it,&#8217; said she, reading the Times</p>
+<p>&#8216;Ready,&#8217; asked the man, wired on coffee</p>`},
+		{"notes", "Checking the Time", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a person is the subject of these tags", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "checking the time") {
 		t.Errorf("the dialogue was lost: %q", got)
 	}
 }

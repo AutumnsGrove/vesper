@@ -784,6 +784,15 @@ func lowerToken(s string) string {
 	return strings.ToLower(strings.Trim(s, ".,!?;:\u2026\"'\u2018\u2019\u201c\u201d()\u2014\u2013-"))
 }
 
+// firstClause is the text before the first comma. A credit's subject ends there, so a tag's trailing phrase
+// ("the man, checking the time") cannot contribute a publication word to it.
+func firstClause(s string) string {
+	if i := strings.IndexByte(s, ','); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
 // stripArticles removes the lead-in words a credit may carry: "the", "by", "for", "in", "from", "of".
 func stripArticles(s string) string {
 	fields := strings.Fields(s)
@@ -817,7 +826,18 @@ func isAttribution(s string) bool {
 	}
 	lead := lowerToken(fields[0])
 	if speechVerbs[lead] {
-		return publicationShaped(stripArticles(strings.TrimSpace(strings.TrimPrefix(t, fields[0]))))
+		// The subject of the credit ends at the first comma: "said the man, checking the time" is a tag,
+		// not a credit to Time. A pronoun subject is a tag too: "said she, reading the Times".
+		subject := stripArticles(firstClause(strings.TrimSpace(strings.TrimPrefix(t, fields[0]))))
+		subjectFields := strings.Fields(subject)
+		if len(subjectFields) == 0 {
+			return false
+		}
+		switch lowerToken(subjectFields[0]) {
+		case "she", "he", "they", "i", "we", "you", "it":
+			return false
+		}
+		return publicationShaped(subject)
 	}
 	switch lead {
 	case "she", "he", "they", "i", "we", "you", "it":
@@ -916,7 +936,7 @@ func blurbsOnly(segs []segment) bool {
 			continue
 		}
 		if isAttribution(t) {
-			if publicationShaped(stripArticles(t)) {
+			if publicationShaped(stripArticles(firstClause(t))) {
 				publication++
 			}
 			continue

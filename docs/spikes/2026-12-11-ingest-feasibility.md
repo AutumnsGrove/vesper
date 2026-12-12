@@ -133,8 +133,9 @@ page has a heading, so `<h1>Contents</h1>` is furniture); or an unheaded page th
 list and is only short punctuation-free labels (a series list) or is a praise page (quotations credited
 to a publication). The credit's leading token decides: a publication subject ("says the New York Times
 Book Review", "— Kirkus Reviews", with plural and magazine names matched) is a credit, while a pronoun or a
-speech verb with a person for a subject ("she said, reading the Times", "asked Jane") is a dialogue tag,
-and the quoted body is never scanned for a publication word. Bare quotations are tagless dialogue and
+speech verb with a person for a subject ("she said, reading the Times", "asked Jane") is a dialogue tag.
+The subject ends at the first comma, so "said the man, checking the time" is a tag, and the quoted body is
+never scanned for a publication word. Bare quotations are tagless dialogue and
 short unpunctuated lines are verse unless the page names itself a list, so both are kept; so is anything
 that reads as sentences. Everything
 else falls through to the normal title path. A *headed* file before the first entry or after the last is a
