@@ -1109,6 +1109,34 @@ func TestFurnitureBeforeTheListIsDroppedByContent(t *testing.T) {
 	}
 }
 
+// A dialogue-heavy chapter before a late list must not be mistaken for a page of blurbs. Quote and label
+// density alone called this furniture; the dialogue tags and the narrative sentence say it is prose, so it
+// stays. This is the data-loss shape the density test missed.
+func TestUnheadedDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Dialogue Book", []spineFile{
+		{"dialog", "A Dialogue Book", `<p>&#8216;Where are you going?&#8217; she asked.</p>
+<p>&#8216;Out,&#8217; he said. &#8216;The rain has stopped.&#8217;</p>
+<p>She watched him pull on his coat.</p>
+<p>&#8216;Don&#8217;t wait up.&#8217;</p>
+<p>&#8216;I won&#8217;t,&#8217; she said, and turned back to the window.</p>`},
+		{"notes", "A Dialogue Book", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: dialogue is prose, not furniture", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2 (the dialogue and Notes): %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "Where are you going") || !strings.Contains(got, "pull on his coat") {
+		t.Errorf("the dialogue chapter was lost: %q", got)
+	}
+}
+
 // spineFile is one document in the NCX fixture below.
 type spineFile struct {
 	id    string

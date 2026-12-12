@@ -128,12 +128,13 @@ entries*. A file it does not name there belongs to the chapter it falls inside, 
 first paragraph that is a standard section word (Prologue, Epilogue, Foreword, Preface, Introduction,
 Afterword) starts a chapter the list forgot. Before the first named entry, a file is dropped only when
 its *content and structure* say furniture: a furniture word in the heading, `<title>` or first line; a
-page that is mostly link text (a contents page, per-line or inline); or an unheaded page that is short,
-mostly short labels, or mostly quoted blurbs. That catches the second contents page, the praise page
-(including long full-sentence blurbs) and the series list without dropping a chapter whose title happens
-to be an `<h2>` or a bold `<div>`; everything else falls through to the normal title path. A *headed* file before the first entry or after
-the last is a chapter the list forgot and keeps its heading, because a partial list that starts late or
-stops early must not drop or mulch real chapters. That book reads as Title Page, Copyright Page,
+page that is mostly link text (a contents page, per-line or inline, and this one is checked even when the
+page has a heading, so `<h1>Contents</h1>` is furniture); or an unheaded page that is only short
+punctuation-free labels (a series list) or only quotations and short attributions (a praise page). An
+unheaded dialogue exchange is kept because its speech tags say it is prose, which is why quote and label
+density alone were not enough. Everything else falls through to the normal title path. A *headed* file
+before the first entry or after the last is a chapter the list forgot and keeps its heading, because a
+partial list that starts late or stops early must not drop or mulch real chapters. That book reads as Title Page, Copyright Page,
 Dedication, Prologue, One to Six, Epilogue, Also by Dan Simmons, with every tale inside the numbered
 chapter it belongs to (`TestContentsListIsTheChapterList`). A book with no contents list at all keeps the
 heading rule, because its headings are the only structure there is.

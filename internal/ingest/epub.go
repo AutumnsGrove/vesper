@@ -664,13 +664,10 @@ var furnitureWords = map[string]bool{
 	"title page": true, "copyright page": true,
 }
 
-// Thresholds for the structural half of the furniture test. They only decide that a file *before* the
-// contents list's first chapter is furniture, which is the one place the reader ever drops text, and they
-// never apply to a page with a heading: a headed page is a chapter whatever its length.
+// Thresholds for the structural half of the furniture test.
 const (
-	labelWords          = 12  // a line at or below this is a label, not a sentence
-	shortFurnitureWords = 120 // an unheaded page this short is a contents/cover/series page, not a chapter
-	linkShareFurniture  = 0.5 // this much of the page being link text is a contents page, inline or not
+	labelWords         = 12  // a line at or below this is a label, not a sentence
+	linkShareFurniture = 0.5 // this much of the page being link text is a contents page, inline or not
 )
 
 // furnitureWord reports whether s is a furniture title, exactly or as a prefix.
@@ -739,56 +736,122 @@ func linkTextShare(doc *html.Node) float64 {
 	return float64(linked) / float64(total)
 }
 
-// labelShare and quoteShare describe an unheaded page that is not prose: a series list of short labels, or a
-// page of quoted blurbs. A real unheaded chapter is continuous prose, so it fails both.
-func labelShare(segs []segment) float64 {
-	n, short := 0, 0
-	for _, s := range segs {
-		t := strings.TrimSpace(s.text)
-		if t == "" {
-			continue
-		}
-		n++
-		if len(strings.Fields(t)) <= labelWords {
-			short++
-		}
+func isOpenQuote(r rune) bool {
+	switch r {
+	case '\u2018', '\'', '\u201c', '"', '\u00ab', '\u300c':
+		return true
 	}
-	if n == 0 {
-		return 0
-	}
-	return float64(short) / float64(n)
+	return false
 }
 
-func quoteShare(segs []segment) float64 {
-	n, quoted := 0, 0
+func isCloseQuote(r rune) bool {
+	switch r {
+	case '\u2019', '\'', '\u201d', '"', '\u00bb', '\u300d':
+		return true
+	}
+	return false
+}
+
+// isAttribution reports whether s is a short name after a quotation: "A Newspaper", "New York Times".
+// A dialogue tag ("she asked.") is a sentence, so it is not an attribution.
+func isAttribution(s string) bool {
+	t := strings.TrimSpace(s)
+	if t == "" || len(strings.Fields(t)) > 4 {
+		return false
+	}
+	r := []rune(t)
+	return !strings.ContainsRune(".!?", r[len(r)-1])
+}
+
+// isQuotation reports whether a segment is one quotation, optionally followed by a short attribution.
+// "‘Superb.’ A Newspaper" is a blurb; "‘Where?’ she asked." is a dialogue line, not a quotation alone.
+func isQuotation(t string) bool {
+	r := []rune(strings.TrimSpace(t))
+	if len(r) == 0 || !isOpenQuote(r[0]) {
+		return false
+	}
+	last := -1
+	for i := len(r) - 1; i > 0; i-- {
+		if isCloseQuote(r[i]) {
+			last = i
+			break
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	after := strings.TrimSpace(string(r[last+1:]))
+	return after == "" || isAttribution(after)
+}
+
+// labelsOnly reports whether every block is a short label with no sentence punctuation: a series list or
+// a contents list. A line of dialogue has punctuation, so it fails.
+func labelsOnly(segs []segment) bool {
+	n := 0
 	for _, s := range segs {
 		t := strings.TrimSpace(s.text)
 		if t == "" {
 			continue
 		}
 		n++
-		switch []rune(t)[0] {
-		case '\u2018', '\'', '\u201c', '"', '\u00ab', '\u300c':
-			quoted++
+		if len(strings.Fields(t)) > labelWords || strings.ContainsAny(t, ".!?") {
+			return false
 		}
 	}
-	if n == 0 {
-		return 0
+	return n >= 2
+}
+
+// blurbsOnly reports whether the page is only quotations and short attributions: a praise page.
+func blurbsOnly(segs []segment) bool {
+	quotes := 0
+	for _, s := range segs {
+		t := strings.TrimSpace(s.text)
+		if t == "" {
+			continue
+		}
+		if isQuotation(t) {
+			quotes++
+			continue
+		}
+		if isAttribution(t) {
+			continue
+		}
+		return false
 	}
-	return float64(quoted) / float64(n)
+	return quotes > 0
+}
+
+// speechVerbs mark a dialogue exchange. A praise page has attributions ("A Newspaper"), not dialogue tags.
+var speechVerbs = map[string]bool{
+	"said": true, "say": true, "says": true, "asked": true, "ask": true, "replied": true,
+	"answered": true, "whispered": true, "shouted": true, "cried": true, "murmured": true,
+	"muttered": true, "called": true, "added": true, "continued": true, "began": true,
+}
+
+func hasDialogue(segs []segment) bool {
+	for _, s := range segs {
+		for _, w := range strings.Fields(strings.ToLower(s.text)) {
+			if speechVerbs[strings.Trim(w, ".,!?;:\u2018\u2019\u201c\u201d\"'()")] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // furnitureFile reports whether a spine file before the contents list's first chapter is publisher
-// furniture rather than a chapter the list forgot. The decision uses structure as well as length, because
-// this is the one place the reader drops text:
+// furniture rather than a chapter the list forgot. This is the one place the reader drops text, so the test
+// asks for structural evidence and keeps anything that reads as sentences:
 //
 //   - a furniture word in the heading, <title> or first line;
-//   - a page mostly made of link text (a contents page, per-line or inline);
-//   - an unheaded page that is short, mostly short labels, or mostly quoted blurbs (praise).
+//   - a page mostly made of link text (a contents page, per-line or inline); this one runs before the
+//     heading check, so a <h1>Contents</h1> page is furniture too;
+//   - an unheaded page that is only short punctuation-free labels (a series list), or only quotations and
+//     attributions (praise).
 //
-// A page with a heading of any level is never furniture on length alone: a chapter titled with <h2> keeps
-// its chapter however short its prose. Anything the test cannot place falls through to the normal title path
-// rather than being discarded.
+// A headed page is never furniture on the unheaded tests, so a chapter titled with <h2> keeps its chapter.
+// A dialogue exchange is kept because its tags say it is prose, and anything the test cannot place falls
+// through to the normal title path rather than being discarded.
 func furnitureFile(doc *html.Node, segs []segment) bool {
 	h := strings.TrimSpace(anyHeading(doc))
 	first := ""
@@ -804,11 +867,13 @@ func furnitureFile(doc *html.Node, segs []segment) bool {
 	if h != "" {
 		return false
 	}
-	words := 0
-	for _, s := range segs {
-		words += len(strings.Fields(s.text))
+	if len(segs) == 0 {
+		return true
 	}
-	return words < shortFurnitureWords || labelShare(segs) >= 0.5 || quoteShare(segs) >= 0.5
+	if hasDialogue(segs) {
+		return false
+	}
+	return labelsOnly(segs) || blurbsOnly(segs)
 }
 
 func findBody(n *html.Node) *html.Node {
