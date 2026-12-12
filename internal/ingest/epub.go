@@ -752,23 +752,33 @@ func isCloseQuote(r rune) bool {
 	return false
 }
 
-// isAttribution reports whether s is a short name after a quotation: "A Newspaper", "New York Times".
-// A dialogue tag ("she asked.") is a sentence, so it is not an attribution.
+// isAttribution reports whether s is a short name after a quotation: "A Newspaper", "New York Times",
+// "says the Boston Globe". A dialogue tag ("she asked.", "he said") starts with a pronoun or ends in a
+// sentence stop, so it is not an attribution.
 func isAttribution(s string) bool {
 	t := strings.TrimSpace(s)
-	if t == "" || len(strings.Fields(t)) > 4 {
+	fields := strings.Fields(t)
+	if t == "" || len(fields) > 6 {
 		return false
 	}
 	r := []rune(t)
-	return !strings.ContainsRune(".!?", r[len(r)-1])
+	if strings.ContainsRune(".!?", r[len(r)-1]) {
+		return false
+	}
+	switch strings.ToLower(fields[0]) {
+	case "she", "he", "they", "i", "we", "you", "it":
+		return false
+	}
+	return true
 }
 
-// isQuotation reports whether a segment is one quotation, optionally followed by a short attribution.
-// "‘Superb.’ A Newspaper" is a blurb; "‘Where?’ she asked." is a dialogue line, not a quotation alone.
-func isQuotation(t string) bool {
+// quotation reports whether a segment is one quotation, optionally followed by a short attribution. The
+// second result says whether that attribution was there: "‘Superb.’ A Newspaper" is an attributed blurb,
+// while bare dialogue ("‘Where are you going?’") has none. "‘Where?’ she asked." is a dialogue line.
+func quotation(t string) (quoted, attributed bool) {
 	r := []rune(strings.TrimSpace(t))
 	if len(r) == 0 || !isOpenQuote(r[0]) {
-		return false
+		return false, false
 	}
 	last := -1
 	for i := len(r) - 1; i > 0; i-- {
@@ -778,14 +788,20 @@ func isQuotation(t string) bool {
 		}
 	}
 	if last < 0 {
-		return false
+		return false, false
 	}
 	after := strings.TrimSpace(string(r[last+1:]))
-	return after == "" || isAttribution(after)
+	if after == "" {
+		return true, false
+	}
+	if isAttribution(after) {
+		return true, true
+	}
+	return false, false
 }
 
 // labelsOnly reports whether every block is a short label with no sentence punctuation: a series list or
-// a contents list. A line of dialogue has punctuation, so it fails.
+// a contents list. A line of verse is short too, so a label list also needs its own heading (listHeading).
 func labelsOnly(segs []segment) bool {
 	n := 0
 	for _, s := range segs {
@@ -801,42 +817,44 @@ func labelsOnly(segs []segment) bool {
 	return n >= 2
 }
 
-// blurbsOnly reports whether the page is only quotations and short attributions: a praise page.
+// listHeading bounds the short-label rule to a page that names itself a list ("Also by ...", "THE FUTURE
+// CLASSICS SERIES"). Short verse lines are kept because they have no such heading.
+func listHeading(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if t == "" || len(strings.Fields(t)) > 8 || strings.ContainsAny(t, ".!?") {
+		return false
+	}
+	for _, w := range []string{"series", "also by", "by the same author", "other books", "books by"} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// blurbsOnly reports whether the page is a praise page: quotations and short attributions, and at least one
+// attribution. Bare quotations with no attribution are tagless dialogue, not blurbs, so they are kept.
 func blurbsOnly(segs []segment) bool {
-	quotes := 0
+	quotes, attributed := 0, 0
 	for _, s := range segs {
 		t := strings.TrimSpace(s.text)
 		if t == "" {
 			continue
 		}
-		if isQuotation(t) {
+		if ok, has := quotation(t); ok {
 			quotes++
+			if has {
+				attributed++
+			}
 			continue
 		}
 		if isAttribution(t) {
+			attributed++
 			continue
 		}
 		return false
 	}
-	return quotes > 0
-}
-
-// speechVerbs mark a dialogue exchange. A praise page has attributions ("A Newspaper"), not dialogue tags.
-var speechVerbs = map[string]bool{
-	"said": true, "say": true, "says": true, "asked": true, "ask": true, "replied": true,
-	"answered": true, "whispered": true, "shouted": true, "cried": true, "murmured": true,
-	"muttered": true, "called": true, "added": true, "continued": true, "began": true,
-}
-
-func hasDialogue(segs []segment) bool {
-	for _, s := range segs {
-		for _, w := range strings.Fields(strings.ToLower(s.text)) {
-			if speechVerbs[strings.Trim(w, ".,!?;:\u2018\u2019\u201c\u201d\"'()")] {
-				return true
-			}
-		}
-	}
-	return false
+	return quotes > 0 && attributed > 0
 }
 
 // furnitureFile reports whether a spine file before the contents list's first chapter is publisher
@@ -846,12 +864,12 @@ func hasDialogue(segs []segment) bool {
 //   - a furniture word in the heading, <title> or first line;
 //   - a page mostly made of link text (a contents page, per-line or inline); this one runs before the
 //     heading check, so a <h1>Contents</h1> page is furniture too;
-//   - an unheaded page that is only short punctuation-free labels (a series list), or only quotations and
-//     attributions (praise).
+//   - an unheaded page that names itself a list and is only short punctuation-free labels (a series list),
+//     or a page of quotations that carries at least one attribution (praise).
 //
 // A headed page is never furniture on the unheaded tests, so a chapter titled with <h2> keeps its chapter.
-// A dialogue exchange is kept because its tags say it is prose, and anything the test cannot place falls
-// through to the normal title path rather than being discarded.
+// Tagless dialogue and short verse are kept because they have no attribution and no list heading, and
+// anything the test cannot place falls through to the normal title path rather than being discarded.
 func furnitureFile(doc *html.Node, segs []segment) bool {
 	h := strings.TrimSpace(anyHeading(doc))
 	first := ""
@@ -870,10 +888,10 @@ func furnitureFile(doc *html.Node, segs []segment) bool {
 	if len(segs) == 0 {
 		return true
 	}
-	if hasDialogue(segs) {
-		return false
+	if listHeading(first) && labelsOnly(segs) {
+		return true
 	}
-	return labelsOnly(segs) || blurbsOnly(segs)
+	return blurbsOnly(segs)
 }
 
 func findBody(n *html.Node) *html.Node {

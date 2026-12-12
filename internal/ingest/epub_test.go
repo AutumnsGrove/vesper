@@ -1137,6 +1137,77 @@ func TestUnheadedDialogueBeforeALateListIsKept(t *testing.T) {
 	}
 }
 
+// A praise page that attributes its blurbs with "says the ..." is still furniture. A speech verb anywhere
+// used to keep it, so the book opened on its review quotes.
+func TestPraiseWithSaysIsDropped(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Praise Book", []spineFile{
+		{"praise", "A Praise Book", `<p>&#8216;A triumph of the imagination, and the finest novel of the year.&#8217; says the New York Times</p>
+<p>&#8216;Unforgettable.&#8217; says the Boston Globe</p>`},
+		{"c1", "A Praise Book", `<h1>Chapter 1</h1><p>The book begins here.</p>`},
+	}, map[string]string{"c1": "Chapter 1"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(doc.Chapters) != 1 || doc.Chapters[0].Title != "Chapter 1" {
+		t.Fatalf("chapters = %+v, want just Chapter 1", doc.Chapters)
+	}
+	if doc.Stats.Skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the praise page)", doc.Stats.Skipped)
+	}
+	if strings.Contains(doc.Chapters[0].Text, "triumph") {
+		t.Error("the praise page leaked into the chapter")
+	}
+}
+
+// Bare quotations are tagless dialogue, not blurbs: a praise page carries attributions, dialogue does not.
+// Dropping this page loses a real chapter's text.
+func TestTaglessDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Tagless", []spineFile{
+		{"dialog", "Tagless", `<p>&#8216;Where are you going?&#8217;</p><p>&#8216;Out.&#8217;</p>
+<p>&#8216;When will you be back?&#8217;</p><p>&#8216;Later.&#8217;</p>`},
+		{"notes", "Tagless", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: tagless dialogue is prose", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "When will you be back") {
+		t.Errorf("the tagless dialogue was lost: %q", got)
+	}
+}
+
+// Short verse lines look like labels (short, no sentence punctuation), but a label list names itself. A poem
+// has no such heading, so it is kept.
+func TestShortVerseBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Verse", []spineFile{
+		{"verse", "Verse", `<p>The sea is calm tonight</p><p>The tide is full, the moon lies fair</p><p>Upon the straits</p>`},
+		{"notes", "Verse", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: verse is not a series list", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "moon lies fair") {
+		t.Errorf("the verse was lost: %q", got)
+	}
+}
+
 // spineFile is one document in the NCX fixture below.
 type spineFile struct {
 	id    string
