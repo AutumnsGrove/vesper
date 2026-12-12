@@ -657,18 +657,38 @@ func sectionHeadingOf(segs []segment) string {
 
 // furnitureWords are the titles a publisher gives a page that is not the book: a second contents page, the
 // cover, the praise page, a list of the author's other books. Matched case-insensitively against a file's
-// heading and its <title>.
+// heading, its <title> and its first line, as a whole word or a prefix ("Praise for Hyperion").
 var furnitureWords = map[string]bool{
 	"contents": true, "table of contents": true, "cover": true, "praise": true,
 	"praise for": true, "also by": true, "also by the author": true,
 	"title page": true, "copyright page": true,
 }
 
-// proseWords is where a block is long enough to be prose rather than a label. A contents page, the praise
-// page and a series list are short lines; a chapter has at least one longer paragraph. This is only used to
-// decide that a file *before* the contents list's first chapter is furniture, which is the one place the
-// reader ever drops text.
-const proseWords = 20
+// Thresholds for the structural half of the furniture test. They only decide that a file *before* the
+// contents list's first chapter is furniture, which is the one place the reader ever drops text, and they
+// never apply to a page with a heading: a headed page is a chapter whatever its length.
+const (
+	labelWords          = 12  // a line at or below this is a label, not a sentence
+	shortFurnitureWords = 120 // an unheaded page this short is a contents/cover/series page, not a chapter
+	linkShareFurniture  = 0.5 // this much of the page being link text is a contents page, inline or not
+)
+
+// furnitureWord reports whether s is a furniture title, exactly or as a prefix.
+func furnitureWord(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if t == "" {
+		return false
+	}
+	if furnitureWords[t] {
+		return true
+	}
+	for w := range furnitureWords {
+		if strings.HasPrefix(t, w+" ") {
+			return true
+		}
+	}
+	return false
+}
 
 // anyHeading returns the text of the first heading of any level, or "".
 func anyHeading(doc *html.Node) string {
@@ -685,25 +705,110 @@ func anyHeading(doc *html.Node) string {
 	return found
 }
 
+// linkTextShare is the fraction of the page's words that sit inside an <a>. A contents page is mostly link
+// text even when its links run inline in one block; a chapter with a handful of links is not.
+func linkTextShare(doc *html.Node) float64 {
+	total, linked := 0, 0
+	var visit func(*html.Node, bool)
+	visit = func(n *html.Node, inLink bool) {
+		switch n.Type {
+		case html.TextNode:
+			w := len(strings.Fields(n.Data))
+			total += w
+			if inLink {
+				linked += w
+			}
+		case html.ElementNode:
+			switch n.Data {
+			case "script", "style", "head":
+				return
+			case "a":
+				inLink = true
+			}
+		default:
+			// Comments, doctypes and the document node carry no text.
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			visit(c, inLink)
+		}
+	}
+	visit(findBody(doc), false)
+	if total == 0 {
+		return 0
+	}
+	return float64(linked) / float64(total)
+}
+
+// labelShare and quoteShare describe an unheaded page that is not prose: a series list of short labels, or a
+// page of quoted blurbs. A real unheaded chapter is continuous prose, so it fails both.
+func labelShare(segs []segment) float64 {
+	n, short := 0, 0
+	for _, s := range segs {
+		t := strings.TrimSpace(s.text)
+		if t == "" {
+			continue
+		}
+		n++
+		if len(strings.Fields(t)) <= labelWords {
+			short++
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return float64(short) / float64(n)
+}
+
+func quoteShare(segs []segment) float64 {
+	n, quoted := 0, 0
+	for _, s := range segs {
+		t := strings.TrimSpace(s.text)
+		if t == "" {
+			continue
+		}
+		n++
+		switch []rune(t)[0] {
+		case '\u2018', '\'', '\u201c', '"', '\u00ab', '\u300c':
+			quoted++
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return float64(quoted) / float64(n)
+}
+
 // furnitureFile reports whether a spine file before the contents list's first chapter is publisher
-// furniture rather than a chapter the list forgot. The decision is made from the content, not the tag: a
-// furniture word in the heading or <title>, or a page with no heading of any level and no paragraph long
-// enough to be prose. A chapter titled with <h2> is not furniture however short its prose, and anything the
-// test cannot name falls through to the normal title path rather than being discarded.
+// furniture rather than a chapter the list forgot. The decision uses structure as well as length, because
+// this is the one place the reader drops text:
+//
+//   - a furniture word in the heading, <title> or first line;
+//   - a page mostly made of link text (a contents page, per-line or inline);
+//   - an unheaded page that is short, mostly short labels, or mostly quoted blurbs (praise).
+//
+// A page with a heading of any level is never furniture on length alone: a chapter titled with <h2> keeps
+// its chapter however short its prose. Anything the test cannot place falls through to the normal title path
+// rather than being discarded.
 func furnitureFile(doc *html.Node, segs []segment) bool {
 	h := strings.TrimSpace(anyHeading(doc))
-	if furnitureWords[strings.ToLower(h)] || furnitureWords[strings.ToLower(strings.TrimSpace(docTitle(doc)))] {
+	first := ""
+	if len(segs) > 0 {
+		first = segs[0].text
+	}
+	if furnitureWord(h) || furnitureWord(docTitle(doc)) || furnitureWord(first) {
+		return true
+	}
+	if linkTextShare(doc) >= linkShareFurniture {
 		return true
 	}
 	if h != "" {
 		return false
 	}
+	words := 0
 	for _, s := range segs {
-		if len(strings.Fields(s.text)) > proseWords {
-			return false
-		}
+		words += len(strings.Fields(s.text))
 	}
-	return true
+	return words < shortFurnitureWords || labelShare(segs) >= 0.5 || quoteShare(segs) >= 0.5
 }
 
 func findBody(n *html.Node) *html.Node {

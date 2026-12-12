@@ -127,10 +127,11 @@ The rule now: when a contents list exists, it is the chapter list *between its f
 entries*. A file it does not name there belongs to the chapter it falls inside, *heading or not*. A
 first paragraph that is a standard section word (Prologue, Epilogue, Foreword, Preface, Introduction,
 Afterword) starts a chapter the list forgot. Before the first named entry, a file is dropped only when
-its *content* says furniture: its heading or `<title>` is a furniture word, or it has no heading of any
-level and no paragraph long enough to be prose. That catches the second contents page, the review quotes
-and the series list without dropping a chapter whose title happens to be an `<h2>` or a bold `<div>`;
-everything else falls through to the normal title path. A *headed* file before the first entry or after
+its *content and structure* say furniture: a furniture word in the heading, `<title>` or first line; a
+page that is mostly link text (a contents page, per-line or inline); or an unheaded page that is short,
+mostly short labels, or mostly quoted blurbs. That catches the second contents page, the praise page
+(including long full-sentence blurbs) and the series list without dropping a chapter whose title happens
+to be an `<h2>` or a bold `<div>`; everything else falls through to the normal title path. A *headed* file before the first entry or after
 the last is a chapter the list forgot and keeps its heading, because a partial list that starts late or
 stops early must not drop or mulch real chapters. That book reads as Title Page, Copyright Page,
 Dedication, Prologue, One to Six, Epilogue, Also by Dan Simmons, with every tale inside the numbered

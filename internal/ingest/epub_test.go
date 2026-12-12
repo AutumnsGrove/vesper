@@ -1080,6 +1080,8 @@ func TestFurnitureBeforeTheListIsDroppedByContent(t *testing.T) {
 	book := buildNCXSpineBook(t, "A Contents Page", []spineFile{
 		{"cover", "A Contents Page", `<div><img src="cover.jpeg" alt=""/></div>`},
 		{"toc", "A Contents Page", `<h1>Contents</h1><p><a href="c1.xhtml">Chapter 1</a></p><p><a href="c2.xhtml">Chapter 2</a></p>`},
+		{"quotes", "A Contents Page", `<p>&#8216;A blurb long enough to read like prose, with a full sentence and an attribution, so length alone would keep it, and the book would open here instead of at chapter one.&#8217; A Newspaper</p>`},
+		{"inlinetoc", "A Contents Page", `<div><a href="c1.xhtml">Chapter 1</a> <a href="c2.xhtml">Chapter 2</a> <a href="c3.xhtml">Chapter 3</a> <a href="c4.xhtml">Chapter 4</a></div>`},
 		{"c1", "A Contents Page", `<h1>Chapter 1</h1><p>Text of chapter one.</p>`},
 		{"c2", "A Contents Page", `<h1>Chapter 2</h1><p>Text of chapter two.</p>`},
 	}, map[string]string{"c1": "Chapter 1", "c2": "Chapter 2"})
@@ -1097,8 +1099,8 @@ func TestFurnitureBeforeTheListIsDroppedByContent(t *testing.T) {
 			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
 		}
 	}
-	if doc.Stats.Skipped != 1 {
-		t.Errorf("skipped = %d, want 1 (the contents page; the cover has no text)", doc.Stats.Skipped)
+	if doc.Stats.Skipped != 3 {
+		t.Errorf("skipped = %d, want 3 (two contents pages and the long blurb; the cover has no text)", doc.Stats.Skipped)
 	}
 	for _, ch := range doc.Chapters {
 		if strings.Contains(ch.Text, "Contents") {
