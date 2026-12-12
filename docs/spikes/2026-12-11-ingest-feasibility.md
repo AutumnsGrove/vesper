@@ -45,8 +45,10 @@ The whole pipeline, in `docs/spikes/ingest/epub.go`:
    NCX, when a book has no nav, through `encoding/xml`.
 5. Each spine document → `x/net/html` → paragraphs, skipping `script`, `style`, `head`, the contents
    document and any `<nav>`.
-6. Chapters split at the anchors the contents page names, a file the contents never names folded into the
-   chapter before it, and paragraphs joined with one blank line (the shape `text.Normalise` keeps).
+6. Chapters split where the contents page says: file names first, then anchors. A file the contents never
+   names belongs to the chapter it falls inside; a recognised section heading the contents forgot (Prologue,
+   Foreword) starts one anyway; and furniture before the contents list's first chapter is dropped.
+   Paragraphs are joined with one blank line (the shape `text.Normalise` keeps).
 
 ### The one measurement that decides the dependency
 
@@ -112,6 +114,36 @@ had a second chapter called "Chapter 1": the leading group's heading and the fir
 Folding the leading group into the chapter it introduces fixed all four (`TestFrontMatterWithTheChapter
 TitleFolds`), and where a chapter has no name at all the file's own name is the last resort before
 numbering (`01_Cover.xhtml` is "Cover"), with numbering skipping numbers a real chapter already has.
+
+**5. The contents list is the chapter list; a book's own table of contents is furniture, not a chapter.**
+Found on *Hyperion* after the corpus pass, and the reason this rule exists. Its spine opens with a cover
+image, then a second table-of-contents page (an HTML list of links, which is not the NCX), then the review
+quotes and the series list, and only then the first chapter the NCX names. Read by the old rules the book
+opened on its own contents page titled "Chapter 1", and every tale and journal marked `<h1>` between the
+numbered chapters became a top-level chapter the book's contents page does not have: 19 chapters for a
+book whose NCX lists 11. The Prologue, a bold `<div>` the NCX forgot, was glued onto the Dedication.
+
+The rule now: when a contents list exists, it is the chapter list *between its first and last named
+entries*. A file it does not name there belongs to the chapter it falls inside, *heading or not*. A
+first paragraph that is a standard section word (Prologue, Epilogue, Foreword, Preface, Introduction,
+Afterword) starts a chapter the list forgot. Before the first named entry, a file is dropped only when
+its *content and structure* say furniture: a furniture word in the heading, `<title>` or first line; a
+page that is mostly link text (a contents page, per-line or inline, and this one is checked even when the
+page has a heading, so `<h1>Contents</h1>` is furniture); or an unheaded page that either names itself a
+list and is only short punctuation-free labels (a series list) or is a praise page (quotations credited
+to a publication). The credit's leading token decides: a publication subject ("says the New York Times
+Book Review", "— Kirkus Reviews", with plural and magazine names matched) is a credit, while a pronoun or a
+speech verb with a person for a subject ("she said, reading the Times", "asked Jane") is a dialogue tag.
+The subject ends at the first comma, so "said the man, checking the time" is a tag, and the quoted body is
+never scanned for a publication word. Bare quotations are tagless dialogue and
+short unpunctuated lines are verse unless the page names itself a list, so both are kept; so is anything
+that reads as sentences. Everything
+else falls through to the normal title path. A *headed* file before the first entry or after the last is a
+chapter the list forgot and keeps its heading, because a partial list that starts late or stops early must
+not drop or mulch real chapters. That book reads as Title Page, Copyright Page,
+Dedication, Prologue, One to Six, Epilogue, Also by Dan Simmons, with every tale inside the numbered
+chapter it belongs to (`TestContentsListIsTheChapterList`). A book with no contents list at all keeps the
+heading rule, because its headings are the only structure there is.
 
 Two more things worth writing down:
 
@@ -350,8 +382,10 @@ type Doc struct {
 - **Bounds are constants in one file**, `internal/ingest/bounds.go`, quoted from the intake: upload
   25 MiB, text 4 MiB normalised, deadline 30 s, URL fetch 5 MiB / 10 s / 3 redirects, zip 2,000 entries /
   32 MiB per entry / 128 MiB total. A *normalised* text over 4 MiB is a `413` with the number in it.
-- **Chapters, in order of what the source gives:** nav anchors then heading text (epub), the NCX when
-  there is no nav, ATX level 1 and 2 headings (md), one chapter (text), the extractor's paragraphs (url).
+- **Chapters, in order of what the source gives:** the contents list it names (file, then anchor) when one
+  exists, a recognised section heading for an unnamed file, then the spine's own headings when there is no
+  contents list, then numerals when the contents is degenerate (epub); ATX level 1 and 2 headings (md); one
+  chapter (text); the extractor's paragraphs (url).
 - **Errors the API turns into status codes:**
 
 | `ingest` error | API |

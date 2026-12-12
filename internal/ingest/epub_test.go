@@ -916,3 +916,443 @@ func buildAnchoredDegenerateBook(t *testing.T) []byte {
 		"OEBPS/b5.xhtml":         html(`<p>The last page.</p>`),
 	})
 }
+
+// The shape a real book arrived in: an NCX that lists the numbered chapters, a second contents page in
+// the spine that the NCX does not name, review quotes before the first named chapter, a Prologue the
+// contents page forgot, and tales marked with <h1> *inside* a numbered chapter rather than as chapters
+// of their own.
+//
+// Read wrongly, this book opens on its own table of contents, promotes every tale to a top-level
+// chapter the contents page does not have, and glues the Prologue onto the Dedication. The contents
+// list is the chapter list; everything between two entries belongs to the entry before it.
+func TestContentsListIsTheChapterList(t *testing.T) {
+	book := buildNCXSpineBook(t, "Hyperion", []spineFile{
+		{"cover", "Hyperion", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"toc", "Hyperion", `<p>Table of Contents</p><p><a href="title.xhtml">Title Page</a></p><p><a href="one.xhtml">One</a></p>`},
+		{"quotes", "Hyperion", `<p>&#8216;Truly astonishing&#8217; Iain M. Banks</p><p>Washington Post</p>`},
+		{"title", "Hyperion", `<p>Hyperion</p><p>DAN SIMMONS</p>`},
+		{"dedication", "Hyperion", `<p>This is for Ted</p>`},
+		{"prologue", "Hyperion", `<div class="bold"><span>Prologue</span></div><p>The Hegemony Consul sat on the balcony of his ebony spaceship.</p>`},
+		{"one", "Hyperion", `<p>One</p><p>The Consul awoke with a headache.</p>`},
+		{"priest", "Hyperion", `<h1>THE PRIEST&#8217;S TALE: &#8216;The Man Who Cried God&#8217;</h1><p>&#8216;Sometimes there is a thin line separating orthodox zeal from apostasy,&#8217; said Father Hoyt.</p>`},
+		{"soldier", "Hyperion", `<h1>THE SOLDIER&#8217;S TALE: The War Lovers</h1><p>It was during the Battle of Agincourt.</p>`},
+		{"two", "Hyperion", `<p>Two</p><p>It had been a warm, rainy day in Keats.</p>`},
+		{"epilogue", "Hyperion", `<p>Epilogue</p><p>The Consul awoke to the sound of a balalaika.</p>`},
+	}, map[string]string{
+		// The contents page names the front and numbered chapters, never the prologue or the tales.
+		"title": "Title Page", "dedication": "Dedication", "one": "One",
+		"two": "Two", "epilogue": "Epilogue",
+	})
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Title Page", "Dedication", "Prologue", "One", "Two", "Epilogue"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 2 {
+		t.Errorf("skipped = %d, want 2 (the second contents page and the review quotes)", doc.Stats.Skipped)
+	}
+	// The Prologue is its own chapter, with its body, not the tail of the Dedication.
+	if got := doc.Chapters[2].Text; !strings.Contains(got, "Hegemony Consul") {
+		t.Errorf("Prologue text = %q", got)
+	}
+	if strings.Contains(doc.Chapters[1].Text, "Hegemony Consul") {
+		t.Error("the Dedication swallowed the Prologue")
+	}
+	// The tale is inside "One", heading and all, and is not a chapter of its own.
+	if got := doc.Chapters[3].Text; !strings.Contains(got, "THE PRIEST") || !strings.Contains(got, "thin line") {
+		t.Errorf("One lost the tale: %q", got)
+	}
+	for _, ch := range doc.Chapters {
+		if strings.HasPrefix(ch.Title, "THE PRIEST") || strings.HasPrefix(ch.Title, "THE SOLDIER") {
+			t.Errorf("a tale became a chapter: %q", ch.Title)
+		}
+		if strings.Contains(ch.Text, "Table of Contents") {
+			t.Errorf("chapter %q carries the contents page", ch.Title)
+		}
+	}
+}
+
+// A contents list that starts after the first chapters is partial, not authoritative. The heading walk
+// must keep those chapters, or a real book loses its first three silently. This is the cheap-text-loss
+// case the first version of the contents rule got wrong.
+func TestPartialContentsListKeepsLeadingChapters(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Late List", []spineFile{
+		{"cover", "A Late List", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"c1", "A Late List", `<h1>Chapter 1</h1><p>The first chapter.</p>`},
+		{"c2", "A Late List", `<h1>Chapter 2</h1><p>The second chapter.</p>`},
+		{"c3", "A Late List", `<h1>Chapter 3</h1><p>The third chapter.</p>`},
+		{"notes", "A Late List", `<p>Notes on the text.</p>`},
+		{"about", "A Late List", `<p>About the author.</p>`},
+	}, map[string]string{"notes": "Notes", "about": "About the Author"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Chapter 1", "Chapter 2", "Chapter 3", "Notes", "About the Author"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a headed chapter is not furniture", doc.Stats.Skipped)
+	}
+}
+
+// A contents list that stops after the title page (here it lists "Contents") is partial too. The
+// chapters after it must keep their own boundaries instead of being mulched into the contents chapter.
+func TestPartialContentsListKeepsTrailingChapters(t *testing.T) {
+	files := []spineFile{
+		{"title", "A Short List", `<p>Title Page</p>`},
+		{"toc", "A Short List", `<p>Contents</p><p><a href="c1.xhtml">Chapter 1</a></p>`},
+	}
+	for _, n := range []string{"1", "2", "3", "4", "5"} {
+		files = append(files, spineFile{"c" + n, "A Short List", `<h1>Chapter ` + n + `</h1><p>Text of chapter ` + n + `.</p>`})
+	}
+	book := buildNCXSpineBook(t, "A Short List", files, map[string]string{
+		"title": "Title Page", "toc": "Contents",
+	})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Title Page", "Contents", "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if got := doc.Chapters[1].Text; strings.Contains(got, "Text of chapter") {
+		t.Errorf("the contents chapter swallowed the book: %q", got)
+	}
+}
+
+// A partial list that starts late must keep the chapters before it even when their titles are not <h1>.
+// headingOf reads only <h1>, so keying the furniture decision on it dropped <h2>-titled chapters and
+// their prose with nothing but a counter to show it.
+func TestPartialListKeepsChaptersTitledBelowH1(t *testing.T) {
+	book := buildNCXSpineBook(t, "An H2 Book", []spineFile{
+		{"c1", "An H2 Book", `<h2>Chapter 1</h2><p>The first chapter has a paragraph long enough to be prose, and it must survive.</p>`},
+		{"c2", "An H2 Book", `<h2>Chapter 2</h2><p>The second chapter also has prose, and it must survive the partial list.</p>`},
+		{"notes", "An H2 Book", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a headed chapter is not furniture", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 3 {
+		t.Fatalf("got %d chapters, want 3 (two chapters and Notes): %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "Chapter 1") || !strings.Contains(got, "must survive") {
+		t.Errorf("chapter one lost its text: %q", got)
+	}
+	if got := doc.Chapters[1].Text; !strings.Contains(got, "Chapter 2") || !strings.Contains(got, "must survive the partial list") {
+		t.Errorf("chapter two lost its text: %q", got)
+	}
+	if strings.Contains(doc.Chapters[0].Text, "second chapter") {
+		t.Error("the two chapters were mulched into one")
+	}
+}
+
+// Furniture before the first named chapter is decided from the content, not the tag: a contents page
+// headed <h1>Contents</h1> is dropped, where the old heading test kept it and the book opened on it.
+func TestFurnitureBeforeTheListIsDroppedByContent(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Contents Page", []spineFile{
+		{"cover", "A Contents Page", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"toc", "A Contents Page", `<h1>Contents</h1><p><a href="c1.xhtml">Chapter 1</a></p><p><a href="c2.xhtml">Chapter 2</a></p>`},
+		{"quotes", "A Contents Page", `<p>&#8216;A blurb long enough to read like prose, with a full sentence and an attribution, so length alone would keep it, and the book would open here instead of at chapter one.&#8217; A Newspaper</p>`},
+		{"inlinetoc", "A Contents Page", `<div><a href="c1.xhtml">Chapter 1</a> <a href="c2.xhtml">Chapter 2</a> <a href="c3.xhtml">Chapter 3</a> <a href="c4.xhtml">Chapter 4</a></div>`},
+		{"c1", "A Contents Page", `<h1>Chapter 1</h1><p>Text of chapter one.</p>`},
+		{"c2", "A Contents Page", `<h1>Chapter 2</h1><p>Text of chapter two.</p>`},
+	}, map[string]string{"c1": "Chapter 1", "c2": "Chapter 2"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Chapter 1", "Chapter 2"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 3 {
+		t.Errorf("skipped = %d, want 3 (two contents pages and the long blurb; the cover has no text)", doc.Stats.Skipped)
+	}
+	for _, ch := range doc.Chapters {
+		if strings.Contains(ch.Text, "Contents") {
+			t.Errorf("chapter %q carries the contents page", ch.Title)
+		}
+	}
+}
+
+// A dialogue-heavy chapter before a late list must not be mistaken for a page of blurbs. Quote and label
+// density alone called this furniture; the dialogue tags and the narrative sentence say it is prose, so it
+// stays. This is the data-loss shape the density test missed.
+func TestUnheadedDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Dialogue Book", []spineFile{
+		{"dialog", "A Dialogue Book", `<p>&#8216;Where are you going?&#8217; she asked.</p>
+<p>&#8216;Out,&#8217; he said. &#8216;The rain has stopped.&#8217;</p>
+<p>She watched him pull on his coat.</p>
+<p>&#8216;Don&#8217;t wait up.&#8217;</p>
+<p>&#8216;I won&#8217;t,&#8217; she said, and turned back to the window.</p>`},
+		{"notes", "A Dialogue Book", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: dialogue is prose, not furniture", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2 (the dialogue and Notes): %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "Where are you going") || !strings.Contains(got, "pull on his coat") {
+		t.Errorf("the dialogue chapter was lost: %q", got)
+	}
+}
+
+// A praise page that attributes its blurbs with "says the ..." is still furniture. A speech verb anywhere
+// used to keep it, so the book opened on its review quotes.
+func TestPraiseWithSaysIsDropped(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Praise Book", []spineFile{
+		{"praise", "A Praise Book", `<p>&#8216;A triumph of the imagination, and the finest novel of the year.&#8217; says the New York Times Book Review</p>
+<p>&#8216;Unforgettable.&#8217; says the Boston Globe</p>`},
+		{"c1", "A Praise Book", `<h1>Chapter 1</h1><p>The book begins here.</p>`},
+	}, map[string]string{"c1": "Chapter 1"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(doc.Chapters) != 1 || doc.Chapters[0].Title != "Chapter 1" {
+		t.Fatalf("chapters = %+v, want just Chapter 1", doc.Chapters)
+	}
+	if doc.Stats.Skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the praise page)", doc.Stats.Skipped)
+	}
+	if strings.Contains(doc.Chapters[0].Text, "triumph") {
+		t.Error("the praise page leaked into the chapter")
+	}
+}
+
+// Bare quotations are tagless dialogue, not blurbs: a praise page carries attributions, dialogue does not.
+// Dropping this page loses a real chapter's text.
+func TestTaglessDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Tagless", []spineFile{
+		{"dialog", "Tagless", `<p>&#8216;Where are you going?&#8217;</p><p>&#8216;Out.&#8217;</p>
+<p>&#8216;When will you be back?&#8217;</p><p>&#8216;Later.&#8217;</p>`},
+		{"notes", "Tagless", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: tagless dialogue is prose", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "When will you be back") {
+		t.Errorf("the tagless dialogue was lost: %q", got)
+	}
+}
+
+// Short verse lines look like labels (short, no sentence punctuation), but a label list names itself. A poem
+// has no such heading, so it is kept.
+func TestShortVerseBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Verse", []spineFile{
+		{"verse", "Verse", `<p>The sea is calm tonight</p><p>The tide is full, the moon lies fair</p><p>Upon the straits</p>`},
+		{"notes", "Verse", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: verse is not a series list", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "moon lies fair") {
+		t.Errorf("the verse was lost: %q", got)
+	}
+}
+
+// Dialogue whose tags put the speech verb first and drop the final stop is still dialogue. A speech verb
+// leads a tag, not a publication credit, so these lines are not blurbs and the page is kept.
+func TestVerbFirstDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Verb First", []spineFile{
+		{"dialog", "Verb First", `<p>&#8216;Where are you going?&#8217; asked Jane</p>
+<p>&#8216;Out,&#8217; said the man</p>
+<p>&#8216;When will you be back?&#8217; asked the child</p>
+<p>&#8216;Later,&#8217; replied the stranger</p>`},
+		{"notes", "Verb First", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a speech verb leads a dialogue tag", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "When will you be back") {
+		t.Errorf("the dialogue was lost: %q", got)
+	}
+}
+
+// Named publications are credits too: the plural and the magazine names must match, or the book still
+// opens on its review quotes.
+func TestPraiseCreditedToNamedPublicationsIsDropped(t *testing.T) {
+	book := buildNCXSpineBook(t, "Named Credits", []spineFile{
+		{"praise", "Named Credits", `<p>&#8216;A triumph.&#8217; &#8212; Kirkus Reviews</p><p>&#8216;Unforgettable.&#8217; &#8212; Time</p><p>&#8216;A masterpiece.&#8217; &#8212; The New Yorker</p>`},
+		{"c1", "Named Credits", `<h1>Chapter 1</h1><p>The book begins here.</p>`},
+	}, map[string]string{"c1": "Chapter 1"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(doc.Chapters) != 1 || doc.Chapters[0].Title != "Chapter 1" {
+		t.Fatalf("chapters = %+v, want just Chapter 1", doc.Chapters)
+	}
+	if doc.Stats.Skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the praise page)", doc.Stats.Skipped)
+	}
+}
+
+// A publication word inside a dialogue tag does not make it a credit. The leading token decides: a pronoun
+// or a speech verb with a person for a subject is a tag, and the quoted body is never scanned.
+func TestDialogueMentioningAPublicationIsKept(t *testing.T) {
+	// The first line is the one that exercises the quoted-body branch: the publication word is inside the
+	// quotation and the tag is pronoun-led, so the page must be rejected as praise at that segment.
+	book := buildNCXSpineBook(t, "Reading the Times", []spineFile{
+		{"dialog", "Reading the Times", `<p>&#8216;Any news?&#8217; she asked</p><p>&#8216;I did,&#8217; she said, reading the Times</p>`},
+		{"notes", "Reading the Times", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a publication in the tag does not make it a credit", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "reading the Times") {
+		t.Errorf("the dialogue was lost: %q", got)
+	}
+}
+
+// A verb-led tag whose subject is a person is a tag, even when a later comma clause names a publication
+// or a publication-like common word. The subject ends at the comma, so "said the man, checking the time"
+// is not a credit to Time.
+func TestTagWithACommaClauseIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Checking the Time", []spineFile{
+		{"dialog", "Checking the Time", `<p>&#8216;Fine,&#8217; said the man, checking the time</p>
+<p>&#8216;Ready?&#8217; said the captain, crossing the Atlantic</p>
+<p>&#8216;I saw it,&#8217; said she, reading the Times</p>
+<p>&#8216;Ready,&#8217; asked the man, wired on coffee</p>
+<p>&#8216;Fine,&#8217; John said, checking the time</p>
+<p>&#8216;Ready?&#8217; Mary said, wired on coffee</p>`},
+		{"notes", "Checking the Time", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a person is the subject of these tags", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "checking the time") {
+		t.Errorf("the dialogue was lost: %q", got)
+	}
+}
+
+// spineFile is one document in the NCX fixture below.
+type spineFile struct {
+	id    string
+	title string
+	body  string
+}
+
+// buildNCXSpineBook writes a multi-file epub whose chapter list is an NCX, naming exactly the files in
+// named (keyed by id). The files not in named are the ones the walk has to decide about.
+func buildNCXSpineBook(t *testing.T, bookTitle string, files []spineFile, named map[string]string) []byte {
+	t.Helper()
+
+	var manifest, spine, navPoints strings.Builder
+	for _, f := range files {
+		name := f.id + ".xhtml"
+		manifest.WriteString(`<item id="` + f.id + `" href="` + name + `" media-type="application/xhtml+xml"/>`)
+		spine.WriteString(`<itemref idref="` + f.id + `"/>`)
+		if title, ok := named[f.id]; ok {
+			navPoints.WriteString(`<navPoint><navLabel><text>` + title + `</text></navLabel><content src="` + name + `"/></navPoint>`)
+		}
+	}
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>` + bookTitle + `</dc:title><dc:creator>Example Author</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:8</dc:identifier>
+  </metadata>
+  <manifest>` + manifest.String() + `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
+  <spine toc="ncx">` + spine.String() + `</spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>` + navPoints.String() + `</navMap></ncx>`
+
+	out := map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/toc.ncx":          ncx,
+	}
+	for _, f := range files {
+		out["OEBPS/"+f.id+".xhtml"] = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>` + f.title + `</title></head><body>` + f.body + `</body></html>`
+	}
+	return zipOf(t, out)
+}

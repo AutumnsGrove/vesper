@@ -101,6 +101,8 @@ describe('words on the shelf', () => {
 
   it('says what a document is and how far narration got', () => {
     assert.equal(metaLine(doc()), 'Text · 1,200 words · Not narrated');
+    assert.equal(metaLine(doc({ source: 'epub' })), 'Book · 1,200 words · Not narrated');
+    assert.equal(metaLine(doc({ source: 'url' })), 'Saved link · 1,200 words · Not narrated');
     assert.equal(
       metaLine(doc({ narrated: 6, duration_ms: 120_000 })),
       'Text · 1,200 words · Part narrated, 60%',

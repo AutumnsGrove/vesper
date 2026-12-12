@@ -953,5 +953,5 @@ func (a *API) logIngest(r *http.Request, doc ingest.Doc) {
 	}
 	a.log().Info("ingested", "source", doc.Source, "chapters", len(doc.Chapters), "words", words,
 		"nav", s.NavSource, "nav_entries", s.NavEntries, "anchors_hit", s.AnchorsHit, "spine_files", s.SpineFiles,
-		"continued", s.Continued, "numerals", s.Numerals, "login", Identity(r.Context()))
+		"continued", s.Continued, "skipped", s.Skipped, "numerals", s.Numerals, "login", Identity(r.Context()))
 }

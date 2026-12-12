@@ -26,6 +26,7 @@ type Stats struct {
 	FromFile    int
 	Fallback    int
 	Continued   int // front matter and split files folded into the chapter they belong to
+	Skipped     int // furniture before the contents list's first chapter, dropped rather than read
 	Numerals    int // chapters found by counting numerals, only when the contents is degenerate
 
 	// TitleSource is where a link's document title came from: "og:title", "heading", "title" or "host". Empty
@@ -174,7 +175,24 @@ func ReadEPUB(data []byte) (Doc, error) {
 		anchorsByFile[e.file] = append(anchorsByFile[e.file], e)
 	}
 
-	for _, ref := range opf.Spine.Items {
+	// The spine positions of the first and last files the contents list names. Everything before the
+	// first, and everything after the last, is *outside the list's span*: either publisher furniture or a
+	// chapter the list forgot. Only files between the two are trusted to be sub-sections of the named
+	// chapter they fall inside. A list that starts late or stops early is partial, and a headed file
+	// outside its span keeps the chapter the old heading walk found, because text is not disposable.
+	// -1 means the list named nothing at all, so there is no span and nothing is dropped.
+	firstNamedSpine, lastNamedSpine := -1, -1
+	for i, ref := range opf.Spine.Items {
+		href := byID[ref.IDRef]
+		if fileTitles[href] != "" || len(anchorsByFile[href]) > 0 {
+			if firstNamedSpine < 0 {
+				firstNamedSpine = i
+			}
+			lastNamedSpine = i
+		}
+	}
+
+	for spineIdx, ref := range opf.Spine.Items {
 		href, ok := byID[ref.IDRef]
 		if !ok {
 			return Doc{}, fmt.Errorf("%w: the spine names manifest id %q, which is not there", ErrNotBook, ref.IDRef)
@@ -219,22 +237,70 @@ func ReadEPUB(data []byte) (Doc, error) {
 			}
 		}
 
-		// A file the contents page never names, with no heading of its own, is a *split* of the chapter
-		// before it. Calibre cuts books into text/part0000_split_013.html with the original filename in
-		// <title> and no heading at all; giving each one a chapter of its own turns a 13-chapter book
-		// into 30 chapters called "Chapter 1" to "Chapter 30". Its paragraphs join the chapter it
-		// belongs to instead.
+		// A file the contents page never names is not a chapter between the list's first and last entries:
+		// it is part of the chapter it falls inside, heading or not. This is what keeps a book's tales,
+		// journals and other sub-sections inside the numbered chapter the contents page lists for them,
+		// instead of promoting every <h1> to a top-level chapter the book's own contents does not have.
+		//
+		// Two exceptions. A recognised section heading that the contents page forgot (Prologue, Foreword)
+		// still starts a chapter, because gluing it to the dedication before it loses where the book
+		// begins. A headed file *outside* the list's span is a chapter the list forgot, not a sub-section:
+		// a partial list (it starts after the first chapters or stops before the last) must not drop or
+		// mulch the chapters it does not name. Only files between the named entries fold.
+		//
+		// A file before the list's first chapter that has no heading at all is publisher furniture (the
+		// second contents page, the review quotes, the series list): dropping it is what stops a book
+		// opening on its own table of contents.
+		//
+		// A book with no contents list at all (navSource "spine") keeps the old rule: its headings are the
+		// only structure there is, and a file with no heading is a split of the chapter before it. Calibre
+		// cuts books into text/part0000_split_013.html with the original filename in <title> and no heading
+		// at all; giving each one a chapter of its own turns a 13-chapter book into 30.
+		//
 		// Not when the contents is degenerate: there the segments have to reach the numeral check below,
 		// and folding them into the chapter before would hide the book's only structure.
-		if !degenerate && len(anchorsByFile[href]) == 0 && fileTitles[href] == "" &&
-			headingOf(doc) == "" && len(out.Chapters) > 0 {
-			text := joinSegments(segments)
-			if text != "" {
-				last := &out.Chapters[len(out.Chapters)-1]
-				last.Text += "\n\n" + text
-				stats.Continued++
+		forcedTitle := ""
+		if !degenerate && len(anchorsByFile[href]) == 0 && fileTitles[href] == "" {
+			section := ""
+			if navSource != "spine" {
+				section = sectionHeadingOf(segments)
 			}
-			continue
+			heading := headingOf(doc)
+			switch {
+			case section != "":
+				forcedTitle = section
+			case navSource != "spine" && spineIdx < firstNamedSpine && furnitureFile(doc, segments):
+				if joinSegments(segments) != "" {
+					stats.Skipped++
+				}
+				continue
+			case navSource != "spine" && spineIdx > lastNamedSpine && heading == "":
+				// Back matter after the list's last chapter, with no heading: a continuation.
+				if len(out.Chapters) > 0 {
+					if text := joinSegments(segments); text != "" {
+						last := &out.Chapters[len(out.Chapters)-1]
+						last.Text += "\n\n" + text
+						stats.Continued++
+					}
+					continue
+				}
+				// No chapter to continue, so leave it to the normal title path below.
+			case navSource != "spine" && spineIdx >= firstNamedSpine && spineIdx <= lastNamedSpine && len(out.Chapters) > 0:
+				// Between two named chapters: a sub-section of the chapter it falls inside.
+				if text := joinSegments(segments); text != "" {
+					last := &out.Chapters[len(out.Chapters)-1]
+					last.Text += "\n\n" + text
+					stats.Continued++
+				}
+				continue
+			case navSource == "spine" && heading == "" && len(out.Chapters) > 0:
+				if text := joinSegments(segments); text != "" {
+					last := &out.Chapters[len(out.Chapters)-1]
+					last.Text += "\n\n" + text
+					stats.Continued++
+				}
+				continue
+			}
 		}
 
 		// The contents entries for this file, by anchor. An entry starts a chapter at the segment that
@@ -250,7 +316,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 		}
 
 		var group []segment
-		groupTitle := ""
+		groupTitle := forcedTitle
 		titleFromNav := false
 		anchored := false
 
@@ -564,6 +630,357 @@ func headingOf(doc *html.Node) string {
 		found = strings.Join(strings.Fields(textOf(n)), " ")
 	})
 	return found
+}
+
+// sectionHeadings are the book sections a publisher's contents page sometimes leaves out, because they
+// are not numbered chapters. A file that opens with one of these is where the book begins, not a tail of
+// the page before it: Hyperion's Prologue is a bold <div>, not an <h1>, and the NCX does not name it, so
+// without this the Prologue was glued onto the Dedication.
+var sectionHeadings = map[string]bool{
+	"prologue": true, "epilogue": true, "foreword": true, "preface": true,
+	"introduction": true, "afterword": true,
+}
+
+// sectionHeadingOf names the section a file opens with, when its first paragraph is one of the standard
+// section words above. It reads the first segment only: a paragraph that says "prologue" in the middle of
+// the book is prose, not a heading.
+func sectionHeadingOf(segs []segment) string {
+	if len(segs) == 0 {
+		return ""
+	}
+	t := strings.TrimSpace(segs[0].text)
+	if t == "" || len(t) > 24 || !sectionHeadings[strings.ToLower(t)] {
+		return ""
+	}
+	return t
+}
+
+// furnitureWords are the titles a publisher gives a page that is not the book: a second contents page, the
+// cover, the praise page, a list of the author's other books. Matched case-insensitively against a file's
+// heading, its <title> and its first line, as a whole word or a prefix ("Praise for Hyperion").
+var furnitureWords = map[string]bool{
+	"contents": true, "table of contents": true, "cover": true, "praise": true,
+	"praise for": true, "also by": true, "also by the author": true,
+	"title page": true, "copyright page": true,
+}
+
+// Thresholds for the structural half of the furniture test.
+const (
+	labelWords         = 12  // a line at or below this is a label, not a sentence
+	linkShareFurniture = 0.5 // this much of the page being link text is a contents page, inline or not
+)
+
+// furnitureWord reports whether s is a furniture title, exactly or as a prefix.
+func furnitureWord(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if t == "" {
+		return false
+	}
+	if furnitureWords[t] {
+		return true
+	}
+	for w := range furnitureWords {
+		if strings.HasPrefix(t, w+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// anyHeading returns the text of the first heading of any level, or "".
+func anyHeading(doc *html.Node) string {
+	var found string
+	walk(doc, func(n *html.Node) {
+		if found != "" || n.Type != html.ElementNode {
+			return
+		}
+		switch n.Data {
+		case "h1", "h2", "h3", "h4", "h5", "h6":
+			found = strings.Join(strings.Fields(textOf(n)), " ")
+		}
+	})
+	return found
+}
+
+// linkTextShare is the fraction of the page's words that sit inside an <a>. A contents page is mostly link
+// text even when its links run inline in one block; a chapter with a handful of links is not.
+func linkTextShare(doc *html.Node) float64 {
+	total, linked := 0, 0
+	var visit func(*html.Node, bool)
+	visit = func(n *html.Node, inLink bool) {
+		switch n.Type {
+		case html.TextNode:
+			w := len(strings.Fields(n.Data))
+			total += w
+			if inLink {
+				linked += w
+			}
+		case html.ElementNode:
+			switch n.Data {
+			case "script", "style", "head":
+				return
+			case "a":
+				inLink = true
+			}
+		default:
+			// Comments, doctypes and the document node carry no text.
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			visit(c, inLink)
+		}
+	}
+	visit(findBody(doc), false)
+	if total == 0 {
+		return 0
+	}
+	return float64(linked) / float64(total)
+}
+
+func isOpenQuote(r rune) bool {
+	switch r {
+	case '\u2018', '\'', '\u201c', '"', '\u00ab', '\u300c':
+		return true
+	}
+	return false
+}
+
+func isCloseQuote(r rune) bool {
+	switch r {
+	case '\u2019', '\'', '\u201d', '"', '\u00bb', '\u300d':
+		return true
+	}
+	return false
+}
+
+// publicationWords are the words that make an attribution a publication credit rather than a dialogue tag:
+// "says the New York Times Book Review" is a publication, "asked Jane" is not. Matched as whole words (with
+// a plural stem) so "pressed" is not "press" and "reviews" matches "review".
+var publicationWords = map[string]bool{
+	"times": true, "post": true, "globe": true, "review": true, "weekly": true,
+	"journal": true, "magazine": true, "herald": true, "tribune": true, "press": true,
+	"news": true, "books": true, "booklist": true, "locus": true, "quarterly": true,
+	"digest": true, "gazette": true, "observer": true, "guardian": true, "telegraph": true,
+	"spectator": true, "chronicle": true, "courier": true, "dispatch": true,
+	"examiner": true, "register": true, "newspaper": true, "amazon": true, "asimov": true,
+	"publishers": true, "time": true, "newsweek": true, "kirkus": true, "yorker": true,
+	"salon": true, "slate": true, "wired": true, "vogue": true, "esquire": true,
+	"atlantic": true, "harpers": true, "gq": true,
+}
+
+func publicationShaped(s string) bool {
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if publicationWords[w] {
+			return true
+		}
+		if len(w) > 4 && strings.HasSuffix(w, "s") && publicationWords[strings.TrimSuffix(w, "s")] {
+			return true
+		}
+	}
+	return false
+}
+
+// lowerToken is a word stripped of the punctuation a credit or a tag may carry.
+func lowerToken(s string) string {
+	return strings.ToLower(strings.Trim(s, ".,!?;:\u2026\"'\u2018\u2019\u201c\u201d()\u2014\u2013-"))
+}
+
+// firstClause is the text before the first comma. A credit's subject ends there, so a tag's trailing phrase
+// ("the man, checking the time") cannot contribute a publication word to it.
+func firstClause(s string) string {
+	if i := strings.IndexByte(s, ','); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// stripArticles removes the lead-in words a credit may carry: "the", "by", "for", "in", "from", "of".
+func stripArticles(s string) string {
+	fields := strings.Fields(s)
+	for len(fields) > 0 {
+		switch lowerToken(fields[0]) {
+		case "the", "by", "for", "in", "from", "of":
+			fields = fields[1:]
+			continue
+		}
+		break
+	}
+	return strings.Join(fields, " ")
+}
+
+// isAttribution reports whether s is a credit after a quotation, not a dialogue tag. The decision is made
+// from the leading token, not from a publication word anywhere in the text:
+//
+//   - a pronoun lead ("she said, reading the Times") is a dialogue tag;
+//   - a speech-verb lead is a credit only when its subject is a publication ("says the New York Times"),
+//     so "asked Jane" and "said the man" are tags;
+//   - anything else short and unpunctuated is a credit ("Washington Post", "Iain M. Banks").
+func isAttribution(s string) bool {
+	t := strings.TrimSpace(s)
+	fields := strings.Fields(t)
+	if t == "" || len(fields) > 12 {
+		return false
+	}
+	r := []rune(t)
+	if strings.ContainsRune(".!?", r[len(r)-1]) {
+		return false
+	}
+	lead := lowerToken(fields[0])
+	if speechVerbs[lead] {
+		// The subject of the credit ends at the first comma: "said the man, checking the time" is a tag,
+		// not a credit to Time. A pronoun subject is a tag too: "said she, reading the Times".
+		subject := stripArticles(firstClause(strings.TrimSpace(strings.TrimPrefix(t, fields[0]))))
+		subjectFields := strings.Fields(subject)
+		if len(subjectFields) == 0 {
+			return false
+		}
+		switch lowerToken(subjectFields[0]) {
+		case "she", "he", "they", "i", "we", "you", "it":
+			return false
+		}
+		return publicationShaped(subject)
+	}
+	switch lead {
+	case "she", "he", "they", "i", "we", "you", "it":
+		return false
+	}
+	return true
+}
+
+// speechVerbs lead a dialogue tag. A verb-led credit is accepted only when its subject is a publication.
+var speechVerbs = map[string]bool{
+	"said": true, "say": true, "says": true, "asked": true, "ask": true, "replied": true,
+	"answered": true, "whispered": true, "shouted": true, "cried": true, "murmured": true,
+	"muttered": true, "called": true, "added": true, "continued": true, "began": true,
+}
+
+// quotation reports whether a segment is one quotation, optionally followed by a credit. The second result
+// says whether that credit is publication-shaped: "‘Superb.’ says the New York Times" is a published
+// blurb, while bare dialogue ("‘Where are you going?’") and a tagged line have no publication credit.
+func quotation(t string) (quoted, publication bool) {
+	r := []rune(strings.TrimSpace(t))
+	if len(r) == 0 || !isOpenQuote(r[0]) {
+		return false, false
+	}
+	last := -1
+	for i := len(r) - 1; i > 0; i-- {
+		if isCloseQuote(r[i]) {
+			last = i
+			break
+		}
+	}
+	if last < 0 {
+		return false, false
+	}
+	after := strings.TrimSpace(string(r[last+1:]))
+	if after == "" {
+		return true, false
+	}
+	if isAttribution(after) {
+		return true, publicationShaped(stripArticles(firstClause(after)))
+	}
+	return false, false
+}
+
+// labelsOnly reports whether every block is a short label with no sentence punctuation: a series list or
+// a contents list. A line of verse is short too, so a label list also needs its own heading (listHeading).
+func labelsOnly(segs []segment) bool {
+	n := 0
+	for _, s := range segs {
+		t := strings.TrimSpace(s.text)
+		if t == "" {
+			continue
+		}
+		n++
+		if len(strings.Fields(t)) > labelWords || strings.ContainsAny(t, ".!?") {
+			return false
+		}
+	}
+	return n >= 2
+}
+
+// listHeading bounds the short-label rule to a page that names itself a list ("Also by ...", "THE FUTURE
+// CLASSICS SERIES"). Short verse lines are kept because they have no such heading.
+func listHeading(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if t == "" || len(strings.Fields(t)) > 8 || strings.ContainsAny(t, ".!?") {
+		return false
+	}
+	for _, w := range []string{"series", "also by", "by the same author", "other books", "books by"} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// blurbsOnly reports whether the page is a praise page: quotations credited to a publication, plus any bare
+// credit lines. A page with no publication credit is dialogue or verse, not praise, so it is kept. A
+// segment that opens with a quote is only ever a quotation: its quoted body is never scanned for a
+// publication word, so "‘Any news?’ she asked" stays dialogue.
+func blurbsOnly(segs []segment) bool {
+	quotes, publication := 0, 0
+	for _, s := range segs {
+		t := strings.TrimSpace(s.text)
+		if t == "" {
+			continue
+		}
+		if r := []rune(t); isOpenQuote(r[0]) {
+			ok, pub := quotation(t)
+			if !ok {
+				return false
+			}
+			quotes++
+			if pub {
+				publication++
+			}
+			continue
+		}
+		if isAttribution(t) {
+			if publicationShaped(stripArticles(firstClause(t))) {
+				publication++
+			}
+			continue
+		}
+		return false
+	}
+	return quotes > 0 && publication > 0
+}
+
+// furnitureFile reports whether a spine file before the contents list's first chapter is publisher
+// furniture rather than a chapter the list forgot. This is the one place the reader drops text, so the test
+// asks for structural evidence and keeps anything that reads as sentences:
+//
+//   - a furniture word in the heading, <title> or first line;
+//   - a page mostly made of link text (a contents page, per-line or inline); this one runs before the
+//     heading check, so a <h1>Contents</h1> page is furniture too;
+//   - an unheaded page that names itself a list and is only short punctuation-free labels (a series list),
+//     or a page of quotations credited to a publication (praise).
+//
+// A headed page is never furniture on the unheaded tests, so a chapter titled with <h2> keeps its chapter.
+// Tagless dialogue and short verse are kept because they have no attribution and no list heading, and
+// anything the test cannot place falls through to the normal title path rather than being discarded.
+func furnitureFile(doc *html.Node, segs []segment) bool {
+	h := strings.TrimSpace(anyHeading(doc))
+	first := ""
+	if len(segs) > 0 {
+		first = segs[0].text
+	}
+	if furnitureWord(h) || furnitureWord(docTitle(doc)) || furnitureWord(first) {
+		return true
+	}
+	if linkTextShare(doc) >= linkShareFurniture {
+		return true
+	}
+	if h != "" {
+		return false
+	}
+	if len(segs) == 0 {
+		return true
+	}
+	if listHeading(first) && labelsOnly(segs) {
+		return true
+	}
+	return blurbsOnly(segs)
 }
 
 func findBody(n *html.Node) *html.Node {
