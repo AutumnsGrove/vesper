@@ -1234,6 +1234,49 @@ func TestVerbFirstDialogueBeforeALateListIsKept(t *testing.T) {
 	}
 }
 
+// Named publications are credits too: the plural and the magazine names must match, or the book still
+// opens on its review quotes.
+func TestPraiseCreditedToNamedPublicationsIsDropped(t *testing.T) {
+	book := buildNCXSpineBook(t, "Named Credits", []spineFile{
+		{"praise", "Named Credits", `<p>&#8216;A triumph.&#8217; &#8212; Kirkus Reviews</p><p>&#8216;Unforgettable.&#8217; &#8212; Time</p><p>&#8216;A masterpiece.&#8217; &#8212; The New Yorker</p>`},
+		{"c1", "Named Credits", `<h1>Chapter 1</h1><p>The book begins here.</p>`},
+	}, map[string]string{"c1": "Chapter 1"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if len(doc.Chapters) != 1 || doc.Chapters[0].Title != "Chapter 1" {
+		t.Fatalf("chapters = %+v, want just Chapter 1", doc.Chapters)
+	}
+	if doc.Stats.Skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the praise page)", doc.Stats.Skipped)
+	}
+}
+
+// A publication word inside a dialogue tag does not make it a credit. The leading token decides: a pronoun
+// or a speech verb with a person for a subject is a tag, and the quoted body is never scanned.
+func TestDialogueMentioningAPublicationIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Reading the Times", []spineFile{
+		{"dialog", "Reading the Times", `<p>&#8216;Did you see it?&#8217;</p><p>&#8216;I did,&#8217; she said, reading the Times</p><p>&#8216;Any news?&#8217; she asked</p>`},
+		{"notes", "Reading the Times", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a publication in the tag does not make it a credit", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "reading the Times") {
+		t.Errorf("the dialogue was lost: %q", got)
+	}
+}
+
 // spineFile is one document in the NCX fixture below.
 type spineFile struct {
 	id    string

@@ -131,10 +131,12 @@ its *content and structure* say furniture: a furniture word in the heading, `<ti
 page that is mostly link text (a contents page, per-line or inline, and this one is checked even when the
 page has a heading, so `<h1>Contents</h1>` is furniture); or an unheaded page that either names itself a
 list and is only short punctuation-free labels (a series list) or is a praise page (quotations credited
-to a publication: the credit carries a publication word, so a long credit like "says the New York Times
-Book Review" works). Bare quotations are tagless dialogue, a speech verb leading a credit ("asked Jane")
-is a dialogue tag, and short unpunctuated lines are verse unless the page names itself a list, so all
-three are kept; so is anything that reads as sentences. Everything
+to a publication). The credit's leading token decides: a publication subject ("says the New York Times
+Book Review", "— Kirkus Reviews", with plural and magazine names matched) is a credit, while a pronoun or a
+speech verb with a person for a subject ("she said, reading the Times", "asked Jane") is a dialogue tag,
+and the quoted body is never scanned for a publication word. Bare quotations are tagless dialogue and
+short unpunctuated lines are verse unless the page names itself a list, so both are kept; so is anything
+that reads as sentences. Everything
 else falls through to the normal title path. A *headed* file before the first entry or after the last is a
 chapter the list forgot and keeps its heading, because a partial list that starts late or stops early must
 not drop or mulch real chapters. That book reads as Title Page, Copyright Page,

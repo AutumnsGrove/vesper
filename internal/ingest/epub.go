@@ -753,8 +753,8 @@ func isCloseQuote(r rune) bool {
 }
 
 // publicationWords are the words that make an attribution a publication credit rather than a dialogue tag:
-// "says the New York Times Book Review" is a publication, "asked Jane" is not. Matched as whole words so
-// "pressed" is not "press".
+// "says the New York Times Book Review" is a publication, "asked Jane" is not. Matched as whole words (with
+// a plural stem) so "pressed" is not "press" and "reviews" matches "review".
 var publicationWords = map[string]bool{
 	"times": true, "post": true, "globe": true, "review": true, "weekly": true,
 	"journal": true, "magazine": true, "herald": true, "tribune": true, "press": true,
@@ -762,7 +762,9 @@ var publicationWords = map[string]bool{
 	"digest": true, "gazette": true, "observer": true, "guardian": true, "telegraph": true,
 	"spectator": true, "chronicle": true, "courier": true, "dispatch": true,
 	"examiner": true, "register": true, "newspaper": true, "amazon": true, "asimov": true,
-	"publishers": true,
+	"publishers": true, "time": true, "newsweek": true, "kirkus": true, "yorker": true,
+	"salon": true, "slate": true, "wired": true, "vogue": true, "esquire": true,
+	"atlantic": true, "harpers": true, "gq": true,
 }
 
 func publicationShaped(s string) bool {
@@ -770,14 +772,39 @@ func publicationShaped(s string) bool {
 		if publicationWords[w] {
 			return true
 		}
+		if len(w) > 4 && strings.HasSuffix(w, "s") && publicationWords[strings.TrimSuffix(w, "s")] {
+			return true
+		}
 	}
 	return false
 }
 
-// isAttribution reports whether s is a credit after a quotation, not a dialogue tag. A publication
-// ("says the New York Times Book Review", "Washington Post") is a credit however it starts. A dialogue tag
-// ("asked Jane", "she asked.", "said the man") is not: it leads with a speech verb or a pronoun, or ends in
-// a sentence stop.
+// lowerToken is a word stripped of the punctuation a credit or a tag may carry.
+func lowerToken(s string) string {
+	return strings.ToLower(strings.Trim(s, ".,!?;:\u2026\"'\u2018\u2019\u201c\u201d()\u2014\u2013-"))
+}
+
+// stripArticles removes the lead-in words a credit may carry: "the", "by", "for", "in", "from", "of".
+func stripArticles(s string) string {
+	fields := strings.Fields(s)
+	for len(fields) > 0 {
+		switch lowerToken(fields[0]) {
+		case "the", "by", "for", "in", "from", "of":
+			fields = fields[1:]
+			continue
+		}
+		break
+	}
+	return strings.Join(fields, " ")
+}
+
+// isAttribution reports whether s is a credit after a quotation, not a dialogue tag. The decision is made
+// from the leading token, not from a publication word anywhere in the text:
+//
+//   - a pronoun lead ("she said, reading the Times") is a dialogue tag;
+//   - a speech-verb lead is a credit only when its subject is a publication ("says the New York Times"),
+//     so "asked Jane" and "said the man" are tags;
+//   - anything else short and unpunctuated is a credit ("Washington Post", "Iain M. Banks").
 func isAttribution(s string) bool {
 	t := strings.TrimSpace(s)
 	fields := strings.Fields(t)
@@ -788,22 +815,18 @@ func isAttribution(s string) bool {
 	if strings.ContainsRune(".!?", r[len(r)-1]) {
 		return false
 	}
-	if publicationShaped(t) {
-		return true
+	lead := lowerToken(fields[0])
+	if speechVerbs[lead] {
+		return publicationShaped(stripArticles(strings.TrimSpace(strings.TrimPrefix(t, fields[0]))))
 	}
-	first := strings.ToLower(strings.Trim(fields[0], ".,!?;:\u2018\u2019\u201c\u201d\"'()\u2014-"))
-	if speechVerbs[first] {
-		return false
-	}
-	switch first {
+	switch lead {
 	case "she", "he", "they", "i", "we", "you", "it":
 		return false
 	}
 	return true
 }
 
-// speechVerbs lead a dialogue tag. A publication credit is recognised before this check, so "says the New
-// York Times" is still an attribution.
+// speechVerbs lead a dialogue tag. A verb-led credit is accepted only when its subject is a publication.
 var speechVerbs = map[string]bool{
 	"said": true, "say": true, "says": true, "asked": true, "ask": true, "replied": true,
 	"answered": true, "whispered": true, "shouted": true, "cried": true, "murmured": true,
@@ -833,7 +856,7 @@ func quotation(t string) (quoted, publication bool) {
 		return true, false
 	}
 	if isAttribution(after) {
-		return true, publicationShaped(after)
+		return true, publicationShaped(stripArticles(after))
 	}
 	return false, false
 }
@@ -871,7 +894,9 @@ func listHeading(s string) bool {
 }
 
 // blurbsOnly reports whether the page is a praise page: quotations credited to a publication, plus any bare
-// credit lines. A page with no publication credit is dialogue or verse, not praise, so it is kept.
+// credit lines. A page with no publication credit is dialogue or verse, not praise, so it is kept. A
+// segment that opens with a quote is only ever a quotation: its quoted body is never scanned for a
+// publication word, so "‘Any news?’ she asked" stays dialogue.
 func blurbsOnly(segs []segment) bool {
 	quotes, publication := 0, 0
 	for _, s := range segs {
@@ -879,7 +904,11 @@ func blurbsOnly(segs []segment) bool {
 		if t == "" {
 			continue
 		}
-		if ok, pub := quotation(t); ok {
+		if r := []rune(t); isOpenQuote(r[0]) {
+			ok, pub := quotation(t)
+			if !ok {
+				return false
+			}
 			quotes++
 			if pub {
 				publication++
@@ -887,7 +916,7 @@ func blurbsOnly(segs []segment) bool {
 			continue
 		}
 		if isAttribution(t) {
-			if publicationShaped(t) {
+			if publicationShaped(stripArticles(t)) {
 				publication++
 			}
 			continue
