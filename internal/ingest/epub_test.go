@@ -1043,6 +1043,70 @@ func TestPartialContentsListKeepsTrailingChapters(t *testing.T) {
 	}
 }
 
+// A partial list that starts late must keep the chapters before it even when their titles are not <h1>.
+// headingOf reads only <h1>, so keying the furniture decision on it dropped <h2>-titled chapters and
+// their prose with nothing but a counter to show it.
+func TestPartialListKeepsChaptersTitledBelowH1(t *testing.T) {
+	book := buildNCXSpineBook(t, "An H2 Book", []spineFile{
+		{"c1", "An H2 Book", `<h2>Chapter 1</h2><p>The first chapter has a paragraph long enough to be prose, and it must survive.</p>`},
+		{"c2", "An H2 Book", `<h2>Chapter 2</h2><p>The second chapter also has prose, and it must survive the partial list.</p>`},
+		{"notes", "An H2 Book", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a headed chapter is not furniture", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 3 {
+		t.Fatalf("got %d chapters, want 3 (two chapters and Notes): %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "Chapter 1") || !strings.Contains(got, "must survive") {
+		t.Errorf("chapter one lost its text: %q", got)
+	}
+	if got := doc.Chapters[1].Text; !strings.Contains(got, "Chapter 2") || !strings.Contains(got, "must survive the partial list") {
+		t.Errorf("chapter two lost its text: %q", got)
+	}
+	if strings.Contains(doc.Chapters[0].Text, "second chapter") {
+		t.Error("the two chapters were mulched into one")
+	}
+}
+
+// Furniture before the first named chapter is decided from the content, not the tag: a contents page
+// headed <h1>Contents</h1> is dropped, where the old heading test kept it and the book opened on it.
+func TestFurnitureBeforeTheListIsDroppedByContent(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Contents Page", []spineFile{
+		{"cover", "A Contents Page", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"toc", "A Contents Page", `<h1>Contents</h1><p><a href="c1.xhtml">Chapter 1</a></p><p><a href="c2.xhtml">Chapter 2</a></p>`},
+		{"c1", "A Contents Page", `<h1>Chapter 1</h1><p>Text of chapter one.</p>`},
+		{"c2", "A Contents Page", `<h1>Chapter 2</h1><p>Text of chapter two.</p>`},
+	}, map[string]string{"c1": "Chapter 1", "c2": "Chapter 2"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Chapter 1", "Chapter 2"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 1 {
+		t.Errorf("skipped = %d, want 1 (the contents page; the cover has no text)", doc.Stats.Skipped)
+	}
+	for _, ch := range doc.Chapters {
+		if strings.Contains(ch.Text, "Contents") {
+			t.Errorf("chapter %q carries the contents page", ch.Title)
+		}
+	}
+}
+
 // spineFile is one document in the NCX fixture below.
 type spineFile struct {
 	id    string

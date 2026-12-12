@@ -269,7 +269,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 			switch {
 			case section != "":
 				forcedTitle = section
-			case navSource != "spine" && spineIdx < firstNamedSpine && heading == "":
+			case navSource != "spine" && spineIdx < firstNamedSpine && furnitureFile(doc, segments):
 				if joinSegments(segments) != "" {
 					stats.Skipped++
 				}
@@ -653,6 +653,57 @@ func sectionHeadingOf(segs []segment) string {
 		return ""
 	}
 	return t
+}
+
+// furnitureWords are the titles a publisher gives a page that is not the book: a second contents page, the
+// cover, the praise page, a list of the author's other books. Matched case-insensitively against a file's
+// heading and its <title>.
+var furnitureWords = map[string]bool{
+	"contents": true, "table of contents": true, "cover": true, "praise": true,
+	"praise for": true, "also by": true, "also by the author": true,
+	"title page": true, "copyright page": true,
+}
+
+// proseWords is where a block is long enough to be prose rather than a label. A contents page, the praise
+// page and a series list are short lines; a chapter has at least one longer paragraph. This is only used to
+// decide that a file *before* the contents list's first chapter is furniture, which is the one place the
+// reader ever drops text.
+const proseWords = 20
+
+// anyHeading returns the text of the first heading of any level, or "".
+func anyHeading(doc *html.Node) string {
+	var found string
+	walk(doc, func(n *html.Node) {
+		if found != "" || n.Type != html.ElementNode {
+			return
+		}
+		switch n.Data {
+		case "h1", "h2", "h3", "h4", "h5", "h6":
+			found = strings.Join(strings.Fields(textOf(n)), " ")
+		}
+	})
+	return found
+}
+
+// furnitureFile reports whether a spine file before the contents list's first chapter is publisher
+// furniture rather than a chapter the list forgot. The decision is made from the content, not the tag: a
+// furniture word in the heading or <title>, or a page with no heading of any level and no paragraph long
+// enough to be prose. A chapter titled with <h2> is not furniture however short its prose, and anything the
+// test cannot name falls through to the normal title path rather than being discarded.
+func furnitureFile(doc *html.Node, segs []segment) bool {
+	h := strings.TrimSpace(anyHeading(doc))
+	if furnitureWords[strings.ToLower(h)] || furnitureWords[strings.ToLower(strings.TrimSpace(docTitle(doc)))] {
+		return true
+	}
+	if h != "" {
+		return false
+	}
+	for _, s := range segs {
+		if len(strings.Fields(s.text)) > proseWords {
+			return false
+		}
+	}
+	return true
 }
 
 func findBody(n *html.Node) *html.Node {
