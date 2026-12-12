@@ -926,7 +926,23 @@ func buildAnchoredDegenerateBook(t *testing.T) []byte {
 // chapter the contents page does not have, and glues the Prologue onto the Dedication. The contents
 // list is the chapter list; everything between two entries belongs to the entry before it.
 func TestContentsListIsTheChapterList(t *testing.T) {
-	book := buildHyperionShapedBook(t)
+	book := buildNCXSpineBook(t, "Hyperion", []spineFile{
+		{"cover", "Hyperion", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"toc", "Hyperion", `<p>Table of Contents</p><p><a href="title.xhtml">Title Page</a></p><p><a href="one.xhtml">One</a></p>`},
+		{"quotes", "Hyperion", `<p>&#8216;Truly astonishing&#8217; Iain M. Banks</p><p>Washington Post</p>`},
+		{"title", "Hyperion", `<p>Hyperion</p><p>DAN SIMMONS</p>`},
+		{"dedication", "Hyperion", `<p>This is for Ted</p>`},
+		{"prologue", "Hyperion", `<div class="bold"><span>Prologue</span></div><p>The Hegemony Consul sat on the balcony of his ebony spaceship.</p>`},
+		{"one", "Hyperion", `<p>One</p><p>The Consul awoke with a headache.</p>`},
+		{"priest", "Hyperion", `<h1>THE PRIEST&#8217;S TALE: &#8216;The Man Who Cried God&#8217;</h1><p>&#8216;Sometimes there is a thin line separating orthodox zeal from apostasy,&#8217; said Father Hoyt.</p>`},
+		{"soldier", "Hyperion", `<h1>THE SOLDIER&#8217;S TALE: The War Lovers</h1><p>It was during the Battle of Agincourt.</p>`},
+		{"two", "Hyperion", `<p>Two</p><p>It had been a warm, rainy day in Keats.</p>`},
+		{"epilogue", "Hyperion", `<p>Epilogue</p><p>The Consul awoke to the sound of a balalaika.</p>`},
+	}, map[string]string{
+		// The contents page names the front and numbered chapters, never the prologue or the tales.
+		"title": "Title Page", "dedication": "Dedication", "one": "One",
+		"two": "Two", "epilogue": "Epilogue",
+	})
 	doc, err := ReadEPUB(book)
 	if err != nil {
 		t.Fatalf("ReadEPUB: %v", err)
@@ -964,41 +980,94 @@ func TestContentsListIsTheChapterList(t *testing.T) {
 	}
 }
 
-// buildHyperionShapedBook is the multi-file NCX fixture the shape test uses.
-func buildHyperionShapedBook(t *testing.T) []byte {
+// A contents list that starts after the first chapters is partial, not authoritative. The heading walk
+// must keep those chapters, or a real book loses its first three silently. This is the cheap-text-loss
+// case the first version of the contents rule got wrong.
+func TestPartialContentsListKeepsLeadingChapters(t *testing.T) {
+	book := buildNCXSpineBook(t, "A Late List", []spineFile{
+		{"cover", "A Late List", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"c1", "A Late List", `<h1>Chapter 1</h1><p>The first chapter.</p>`},
+		{"c2", "A Late List", `<h1>Chapter 2</h1><p>The second chapter.</p>`},
+		{"c3", "A Late List", `<h1>Chapter 3</h1><p>The third chapter.</p>`},
+		{"notes", "A Late List", `<p>Notes on the text.</p>`},
+		{"about", "A Late List", `<p>About the author.</p>`},
+	}, map[string]string{"notes": "Notes", "about": "About the Author"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Chapter 1", "Chapter 2", "Chapter 3", "Notes", "About the Author"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a headed chapter is not furniture", doc.Stats.Skipped)
+	}
+}
+
+// A contents list that stops after the title page (here it lists "Contents") is partial too. The
+// chapters after it must keep their own boundaries instead of being mulched into the contents chapter.
+func TestPartialContentsListKeepsTrailingChapters(t *testing.T) {
+	files := []spineFile{
+		{"title", "A Short List", `<p>Title Page</p>`},
+		{"toc", "A Short List", `<p>Contents</p><p><a href="c1.xhtml">Chapter 1</a></p>`},
+	}
+	for _, n := range []string{"1", "2", "3", "4", "5"} {
+		files = append(files, spineFile{"c" + n, "A Short List", `<h1>Chapter ` + n + `</h1><p>Text of chapter ` + n + `.</p>`})
+	}
+	book := buildNCXSpineBook(t, "A Short List", files, map[string]string{
+		"title": "Title Page", "toc": "Contents",
+	})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Title Page", "Contents", "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if got := doc.Chapters[1].Text; strings.Contains(got, "Text of chapter") {
+		t.Errorf("the contents chapter swallowed the book: %q", got)
+	}
+}
+
+// spineFile is one document in the NCX fixture below.
+type spineFile struct {
+	id    string
+	title string
+	body  string
+}
+
+// buildNCXSpineBook writes a multi-file epub whose chapter list is an NCX, naming exactly the files in
+// named (keyed by id). The files not in named are the ones the walk has to decide about.
+func buildNCXSpineBook(t *testing.T, bookTitle string, files []spineFile, named map[string]string) []byte {
 	t.Helper()
-	type file struct{ id, name, title, body string }
-	files := []file{
-		{"cover", "cover.xhtml", "Hyperion", `<div><img src="cover.jpeg" alt=""/></div>`},
-		{"toc", "toc.xhtml", "Hyperion", `<p>Table of Contents</p><p><a href="title.xhtml">Title Page</a></p><p><a href="one.xhtml">One</a></p>`},
-		{"quotes", "quotes.xhtml", "Hyperion", `<p>&#8216;Truly astonishing&#8217; Iain M. Banks</p><p>Washington Post</p>`},
-		{"title", "title.xhtml", "Hyperion", `<p>Hyperion</p><p>DAN SIMMONS</p>`},
-		{"dedication", "dedication.xhtml", "Hyperion", `<p>This is for Ted</p>`},
-		{"prologue", "prologue.xhtml", "Hyperion", `<div class="bold"><span>Prologue</span></div><p>The Hegemony Consul sat on the balcony of his ebony spaceship.</p>`},
-		{"one", "one.xhtml", "Hyperion", `<p>One</p><p>The Consul awoke with a headache.</p>`},
-		{"priest", "priest.xhtml", "Hyperion", `<h1>THE PRIEST&#8217;S TALE: &#8216;The Man Who Cried God&#8217;</h1><p>&#8216;Sometimes there is a thin line separating orthodox zeal from apostasy,&#8217; said Father Hoyt.</p>`},
-		{"soldier", "soldier.xhtml", "Hyperion", `<h1>THE SOLDIER&#8217;S TALE: The War Lovers</h1><p>It was during the Battle of Agincourt.</p>`},
-		{"two", "two.xhtml", "Hyperion", `<p>Two</p><p>It had been a warm, rainy day in Keats.</p>`},
-		{"epilogue", "epilogue.xhtml", "Hyperion", `<p>Epilogue</p><p>The Consul awoke to the sound of a balalaika.</p>`},
-	}
-	// The contents page names the front and numbered chapters, never the prologue or the tales.
-	named := map[string]string{
-		"title.xhtml": "Title Page", "dedication.xhtml": "Dedication", "one.xhtml": "One",
-		"two.xhtml": "Two", "epilogue.xhtml": "Epilogue",
-	}
 
 	var manifest, spine, navPoints strings.Builder
 	for _, f := range files {
-		manifest.WriteString(`<item id="` + f.id + `" href="` + f.name + `" media-type="application/xhtml+xml"/>`)
+		name := f.id + ".xhtml"
+		manifest.WriteString(`<item id="` + f.id + `" href="` + name + `" media-type="application/xhtml+xml"/>`)
 		spine.WriteString(`<itemref idref="` + f.id + `"/>`)
-		if title, ok := named[f.name]; ok {
-			navPoints.WriteString(`<navPoint><navLabel><text>` + title + `</text></navLabel><content src="` + f.name + `"/></navPoint>`)
+		if title, ok := named[f.id]; ok {
+			navPoints.WriteString(`<navPoint><navLabel><text>` + title + `</text></navLabel><content src="` + name + `"/></navPoint>`)
 		}
 	}
 	opf := `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:title>Hyperion</dc:title><dc:creator>Dan Simmons</dc:creator>
+    <dc:title>` + bookTitle + `</dc:title><dc:creator>Example Author</dc:creator>
     <dc:identifier id="bookid">urn:uuid:8</dc:identifier>
   </metadata>
   <manifest>` + manifest.String() + `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
@@ -1018,7 +1087,7 @@ func buildHyperionShapedBook(t *testing.T) []byte {
 		"OEBPS/toc.ncx":          ncx,
 	}
 	for _, f := range files {
-		out["OEBPS/"+f.name] = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>` + f.title + `</title></head><body>` + f.body + `</body></html>`
+		out["OEBPS/"+f.id+".xhtml"] = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>` + f.title + `</title></head><body>` + f.body + `</body></html>`
 	}
 	return zipOf(t, out)
 }

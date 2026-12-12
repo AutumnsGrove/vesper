@@ -123,13 +123,16 @@ opened on its own contents page titled "Chapter 1", and every tale and journal m
 numbered chapters became a top-level chapter the book's contents page does not have: 19 chapters for a
 book whose NCX lists 11. The Prologue, a bold `<div>` the NCX forgot, was glued onto the Dedication.
 
-The rule now: when a contents list exists, it is the chapter list. A file it does not name belongs to the
-chapter it falls inside, *heading or not*; a file before the list's first named chapter is dropped as
-furniture; and a first paragraph that is a standard section word (Prologue, Epilogue, Foreword, Preface,
-Introduction, Afterword) starts a chapter the contents page forgot. That book reads as Title Page,
-Copyright Page, Dedication, Prologue, One to Six, Epilogue, Also by Dan Simmons, with every tale inside
-the numbered chapter it belongs to (`TestContentsListIsTheChapterList`). A book with no contents list at
-all keeps the heading rule, because its headings are the only structure there is.
+The rule now: when a contents list exists, it is the chapter list *between its first and last named
+entries*. A file it does not name there belongs to the chapter it falls inside, *heading or not*. A
+first paragraph that is a standard section word (Prologue, Epilogue, Foreword, Preface, Introduction,
+Afterword) starts a chapter the list forgot. A file before the first named entry with no heading is
+furniture (the second contents page, the review quotes, the series list) and is dropped; a *headed* file
+before the first entry or after the last is a chapter the list forgot and keeps its heading, because a
+partial list that starts late or stops early must not drop or mulch real chapters. That book reads as
+Title Page, Copyright Page, Dedication, Prologue, One to Six, Epilogue, Also by Dan Simmons, with every
+tale inside the numbered chapter it belongs to (`TestContentsListIsTheChapterList`). A book with no
+contents list at all keeps the heading rule, because its headings are the only structure there is.
 
 Two more things worth writing down:
 

@@ -175,16 +175,20 @@ func ReadEPUB(data []byte) (Doc, error) {
 		anchorsByFile[e.file] = append(anchorsByFile[e.file], e)
 	}
 
-	// The spine position of the first file the contents list names. Everything before it that the list
-	// does not name is publisher furniture: a second contents page, the review quotes, the series list.
-	// Dropping it is what stops a book opening on its own table of contents. -1 means the list named
-	// nothing at all, so there is no furniture to identify and nothing is dropped.
-	firstNamedSpine := -1
+	// The spine positions of the first and last files the contents list names. Everything before the
+	// first, and everything after the last, is *outside the list's span*: either publisher furniture or a
+	// chapter the list forgot. Only files between the two are trusted to be sub-sections of the named
+	// chapter they fall inside. A list that starts late or stops early is partial, and a headed file
+	// outside its span keeps the chapter the old heading walk found, because text is not disposable.
+	// -1 means the list named nothing at all, so there is no span and nothing is dropped.
+	firstNamedSpine, lastNamedSpine := -1, -1
 	for i, ref := range opf.Spine.Items {
 		href := byID[ref.IDRef]
 		if fileTitles[href] != "" || len(anchorsByFile[href]) > 0 {
-			firstNamedSpine = i
-			break
+			if firstNamedSpine < 0 {
+				firstNamedSpine = i
+			}
+			lastNamedSpine = i
 		}
 	}
 
@@ -233,15 +237,20 @@ func ReadEPUB(data []byte) (Doc, error) {
 			}
 		}
 
-		// A file the contents page never names is not a chapter when a contents list exists: it is part
-		// of the chapter it falls inside, heading or not. This is what keeps a book's tales, journals and
-		// other sub-sections inside the numbered chapter the contents page lists for them, instead of
-		// promoting every <h1> to a top-level chapter the book's own contents does not have.
+		// A file the contents page never names is not a chapter between the list's first and last entries:
+		// it is part of the chapter it falls inside, heading or not. This is what keeps a book's tales,
+		// journals and other sub-sections inside the numbered chapter the contents page lists for them,
+		// instead of promoting every <h1> to a top-level chapter the book's own contents does not have.
 		//
 		// Two exceptions. A recognised section heading that the contents page forgot (Prologue, Foreword)
 		// still starts a chapter, because gluing it to the dedication before it loses where the book
-		// begins. And a file before the contents list's first chapter is furniture, not reading: drop it
-		// rather than opening the book on its own table of contents.
+		// begins. A headed file *outside* the list's span is a chapter the list forgot, not a sub-section:
+		// a partial list (it starts after the first chapters or stops before the last) must not drop or
+		// mulch the chapters it does not name. Only files between the named entries fold.
+		//
+		// A file before the list's first chapter that has no heading at all is publisher furniture (the
+		// second contents page, the review quotes, the series list): dropping it is what stops a book
+		// opening on its own table of contents.
 		//
 		// A book with no contents list at all (navSource "spine") keeps the old rule: its headings are the
 		// only structure there is, and a file with no heading is a split of the chapter before it. Calibre
@@ -256,22 +265,35 @@ func ReadEPUB(data []byte) (Doc, error) {
 			if navSource != "spine" {
 				section = sectionHeadingOf(segments)
 			}
+			heading := headingOf(doc)
 			switch {
 			case section != "":
 				forcedTitle = section
-			case navSource != "spine" && spineIdx < firstNamedSpine:
+			case navSource != "spine" && spineIdx < firstNamedSpine && heading == "":
 				if joinSegments(segments) != "" {
 					stats.Skipped++
 				}
 				continue
-			case navSource != "spine" && len(out.Chapters) > 0:
+			case navSource != "spine" && spineIdx > lastNamedSpine && heading == "":
+				// Back matter after the list's last chapter, with no heading: a continuation.
+				if len(out.Chapters) > 0 {
+					if text := joinSegments(segments); text != "" {
+						last := &out.Chapters[len(out.Chapters)-1]
+						last.Text += "\n\n" + text
+						stats.Continued++
+					}
+					continue
+				}
+				// No chapter to continue, so leave it to the normal title path below.
+			case navSource != "spine" && spineIdx >= firstNamedSpine && spineIdx <= lastNamedSpine && len(out.Chapters) > 0:
+				// Between two named chapters: a sub-section of the chapter it falls inside.
 				if text := joinSegments(segments); text != "" {
 					last := &out.Chapters[len(out.Chapters)-1]
 					last.Text += "\n\n" + text
 					stats.Continued++
 				}
 				continue
-			case navSource == "spine" && headingOf(doc) == "" && len(out.Chapters) > 0:
+			case navSource == "spine" && heading == "" && len(out.Chapters) > 0:
 				if text := joinSegments(segments); text != "" {
 					last := &out.Chapters[len(out.Chapters)-1]
 					last.Text += "\n\n" + text
