@@ -916,3 +916,109 @@ func buildAnchoredDegenerateBook(t *testing.T) []byte {
 		"OEBPS/b5.xhtml":         html(`<p>The last page.</p>`),
 	})
 }
+
+// The shape a real book arrived in: an NCX that lists the numbered chapters, a second contents page in
+// the spine that the NCX does not name, review quotes before the first named chapter, a Prologue the
+// contents page forgot, and tales marked with <h1> *inside* a numbered chapter rather than as chapters
+// of their own.
+//
+// Read wrongly, this book opens on its own table of contents, promotes every tale to a top-level
+// chapter the contents page does not have, and glues the Prologue onto the Dedication. The contents
+// list is the chapter list; everything between two entries belongs to the entry before it.
+func TestContentsListIsTheChapterList(t *testing.T) {
+	book := buildHyperionShapedBook(t)
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	want := []string{"Title Page", "Dedication", "Prologue", "One", "Two", "Epilogue"}
+	if len(doc.Chapters) != len(want) {
+		t.Fatalf("got %d chapters, want %d: %+v", len(doc.Chapters), len(want), doc.Chapters)
+	}
+	for i, title := range want {
+		if doc.Chapters[i].Title != title {
+			t.Errorf("chapter %d title = %q, want %q", i, doc.Chapters[i].Title, title)
+		}
+	}
+	if doc.Stats.Skipped != 2 {
+		t.Errorf("skipped = %d, want 2 (the second contents page and the review quotes)", doc.Stats.Skipped)
+	}
+	// The Prologue is its own chapter, with its body, not the tail of the Dedication.
+	if got := doc.Chapters[2].Text; !strings.Contains(got, "Hegemony Consul") {
+		t.Errorf("Prologue text = %q", got)
+	}
+	if strings.Contains(doc.Chapters[1].Text, "Hegemony Consul") {
+		t.Error("the Dedication swallowed the Prologue")
+	}
+	// The tale is inside "One", heading and all, and is not a chapter of its own.
+	if got := doc.Chapters[3].Text; !strings.Contains(got, "THE PRIEST") || !strings.Contains(got, "thin line") {
+		t.Errorf("One lost the tale: %q", got)
+	}
+	for _, ch := range doc.Chapters {
+		if strings.HasPrefix(ch.Title, "THE PRIEST") || strings.HasPrefix(ch.Title, "THE SOLDIER") {
+			t.Errorf("a tale became a chapter: %q", ch.Title)
+		}
+		if strings.Contains(ch.Text, "Table of Contents") {
+			t.Errorf("chapter %q carries the contents page", ch.Title)
+		}
+	}
+}
+
+// buildHyperionShapedBook is the multi-file NCX fixture the shape test uses.
+func buildHyperionShapedBook(t *testing.T) []byte {
+	t.Helper()
+	type file struct{ id, name, title, body string }
+	files := []file{
+		{"cover", "cover.xhtml", "Hyperion", `<div><img src="cover.jpeg" alt=""/></div>`},
+		{"toc", "toc.xhtml", "Hyperion", `<p>Table of Contents</p><p><a href="title.xhtml">Title Page</a></p><p><a href="one.xhtml">One</a></p>`},
+		{"quotes", "quotes.xhtml", "Hyperion", `<p>&#8216;Truly astonishing&#8217; Iain M. Banks</p><p>Washington Post</p>`},
+		{"title", "title.xhtml", "Hyperion", `<p>Hyperion</p><p>DAN SIMMONS</p>`},
+		{"dedication", "dedication.xhtml", "Hyperion", `<p>This is for Ted</p>`},
+		{"prologue", "prologue.xhtml", "Hyperion", `<div class="bold"><span>Prologue</span></div><p>The Hegemony Consul sat on the balcony of his ebony spaceship.</p>`},
+		{"one", "one.xhtml", "Hyperion", `<p>One</p><p>The Consul awoke with a headache.</p>`},
+		{"priest", "priest.xhtml", "Hyperion", `<h1>THE PRIEST&#8217;S TALE: &#8216;The Man Who Cried God&#8217;</h1><p>&#8216;Sometimes there is a thin line separating orthodox zeal from apostasy,&#8217; said Father Hoyt.</p>`},
+		{"soldier", "soldier.xhtml", "Hyperion", `<h1>THE SOLDIER&#8217;S TALE: The War Lovers</h1><p>It was during the Battle of Agincourt.</p>`},
+		{"two", "two.xhtml", "Hyperion", `<p>Two</p><p>It had been a warm, rainy day in Keats.</p>`},
+		{"epilogue", "epilogue.xhtml", "Hyperion", `<p>Epilogue</p><p>The Consul awoke to the sound of a balalaika.</p>`},
+	}
+	// The contents page names the front and numbered chapters, never the prologue or the tales.
+	named := map[string]string{
+		"title.xhtml": "Title Page", "dedication.xhtml": "Dedication", "one.xhtml": "One",
+		"two.xhtml": "Two", "epilogue.xhtml": "Epilogue",
+	}
+
+	var manifest, spine, navPoints strings.Builder
+	for _, f := range files {
+		manifest.WriteString(`<item id="` + f.id + `" href="` + f.name + `" media-type="application/xhtml+xml"/>`)
+		spine.WriteString(`<itemref idref="` + f.id + `"/>`)
+		if title, ok := named[f.name]; ok {
+			navPoints.WriteString(`<navPoint><navLabel><text>` + title + `</text></navLabel><content src="` + f.name + `"/></navPoint>`)
+		}
+	}
+	opf := `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Hyperion</dc:title><dc:creator>Dan Simmons</dc:creator>
+    <dc:identifier id="bookid">urn:uuid:8</dc:identifier>
+  </metadata>
+  <manifest>` + manifest.String() + `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
+  <spine toc="ncx">` + spine.String() + `</spine>
+</package>`
+	container := `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`
+	ncx := `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>` + navPoints.String() + `</navMap></ncx>`
+
+	out := map[string]string{
+		"mimetype":               "application/epub+zip",
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      opf,
+		"OEBPS/toc.ncx":          ncx,
+	}
+	for _, f := range files {
+		out["OEBPS/"+f.name] = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>` + f.title + `</title></head><body>` + f.body + `</body></html>`
+	}
+	return zipOf(t, out)
+}

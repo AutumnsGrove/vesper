@@ -26,6 +26,7 @@ type Stats struct {
 	FromFile    int
 	Fallback    int
 	Continued   int // front matter and split files folded into the chapter they belong to
+	Skipped     int // furniture before the contents list's first chapter, dropped rather than read
 	Numerals    int // chapters found by counting numerals, only when the contents is degenerate
 
 	// TitleSource is where a link's document title came from: "og:title", "heading", "title" or "host". Empty
@@ -174,7 +175,20 @@ func ReadEPUB(data []byte) (Doc, error) {
 		anchorsByFile[e.file] = append(anchorsByFile[e.file], e)
 	}
 
-	for _, ref := range opf.Spine.Items {
+	// The spine position of the first file the contents list names. Everything before it that the list
+	// does not name is publisher furniture: a second contents page, the review quotes, the series list.
+	// Dropping it is what stops a book opening on its own table of contents. -1 means the list named
+	// nothing at all, so there is no furniture to identify and nothing is dropped.
+	firstNamedSpine := -1
+	for i, ref := range opf.Spine.Items {
+		href := byID[ref.IDRef]
+		if fileTitles[href] != "" || len(anchorsByFile[href]) > 0 {
+			firstNamedSpine = i
+			break
+		}
+	}
+
+	for spineIdx, ref := range opf.Spine.Items {
 		href, ok := byID[ref.IDRef]
 		if !ok {
 			return Doc{}, fmt.Errorf("%w: the spine names manifest id %q, which is not there", ErrNotBook, ref.IDRef)
@@ -219,22 +233,52 @@ func ReadEPUB(data []byte) (Doc, error) {
 			}
 		}
 
-		// A file the contents page never names, with no heading of its own, is a *split* of the chapter
-		// before it. Calibre cuts books into text/part0000_split_013.html with the original filename in
-		// <title> and no heading at all; giving each one a chapter of its own turns a 13-chapter book
-		// into 30 chapters called "Chapter 1" to "Chapter 30". Its paragraphs join the chapter it
-		// belongs to instead.
+		// A file the contents page never names is not a chapter when a contents list exists: it is part
+		// of the chapter it falls inside, heading or not. This is what keeps a book's tales, journals and
+		// other sub-sections inside the numbered chapter the contents page lists for them, instead of
+		// promoting every <h1> to a top-level chapter the book's own contents does not have.
+		//
+		// Two exceptions. A recognised section heading that the contents page forgot (Prologue, Foreword)
+		// still starts a chapter, because gluing it to the dedication before it loses where the book
+		// begins. And a file before the contents list's first chapter is furniture, not reading: drop it
+		// rather than opening the book on its own table of contents.
+		//
+		// A book with no contents list at all (navSource "spine") keeps the old rule: its headings are the
+		// only structure there is, and a file with no heading is a split of the chapter before it. Calibre
+		// cuts books into text/part0000_split_013.html with the original filename in <title> and no heading
+		// at all; giving each one a chapter of its own turns a 13-chapter book into 30.
+		//
 		// Not when the contents is degenerate: there the segments have to reach the numeral check below,
 		// and folding them into the chapter before would hide the book's only structure.
-		if !degenerate && len(anchorsByFile[href]) == 0 && fileTitles[href] == "" &&
-			headingOf(doc) == "" && len(out.Chapters) > 0 {
-			text := joinSegments(segments)
-			if text != "" {
-				last := &out.Chapters[len(out.Chapters)-1]
-				last.Text += "\n\n" + text
-				stats.Continued++
+		forcedTitle := ""
+		if !degenerate && len(anchorsByFile[href]) == 0 && fileTitles[href] == "" {
+			section := ""
+			if navSource != "spine" {
+				section = sectionHeadingOf(segments)
 			}
-			continue
+			switch {
+			case section != "":
+				forcedTitle = section
+			case navSource != "spine" && spineIdx < firstNamedSpine:
+				if joinSegments(segments) != "" {
+					stats.Skipped++
+				}
+				continue
+			case navSource != "spine" && len(out.Chapters) > 0:
+				if text := joinSegments(segments); text != "" {
+					last := &out.Chapters[len(out.Chapters)-1]
+					last.Text += "\n\n" + text
+					stats.Continued++
+				}
+				continue
+			case navSource == "spine" && headingOf(doc) == "" && len(out.Chapters) > 0:
+				if text := joinSegments(segments); text != "" {
+					last := &out.Chapters[len(out.Chapters)-1]
+					last.Text += "\n\n" + text
+					stats.Continued++
+				}
+				continue
+			}
 		}
 
 		// The contents entries for this file, by anchor. An entry starts a chapter at the segment that
@@ -250,7 +294,7 @@ func ReadEPUB(data []byte) (Doc, error) {
 		}
 
 		var group []segment
-		groupTitle := ""
+		groupTitle := forcedTitle
 		titleFromNav := false
 		anchored := false
 
@@ -564,6 +608,29 @@ func headingOf(doc *html.Node) string {
 		found = strings.Join(strings.Fields(textOf(n)), " ")
 	})
 	return found
+}
+
+// sectionHeadings are the book sections a publisher's contents page sometimes leaves out, because they
+// are not numbered chapters. A file that opens with one of these is where the book begins, not a tail of
+// the page before it: Hyperion's Prologue is a bold <div>, not an <h1>, and the NCX does not name it, so
+// without this the Prologue was glued onto the Dedication.
+var sectionHeadings = map[string]bool{
+	"prologue": true, "epilogue": true, "foreword": true, "preface": true,
+	"introduction": true, "afterword": true,
+}
+
+// sectionHeadingOf names the section a file opens with, when its first paragraph is one of the standard
+// section words above. It reads the first segment only: a paragraph that says "prologue" in the middle of
+// the book is prose, not a heading.
+func sectionHeadingOf(segs []segment) string {
+	if len(segs) == 0 {
+		return ""
+	}
+	t := strings.TrimSpace(segs[0].text)
+	if t == "" || len(t) > 24 || !sectionHeadings[strings.ToLower(t)] {
+		return ""
+	}
+	return t
 }
 
 func findBody(n *html.Node) *html.Node {
