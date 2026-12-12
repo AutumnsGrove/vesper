@@ -1282,12 +1282,14 @@ func TestDialogueMentioningAPublicationIsKept(t *testing.T) {
 // A verb-led tag whose subject is a person is a tag, even when a later comma clause names a publication
 // or a publication-like common word. The subject ends at the comma, so "said the man, checking the time"
 // is not a credit to Time.
-func TestVerbLedTagWithACommaClauseIsKept(t *testing.T) {
+func TestTagWithACommaClauseIsKept(t *testing.T) {
 	book := buildNCXSpineBook(t, "Checking the Time", []spineFile{
 		{"dialog", "Checking the Time", `<p>&#8216;Fine,&#8217; said the man, checking the time</p>
 <p>&#8216;Ready?&#8217; said the captain, crossing the Atlantic</p>
 <p>&#8216;I saw it,&#8217; said she, reading the Times</p>
-<p>&#8216;Ready,&#8217; asked the man, wired on coffee</p>`},
+<p>&#8216;Ready,&#8217; asked the man, wired on coffee</p>
+<p>&#8216;Fine,&#8217; John said, checking the time</p>
+<p>&#8216;Ready?&#8217; Mary said, wired on coffee</p>`},
 		{"notes", "Checking the Time", `<p>Notes on the text.</p>`},
 	}, map[string]string{"notes": "Notes"})
 

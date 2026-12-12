@@ -876,7 +876,7 @@ func quotation(t string) (quoted, publication bool) {
 		return true, false
 	}
 	if isAttribution(after) {
-		return true, publicationShaped(stripArticles(after))
+		return true, publicationShaped(stripArticles(firstClause(after)))
 	}
 	return false, false
 }
