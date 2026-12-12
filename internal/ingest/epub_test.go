@@ -1141,7 +1141,7 @@ func TestUnheadedDialogueBeforeALateListIsKept(t *testing.T) {
 // used to keep it, so the book opened on its review quotes.
 func TestPraiseWithSaysIsDropped(t *testing.T) {
 	book := buildNCXSpineBook(t, "A Praise Book", []spineFile{
-		{"praise", "A Praise Book", `<p>&#8216;A triumph of the imagination, and the finest novel of the year.&#8217; says the New York Times</p>
+		{"praise", "A Praise Book", `<p>&#8216;A triumph of the imagination, and the finest novel of the year.&#8217; says the New York Times Book Review</p>
 <p>&#8216;Unforgettable.&#8217; says the Boston Globe</p>`},
 		{"c1", "A Praise Book", `<h1>Chapter 1</h1><p>The book begins here.</p>`},
 	}, map[string]string{"c1": "Chapter 1"})
@@ -1205,6 +1205,32 @@ func TestShortVerseBeforeALateListIsKept(t *testing.T) {
 	}
 	if got := doc.Chapters[0].Text; !strings.Contains(got, "moon lies fair") {
 		t.Errorf("the verse was lost: %q", got)
+	}
+}
+
+// Dialogue whose tags put the speech verb first and drop the final stop is still dialogue. A speech verb
+// leads a tag, not a publication credit, so these lines are not blurbs and the page is kept.
+func TestVerbFirstDialogueBeforeALateListIsKept(t *testing.T) {
+	book := buildNCXSpineBook(t, "Verb First", []spineFile{
+		{"dialog", "Verb First", `<p>&#8216;Where are you going?&#8217; asked Jane</p>
+<p>&#8216;Out,&#8217; said the man</p>
+<p>&#8216;When will you be back?&#8217; asked the child</p>
+<p>&#8216;Later,&#8217; replied the stranger</p>`},
+		{"notes", "Verb First", `<p>Notes on the text.</p>`},
+	}, map[string]string{"notes": "Notes"})
+
+	doc, err := ReadEPUB(book)
+	if err != nil {
+		t.Fatalf("ReadEPUB: %v", err)
+	}
+	if doc.Stats.Skipped != 0 {
+		t.Errorf("skipped = %d, want 0: a speech verb leads a dialogue tag", doc.Stats.Skipped)
+	}
+	if len(doc.Chapters) != 2 {
+		t.Fatalf("got %d chapters, want 2: %+v", len(doc.Chapters), doc.Chapters)
+	}
+	if got := doc.Chapters[0].Text; !strings.Contains(got, "When will you be back") {
+		t.Errorf("the dialogue was lost: %q", got)
 	}
 }
 
