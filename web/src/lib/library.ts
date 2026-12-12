@@ -86,13 +86,22 @@ export function narrationStatus(d: DocumentSummary): string {
 
 /** The line under a title: kind, length, status. Length is audio when there is some, words when not. */
 export function metaLine(d: DocumentSummary): string {
-  const kind = d.source === 'paste' ? 'Text' : 'Saved link';
+  const kind = KIND[d.source] ?? 'Text';
   const length =
     d.duration_ms !== null && isNarrated(d)
       ? formatDuration(d.duration_ms)
       : `${d.word_count.toLocaleString('en-US')} words`;
   return `${kind} · ${length} · ${narrationStatus(d)}`;
 }
+
+/** How a source kind is worded on the shelf. A book is not a saved link, and a link is not a book. */
+const KIND: Record<string, string> = {
+  paste: 'Text',
+  txt: 'Text',
+  md: 'Text',
+  epub: 'Book',
+  url: 'Saved link',
+};
 
 /** One letter for the cover tile: the first letter or digit of the title. */
 export function coverLetter(title: string): string {
